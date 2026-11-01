@@ -1,19 +1,19 @@
 # CertiScholar
 
-> **OCR-Based Document Verification and Explainable Scholarship Eligibility Platform**  
-> *Track J: Next.js + Node.js + Express + TypeScript + MongoDB + BullMQ + Redis (Python OCR Service in M2)*
+> **OCR-Based Academic Document Intake and Verification Platform**  
+> *Track J Architecture: Next.js 15 + Node.js + Express + TypeScript + MongoDB + Redis + BullMQ + Python FastAPI (Tesseract OCR)*
 
 ---
 
 ## 1. Project Overview
 
-CertiScholar is an enterprise-grade document intake, OCR verification, and explainable scholarship eligibility platform designed to eliminate fraudulent scholarship submissions, automate document intake, and provide explainable, auditable recommendation decisions.
+CertiScholar is an automated document intake, quarantine, and optical character recognition (OCR) platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, and extracts text with token-level bounding boxes and confidence scores.
 
-### Core Constraint & System Boundary
-> **Essential Architectural Constraint:**  
+### Architectural Boundary & Verification Constraint
+> [!IMPORTANT]
 > **OCR and internal consistency checks do NOT establish document authenticity.**  
-> Only an authentic, affirmative response from an authorised issuing authority or trusted credential provider (e.g., DigiLocker, academic examination boards, university registries) can support an authenticity verification claim.  
-> The system treats all document extraction and internal mathematical calculations as **extraction and consistency assessment only**, never as verified authenticity proof.
+> Only an authentic, affirmative verification response from an authorised issuing authority or trusted credential provider can support an authenticity claim.  
+> Document extraction and text analysis operate strictly as **extraction and consistency assessment**, never as proof of authenticity.
 
 ---
 
@@ -21,56 +21,67 @@ CertiScholar is an enterprise-grade document intake, OCR verification, and expla
 
 | Tier | Technologies |
 | :--- | :--- |
-| **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Framer Motion, TanStack Query v5, React Hook Form, Zod, Sonner, Lucide React |
-| **Backend API** | Node.js, Express.js, TypeScript, Mongoose, Zod, BullMQ, IORedis, Winston, Helmet, CORS, Multer, `file-type` |
+| **Frontend Web** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI, Framer Motion, TanStack Query v5, Lucide React, Sonner |
+| **Backend REST API** | Node.js, Express.js, TypeScript, Mongoose, Zod, BullMQ, IORedis, Winston, Helmet, CORS, Multer, `file-type`, bcryptjs, jsonwebtoken |
 | **Background Worker** | Node.js, BullMQ, Redis, Winston, Mongoose |
-| **Database** | MongoDB Atlas (Production) / Local MongoDB |
-| **Cache & Queues**| Redis 7 (BullMQ async processing pipelines) |
-| **Security & Antivirus** | ClamAV TCP Daemon (Production) / Isolated Mock Scanner (Development only) |
-| **Storage** | Private Local Storage (Development) / AWS S3 Pre-signed URLs (Production) |
+| **OCR Microservice** | Python 3.11, FastAPI, Uvicorn, Tesseract OCR (`pytesseract`), PyMuPDF (`fitz`), Pillow |
+| **Database** | MongoDB 6.0+ (Local / Atlas) |
+| **Cache & Job Queues** | Redis 7 (BullMQ async processing pipelines with exponential backoff retries) |
+| **Security & Storage** | ClamAV TCP streaming socket, isolated quarantine holding area, HMAC-signed private access URLs |
 
 ---
 
 ## 3. Monorepo Architecture
 
-The project is structured as a `pnpm` workspace monorepo:
+The platform is structured as a `pnpm` workspace monorepo:
 
 ```text
 CertiScholar/
 ├── apps/
-│   ├── web/           # Next.js 15 App Router Frontend
-│   ├── api/           # Express.js REST API (/api/v1)
+│   ├── web/           # Next.js 15 App Router Frontend (:3000)
+│   ├── api/           # Express.js REST API Service (:4000)
 │   ├── worker/        # BullMQ Background Processing Worker
-│   └── ocr-service/   # (Phase 2 / M2: Python FastAPI OCR Service)
+│   └── ocr-service/   # Python FastAPI OCR Microservice (:8000)
 ├── packages/
-│   ├── shared/        # Enums, Types, Zod Schemas, API Contracts
-│   └── config/        # Shared tsconfig, ESLint rules
-├── docker-compose.yml # Redis 7, ClamAV
+│   ├── shared/        # Shared types, enums, Zod schemas, API contracts
+│   └── config/        # Shared tsconfig and ESLint configurations
+├── infra/
+│   └── redis/         # Redis configuration files
+├── sample_documents/  # Synthetic test PDF fixtures
+├── docker-compose.yml # Container configurations for Redis and ClamAV
 ├── package.json       # Root scripts and Turbo pipelines
 └── README.md
 ```
 
 ---
 
-## 4. Current Status: Module M1 Completed
+## 4. Implemented Modules
 
-### Functional Module M1: Secure Document Intake (COMPLETED)
+### Module M1: Secure Document Intake & Antivirus Quarantine
+- **Magic-Byte Inspection:** Enforces deep content inspection via `file-type` to detect MIME spoofing and extension discrepancies.
+- **Fail-Closed Antivirus Staging:** New uploads are staged in an isolated quarantine partition and scanned via ClamAV streaming TCP socket (`zINSTREAM`).
+- **Private Storage:** Clean files transition to private storage partitions with time-limited HMAC-signed URLs.
+- **SHA-256 Deduplication:** Prevents duplicate uploads of identical files by the same user.
+- **Immutable Audit Logging:** Append-only audit collection records every upload, quarantine transition, access request, and status change.
 
-- **Deep Magic-Byte Inspection:** Real content validation using `file-type` to detect MIME spoofing and extension discrepancies.
-- **Fail-Closed Malware Isolation:** Quarantine-first staging with streaming ClamAV socket integration. Development mock scanner crashes if active in production (`NODE_ENV === 'production'`).
-- **Private Storage:** Files stored strictly outside public web root with time-limited HMAC-signed URLs.
-- **Asynchronous BullMQ Pipeline:** Background worker decoupled from HTTP endpoints with 3-attempt exponential backoff retries.
-- **Immutable Audit Trail:** Append-only database collection recording every upload, scan, access, and status transition.
-- **M1-to-M2 Handoff Contract:** Ready-for-OCR event published to BullMQ queue `document.ready-for-ocr`.
+### Module M2: OCR & Text Extraction Engine
+- **Dedicated Python OCR Service:** High-performance FastAPI service running on port `8000`, leveraging `pytesseract` and PyMuPDF.
+- **Multi-Page Processing:** Supports rasterization of digital and scanned multi-page PDF documents as well as image formats (JPEG, PNG).
+- **Spatial Token Coordinates:** Extracts page dimensions, line-level and word-level text, confidence ratings, and bounding boxes (`x`, `y`, `width`, `height`).
+- **Asynchronous Pipeline Integration:** Clean M1 documents are enqueued into BullMQ `document.ready-for-ocr`. Workers handle extraction with 3-attempt backoff retries.
+- **Interactive OCR Viewer:** Frontend modal displaying full extracted text, per-page token views, confidence metrics, and one-click copy/retry capabilities.
 
 ---
 
 ## 5. Getting Started & Running Locally
 
 ### Prerequisites
-- Node.js >= 20.x
-- pnpm >= 9.x
-- Docker & Docker Compose (for local Redis and ClamAV)
+- **Node.js**: `>= 20.x`
+- **pnpm**: `>= 9.x`
+- **Python**: `>= 3.10` with `pip`
+- **Redis Server**: Running on port `6379`
+- **MongoDB**: Running on port `27017`
+- **Tesseract OCR**: Installed locally (or via system package manager)
 
 ### 1. Environment Configuration
 Copy `.env.example` to `.env`:
@@ -78,11 +89,11 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-Ensure variables are set:
+Ensure configuration matches your local environment:
 ```env
 NODE_ENV=development
 MONGO_URI=mongodb://localhost:27017/certischolar
-REDIS_HOST=localhost
+REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 API_PORT=4000
 WEB_URL=http://localhost:3000
@@ -92,55 +103,69 @@ JWT_REFRESH_SECRET=certischolar-development-refresh-secret-key-32chars
 STORAGE_PROVIDER=local
 STORAGE_LOCAL_PATH=./storage
 SCANNER_PROVIDER=mock
-CLAMAV_HOST=localhost
-CLAMAV_PORT=3310
+OCR_SERVICE_URL=http://127.0.0.1:8000
 ```
 
-### 2. Start Supporting Infrastructure (Redis & ClamAV)
+### 2. Install Dependencies
 ```bash
-docker compose up -d
-```
-
-### 3. Install Dependencies
-```bash
+# Install Node.js workspace dependencies
 pnpm install
+
+# Install Python OCR service dependencies
+pip install -r apps/ocr-service/requirements.txt
 ```
 
-### 4. Build Workspace Packages
+### 3. Build Shared Packages
 ```bash
 pnpm run build
 ```
 
-### 5. Run Typechecks & Automated Tests
-```bash
-# Typecheck all packages
-pnpm run typecheck
+### 4. Start Development Services
+Run each service in separate terminal sessions:
 
-# Run Vitest test suites
-pnpm run test
+```bash
+# Terminal 1: Redis Server
+redis-server
+
+# Terminal 2: Python FastAPI OCR Service (Port 8000)
+python -m uvicorn app.main:app --app-dir apps/ocr-service --host 127.0.0.1 --port 8000
+
+# Terminal 3: Express API Server (Port 4000)
+pnpm --filter @certischolar/api dev
+
+# Terminal 4: BullMQ Background Worker
+pnpm --filter @certischolar/worker dev
+
+# Terminal 5: Next.js Frontend (Port 3000)
+pnpm --filter @certischolar/web dev
 ```
 
-### 6. Start Development Servers
-```bash
-# Start all services concurrently (Web on :3000, API on :4000, Worker in background)
-pnpm run dev
-```
+Access the web interface at **`http://localhost:3000`**.
 
 ---
 
-## 6. Automated Test Suite
+## 6. Automated Testing
 
-| Test Suite | Package | Tests | Description |
-| :--- | :--- | :--- | :--- |
-| `m1.test.ts` | `@certischolar/api` | 11 Passed | File validation, magic bytes, SHA-256 checksums, path-traversal prevention, signed URLs, AppError |
-| `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | 4 Passed | EICAR detection, clean buffers, production fatal guardrail |
-| `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | 5 Passed | TCP INSTREAM streaming, threat parsing, health check |
-| `local-storage.adapter.spec.ts` | `@certischolar/worker` | 6 Passed | Quarantine upload, atomic file move, signed URL generation, path-traversal guard |
-| `scan-document.processor.spec.ts` | `@certischolar/worker` | 4 Passed | Idempotent skip, clean scan & M1-to-M2 handoff, infected isolation, fail-closed retries |
-| **Total** | **All Packages** | **30 Passed** | **100% Pass Rate (0 failures)** |
+Run the automated test suites for Modules M1 and M2:
+
+```bash
+# Run unit and integration tests
+pnpm --filter @certischolar/api test
+```
+
+### Test Coverage
+
+| Test Suite | Package | Focus Area |
+| :--- | :--- | :--- |
+| `m1.test.ts` | `@certischolar/api` | File validation, magic bytes, SHA-256 deduplication, signed URLs, audit logging |
+| `m2-ocr.test.ts` | `@certischolar/api` | OCR result retrieval, authorization rules, retry re-enqueueing |
+| `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
+| `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
+| `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
+| `ocr-document.processor.spec.ts` | `@certischolar/worker` | OCR job consumption, FastAPI communication, result persistence |
 
 ---
 
-## 7. Next Step: Phase 2 / Module M2 (OCR & Text Extraction)
+## 7. License
 
-*Awaiting explicit user authorization before initiating Module M2.*
+This project is licensed under the MIT License.

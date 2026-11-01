@@ -1,0 +1,1 @@
+# CertiScholar OCR Microservice

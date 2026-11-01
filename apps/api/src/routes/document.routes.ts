@@ -9,6 +9,10 @@ import {
   getRawFile,
 } from '../controllers/document.controller.js';
 import {
+  getOcrResult,
+  retryOcr,
+} from '../controllers/ocr.controller.js';
+import {
   validateDocumentUpload,
   validateDocumentQuery,
   validateDocumentAccessRequest,
@@ -23,6 +27,8 @@ router.get('/', authenticate, validateDocumentQuery, listDocuments);
 router.get('/raw/:key(*)', getRawFile);
 router.get('/:id', authenticate, getDocumentById);
 router.get('/:id/status', authenticate, getDocumentStatus);
+router.get('/:id/ocr', authenticate, getOcrResult);
+router.post('/:id/ocr/retry', authenticate, retryOcr);
 router.post('/:id/access', authenticate, validateDocumentAccessRequest, requestDocumentAccess);
 router.delete('/:id', authenticate, deleteDocument);
 

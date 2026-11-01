@@ -8,6 +8,7 @@ node_modules/
 .pnpm-store/
 .npm/
 .yarn/
+.worktrees/
 
 # 2. Build Outputs, Artifacts & Compilation Caches
 dist/
