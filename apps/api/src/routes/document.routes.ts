@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { UserRole } from '@certischolar/shared';
 import {
   uploadDocument,
   listDocuments,
@@ -13,11 +14,17 @@ import {
   retryOcr,
 } from '../controllers/ocr.controller.js';
 import {
+  getClassification,
+  overrideClassification,
+} from '../controllers/classification.controller.js';
+import {
   validateDocumentUpload,
   validateDocumentQuery,
   validateDocumentAccessRequest,
 } from '../validators/document.validator.js';
+import { validateClassificationOverride } from '../validators/classification.validator.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
+import { authorize } from '../middlewares/authorize.middleware.js';
 import { uploadSingleDocument } from '../middlewares/upload.middleware.js';
 
 const router = Router();
@@ -29,6 +36,14 @@ router.get('/:id', authenticate, getDocumentById);
 router.get('/:id/status', authenticate, getDocumentStatus);
 router.get('/:id/ocr', authenticate, getOcrResult);
 router.post('/:id/ocr/retry', authenticate, retryOcr);
+router.get('/:id/classification', authenticate, getClassification);
+router.post(
+  '/:id/classification/override',
+  authenticate,
+  authorize(UserRole.VERIFICATION_OFFICER, UserRole.ADMIN),
+  validateClassificationOverride,
+  overrideClassification
+);
 router.post('/:id/access', authenticate, validateDocumentAccessRequest, requestDocumentAccess);
 router.delete('/:id', authenticate, deleteDocument);
 

@@ -7,7 +7,7 @@
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, and optical character recognition (OCR) platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, and extracts text with token-level bounding boxes and confidence scores.
+CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), and classification platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, and executes rule-based multi-signal classification.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -70,6 +70,14 @@ CertiScholar/
 - **Spatial Token Coordinates:** Extracts page dimensions, line-level and word-level text, confidence ratings, and bounding boxes (`x`, `y`, `width`, `height`).
 - **Asynchronous Pipeline Integration:** Clean M1 documents are enqueued into BullMQ `document.ready-for-ocr`. Workers handle extraction with 3-attempt backoff retries.
 - **Interactive OCR Viewer:** Frontend modal displaying full extracted text, per-page token views, confidence metrics, and one-click copy/retry capabilities.
+
+### Module M3: Document Classification & Quality Assessment Engine
+- **Rule- & Evidence-Based Classifier:** Multi-signal evidence scoring across document headers, institution keywords, layout zones, and user-declared categories.
+- **Category Coverage:** Accurately classifies Academic Marksheets/Transcripts, Income Certificates, and Identity Documents (Aadhaar / Voter ID / Passport).
+- **Confidence Scoring & Ambiguity Detection:** Assigns deterministic confidence percentages and flags low-confidence or conflicting evidence for manual review.
+- **Manual Officer Override:** Role-gated override capability (`VERIFICATION_OFFICER`, `ADMIN`) allowing officers to reclassify documents with mandatory audit justification.
+- **Extraction Profile Resolution:** Maps verified categories to structured schema extraction profiles for downstream processing.
+- **Classification Modal & UI Badges:** Live status chips and classification detail drawer showing evidence breakdown, alternative predictions, and override workflows.
 
 ---
 
@@ -146,7 +154,7 @@ Access the web interface at **`http://localhost:3000`**.
 
 ## 6. Automated Testing
 
-Run the automated test suites for Modules M1 and M2:
+Run the automated test suites for Modules M1, M2, and M3:
 
 ```bash
 # Run unit and integration tests
@@ -159,10 +167,13 @@ pnpm --filter @certischolar/api test
 | :--- | :--- | :--- |
 | `m1.test.ts` | `@certischolar/api` | File validation, magic bytes, SHA-256 deduplication, signed URLs, audit logging |
 | `m2-ocr.test.ts` | `@certischolar/api` | OCR result retrieval, authorization rules, retry re-enqueueing |
+| `m3-classification.test.ts` | `@certischolar/api` | Classification endpoints, authorization rules, officer override flow |
 | `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
 | `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
 | `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
 | `ocr-document.processor.spec.ts` | `@certischolar/worker` | OCR job consumption, FastAPI communication, result persistence |
+| `document-classifier.service.spec.ts` | `@certischolar/worker` | Multi-signal category scoring, marksheet, income certificate, Aadhaar classification |
+| `classify-document.processor.spec.ts` | `@certischolar/worker` | BullMQ classification pipeline, state transitions, downstream dispatch |
 
 ---
 

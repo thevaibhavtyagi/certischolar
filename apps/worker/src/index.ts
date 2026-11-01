@@ -1,25 +1,244 @@
+import { Worker, type Job } from 'bullmq';
+import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { connectDatabase } from './config/database.js';
-import { startScanDocumentWorker } from './processors/scan-document.processor.js';
-import { startOcrDocumentWorker } from './processors/ocr-document.processor.js';
+import { connectDatabase, disconnectDatabase } from './config/database.js';
+import { getRedisClient, connectRedis, disconnectRedis } from './config/redis.js';
+import {
+  SCAN_DOCUMENT_QUEUE,
+  type ScanDocumentJobData,
+} from './jobs/scan-document.job.js';
+import {
+  READY_FOR_OCR_QUEUE,
+  type OcrDocumentJobData,
+} from './jobs/ocr-document.job.js';
+import {
+  READY_FOR_CLASSIFICATION_QUEUE,
+  type ClassifyDocumentJobData,
+} from './jobs/classify-document.job.js';
+import {
+  processScanDocumentJob,
+  closeReadyForOcrQueue,
+} from './processors/scan-document.processor.js';
+import {
+  processOcrDocumentJob,
+  closeReadyForClassificationQueue,
+} from './processors/ocr-document.processor.js';
+import {
+  processClassifyDocumentJob,
+  closeReadyForExtractionQueue,
+} from './processors/classify-document.processor.js';
 
-async function bootstrap() {
-  logger.info('Starting CertiScholar Background Worker Service (Modules M1 & M2)...');
-  await connectDatabase();
-  const scanWorker = startScanDocumentWorker();
-  const ocrWorker = startOcrDocumentWorker();
+let scanWorker: Worker | null = null;
+let ocrWorker: Worker | null = null;
+let classificationWorker: Worker | null = null;
+let isShuttingDown = false;
 
-  const shutdown = async (signal: string) => {
-    logger.info(`Received ${signal}, shutting down workers gracefully...`);
-    await Promise.all([scanWorker.close(), ocrWorker.close()]);
-    process.exit(0);
-  };
+/**
+ * Main job processor delegating to appropriate handlers
+ */
+async function processWorkerJob(job: Job): Promise<unknown> {
+  logger.info(`Received job ${job.id} (name: "${job.name}") on queue "${job.queueName}"`);
 
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  switch (job.name) {
+    case 'ready-for-classification':
+      return processClassifyDocumentJob(job as Job<ClassifyDocumentJobData>);
+    case 'ready-for-ocr':
+      return processOcrDocumentJob(job as Job<OcrDocumentJobData>);
+    case 'scan-document':
+    default:
+      return processScanDocumentJob(job as Job<ScanDocumentJobData>);
+  }
 }
 
-bootstrap().catch((error) => {
-  logger.error('Worker service failed to start:', error);
-  process.exit(1);
+/**
+ * Starts worker and connects to required datastores
+ */
+export async function startWorker(): Promise<void> {
+  logger.info('Initializing CertiScholar Background Worker Service (Modules M1, M2 & M3)...', {
+    env: env.NODE_ENV,
+    redis: `${env.REDIS_HOST}:${env.REDIS_PORT}`,
+    scanner: env.SCANNER_PROVIDER,
+    storage: env.STORAGE_PROVIDER,
+    concurrency: env.WORKER_CONCURRENCY,
+  });
+
+  // Connect to MongoDB
+  try {
+    await connectDatabase();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error(`Fatal MongoDB connection failure: ${msg}`);
+    process.exit(1);
+  }
+
+  // Connect to Redis
+  try {
+    await connectRedis();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error(`Fatal Redis connection failure: ${msg}`);
+    process.exit(1);
+  }
+
+  // Register BullMQ Scan Worker with exponential retry policy
+  scanWorker = new Worker(SCAN_DOCUMENT_QUEUE, processWorkerJob, {
+    connection: getRedisClient(),
+    concurrency: env.WORKER_CONCURRENCY,
+    settings: {
+      backoffStrategy(attemptsMade: number) {
+        const delays = [1000, 4000, 16000];
+        return delays[attemptsMade - 1] || 16000;
+      },
+    },
+  });
+
+  scanWorker.on('ready', () => {
+    logger.info(`Worker is ready and listening for jobs on queue "${SCAN_DOCUMENT_QUEUE}"`);
+  });
+
+  scanWorker.on('completed', (job: Job) => {
+    logger.info(`Job ${job.id} (${job.name}) completed successfully`);
+  });
+
+  scanWorker.on('failed', (job: Job | undefined, err: Error) => {
+    logger.error(`Job ${job?.id} (${job?.name}) failed: ${err.message}`, {
+      attempt: job?.attemptsMade,
+      stack: err.stack,
+    });
+  });
+
+  scanWorker.on('error', (err: Error) => {
+    logger.error(`Worker internal error: ${err.message}`, { stack: err.stack });
+  });
+
+  logger.info(`🚀 CertiScholar M1 Scan Worker running on queue: "${SCAN_DOCUMENT_QUEUE}"`);
+
+  // Register BullMQ OCR Worker (M2) listening on READY_FOR_OCR_QUEUE
+  ocrWorker = new Worker(READY_FOR_OCR_QUEUE, processWorkerJob, {
+    connection: getRedisClient(),
+    concurrency: env.WORKER_CONCURRENCY,
+    settings: {
+      backoffStrategy(attemptsMade: number) {
+        const delays = [2000, 8000, 32000];
+        return delays[attemptsMade - 1] || 32000;
+      },
+    },
+  });
+
+  ocrWorker.on('ready', () => {
+    logger.info(`OCR Worker is ready and listening on queue "${READY_FOR_OCR_QUEUE}"`);
+  });
+
+  ocrWorker.on('completed', (job: Job) => {
+    logger.info(`OCR Job ${job.id} completed successfully`);
+  });
+
+  ocrWorker.on('failed', (job: Job | undefined, err: Error) => {
+    logger.error(`OCR Job ${job?.id} failed: ${err.message}`, {
+      attempt: job?.attemptsMade,
+      stack: err.stack,
+    });
+  });
+
+  ocrWorker.on('error', (err: Error) => {
+    logger.error(`OCR Worker internal error: ${err.message}`, { stack: err.stack });
+  });
+
+  logger.info(`🚀 CertiScholar M2 OCR Worker running on queue: "${READY_FOR_OCR_QUEUE}"`);
+
+  // Register BullMQ Classification Worker (M3) listening on READY_FOR_CLASSIFICATION_QUEUE
+  classificationWorker = new Worker(READY_FOR_CLASSIFICATION_QUEUE, processWorkerJob, {
+    connection: getRedisClient(),
+    concurrency: env.WORKER_CONCURRENCY,
+    settings: {
+      backoffStrategy(attemptsMade: number) {
+        const delays = [2000, 8000, 32000];
+        return delays[attemptsMade - 1] || 32000;
+      },
+    },
+  });
+
+  classificationWorker.on('ready', () => {
+    logger.info(`Classification Worker is ready and listening on queue "${READY_FOR_CLASSIFICATION_QUEUE}"`);
+  });
+
+  classificationWorker.on('completed', (job: Job) => {
+    logger.info(`Classification Job ${job.id} completed successfully`);
+  });
+
+  classificationWorker.on('failed', (job: Job | undefined, err: Error) => {
+    logger.error(`Classification Job ${job?.id} failed: ${err.message}`, {
+      attempt: job?.attemptsMade,
+      stack: err.stack,
+    });
+  });
+
+  classificationWorker.on('error', (err: Error) => {
+    logger.error(`Classification Worker internal error: ${err.message}`, { stack: err.stack });
+  });
+
+  logger.info(`🚀 CertiScholar M3 Classification Worker running on queue: "${READY_FOR_CLASSIFICATION_QUEUE}"`);
+}
+
+/**
+ * Gracefully shuts down workers and database connections
+ */
+export async function shutdownWorker(signal: string): Promise<void> {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  logger.info(`Received ${signal}. Shutting down worker gracefully...`);
+
+  try {
+    if (scanWorker) {
+      logger.info('Closing scan worker...');
+      await scanWorker.close();
+      scanWorker = null;
+    }
+
+    if (ocrWorker) {
+      logger.info('Closing OCR worker...');
+      await ocrWorker.close();
+      ocrWorker = null;
+    }
+
+    if (classificationWorker) {
+      logger.info('Closing classification worker...');
+      await classificationWorker.close();
+      classificationWorker = null;
+    }
+
+    await closeReadyForOcrQueue();
+    await closeReadyForClassificationQueue();
+    await closeReadyForExtractionQueue();
+
+    await disconnectDatabase();
+    await disconnectRedis();
+
+    logger.info('Worker graceful shutdown complete. Exiting.');
+    process.exit(0);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error(`Error during graceful shutdown: ${msg}`);
+    process.exit(1);
+  }
+}
+
+// Register termination signals
+process.on('SIGINT', () => void shutdownWorker('SIGINT'));
+process.on('SIGTERM', () => void shutdownWorker('SIGTERM'));
+
+process.on('uncaughtException', (err: Error) => {
+  logger.error(`Uncaught exception in worker: ${err.message}`, { stack: err.stack });
+  void shutdownWorker('uncaughtException');
 });
+
+process.on('unhandledRejection', (reason: unknown) => {
+  const msg = reason instanceof Error ? reason.message : String(reason);
+  logger.error(`Unhandled rejection in worker: ${msg}`, { reason });
+  void shutdownWorker('unhandledRejection');
+});
+
+if (process.env.NODE_ENV !== 'test') {
+  void startWorker();
+}
