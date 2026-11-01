@@ -1,0 +1,71 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: certischolar-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  clamav:
+    image: clamav/clamav:latest
+    container_name: certischolar-clamav
+    restart: unless-stopped
+    ports:
+      - '3310:3310'
+    volumes:
+      - clamav_definitions:/var/lib/clamav
+    environment:
+      - CLAMAV_NO_FRESHCLAMD=false
+    healthcheck:
+      test: ['CMD', 'clamdscan', '/etc/hosts']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  ocr-service:
+    build:
+      context: ./apps/ocr-service
+      dockerfile: Dockerfile
+    container_name: certischolar-ocr
+    restart: unless-stopped
+    ports:
+      - '8000:8000'
+    environment:
+      - OCR_SERVICE_PORT=8000
+      - LOG_LEVEL=info
+      - OCR_PROVIDER=tesseract
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8000/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # Optional local MongoDB instance (Commented out: MongoDB Atlas is used by default)
+  # mongodb:
+  #   image: mongo:7-jammy
+  #   container_name: certischolar-mongo
+  #   restart: unless-stopped
+  #   ports:
+  #     - '27017:27017'
+  #   environment:
+  #     MONGO_INITDB_ROOT_USERNAME: admin
+  #     MONGO_INITDB_ROOT_PASSWORD: password123
+  #     MONGO_INITDB_DATABASE: certischolar
+  #   volumes:
+  #     - mongo_data:/data/db
+
+volumes:
+  redis_data:
+    driver: local
+  clamav_definitions:
+    driver: local
+  # mongo_data:
+  #   driver: local

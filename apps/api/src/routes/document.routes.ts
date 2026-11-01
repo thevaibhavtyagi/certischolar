@@ -1,0 +1,29 @@
+import { Router } from 'express';
+import {
+  uploadDocument,
+  listDocuments,
+  getDocumentById,
+  getDocumentStatus,
+  requestDocumentAccess,
+  deleteDocument,
+  getRawFile,
+} from '../controllers/document.controller.js';
+import {
+  validateDocumentUpload,
+  validateDocumentQuery,
+  validateDocumentAccessRequest,
+} from '../validators/document.validator.js';
+import { authenticate } from '../middlewares/auth.middleware.js';
+import { uploadSingleDocument } from '../middlewares/upload.middleware.js';
+
+const router = Router();
+
+router.post('/upload', authenticate, uploadSingleDocument, validateDocumentUpload, uploadDocument);
+router.get('/', authenticate, validateDocumentQuery, listDocuments);
+router.get('/raw/:key(*)', getRawFile);
+router.get('/:id', authenticate, getDocumentById);
+router.get('/:id/status', authenticate, getDocumentStatus);
+router.post('/:id/access', authenticate, validateDocumentAccessRequest, requestDocumentAccess);
+router.delete('/:id', authenticate, deleteDocument);
+
+export { router as documentRoutes };

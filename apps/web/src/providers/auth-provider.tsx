@@ -1,0 +1,122 @@
+'use client';
+
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { authService, type LoginPayload, type RegisterPayload } from '../services/auth.service';
+import { apiClient } from '../lib/api';
+import type { User, AuthResponse } from '../types';
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (data: LoginPayload) => Promise<AuthResponse>;
+  register: (data: RegisterPayload) => Promise<AuthResponse>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const router = useRouter();
+
+  // Initialize auth state from storage or /auth/me
+  const initAuth = useCallback(async () => {
+    try {
+      const storedToken = apiClient.getAccessToken();
+      if (storedToken) {
+        setToken(storedToken);
+        const profile = await authService.getProfile();
+        setUser(profile);
+      }
+    } catch {
+      // Token may be expired or invalid
+      apiClient.setAccessToken(null);
+      setUser(null);
+      setToken(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    initAuth();
+  }, [initAuth]);
+
+  const login = async (data: LoginPayload): Promise<AuthResponse> => {
+    setIsLoading(true);
+    try {
+      const res = await authService.login(data);
+      setUser(res.user);
+      setToken(res.accessToken);
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const register = async (data: RegisterPayload): Promise<AuthResponse> => {
+    setIsLoading(true);
+    try {
+      const res = await authService.register(data);
+      setUser(res.user);
+      setToken(res.accessToken);
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    setIsLoading(true);
+    try {
+      await authService.logout();
+    } catch {
+      // Continue cleanup regardless of network response
+    } finally {
+      setUser(null);
+      setToken(null);
+      setIsLoading(false);
+      router.push('/login');
+    }
+  };
+
+  const refreshProfile = async (): Promise<void> => {
+    try {
+      const profile = await authService.getProfile();
+      setUser(profile);
+    } catch {
+      // Ignore profile refresh failure
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated: !!user,
+        isLoading,
+        login,
+        register,
+        logout,
+        refreshProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}

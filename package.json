@@ -1,0 +1,24 @@
+{
+  "name": "certischolar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:all": "concurrently -k -p \"[{name}]\" -n \"api,worker,web\" -c \"blue,green,magenta\" \"pnpm --filter @certischolar/api dev\" \"pnpm --filter @certischolar/worker dev\" \"pnpm --filter @certischolar/web dev\"",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.5",
+    "concurrently": "^9.0.1",
+    "eslint": "^9.12.0",
+    "prettier": "^3.3.3",
+    "turbo": "^2.1.3",
+    "typescript": "~5.6.3"
+  }
+}

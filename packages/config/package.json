@@ -1,0 +1,16 @@
+{
+  "name": "@certischolar/config",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "tsconfig",
+    "eslint"
+  ],
+  "exports": {
+    "./tsconfig/base": "./tsconfig/base.json",
+    "./tsconfig/node": "./tsconfig/node.json",
+    "./tsconfig/nextjs": "./tsconfig/nextjs.json",
+    "./eslint/base": "./eslint/base.js"
+  }
+}

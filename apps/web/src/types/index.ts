@@ -1,0 +1,112 @@
+import {
+  UserRole,
+  DocumentStatus,
+  DocumentType,
+  DocumentCategory,
+  ClassificationReviewReason,
+  AuditAction,
+  ScanResult,
+  type ApiResponse,
+} from '@certischolar/shared';
+
+export {
+  UserRole,
+  DocumentStatus,
+  DocumentType,
+  DocumentCategory,
+  ClassificationReviewReason,
+  AuditAction,
+  ScanResult,
+  type ApiResponse,
+};
+
+export interface User {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken?: string;
+}
+
+export interface AuthResponse {
+  user: User;
+  accessToken: string;
+  refreshToken?: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  originalFilename: string;
+  documentType: DocumentType;
+  detectedCategory?: DocumentCategory;
+  extractionProfileId?: string;
+  classificationReviewReason?: ClassificationReviewReason;
+  extractionReviewReason?: string;
+  status: DocumentStatus;
+  verificationStatus?: string;
+  verificationResultId?: string;
+  fileSizeBytes: number;
+  mimeType: string;
+  description?: string;
+  storageKey?: string;
+  checksum?: string;
+  quarantineDetails?: {
+    scanResult?: ScanResult | string;
+    scannedAt?: string;
+    virusInfo?: string;
+  };
+  uploadedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentListParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  type?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  search?: string;
+}
+
+export interface DocumentPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface DocumentListResponse {
+  documents: DocumentItem[];
+  pagination: DocumentPaginationMeta;
+}
+
+export interface DocumentStatusResponse {
+  id: string;
+  status: DocumentStatus;
+  originalFilename: string;
+  documentType: DocumentType;
+  fileSizeBytes: number;
+  quarantineDetails?: {
+    scanResult?: ScanResult | string;
+    scannedAt?: string;
+    virusInfo?: string;
+  };
+  updatedAt: string;
+}
+
+export interface DocumentAccessResponse {
+  url?: string;
+  accessUrl: string;
+  expiresAt: string;
+  accessType: 'view' | 'download';
+  documentId?: string;
+}

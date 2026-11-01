@@ -1,0 +1,117 @@
+# ==============================================================================
+# CertiScholar Production .gitignore
+# Ensures only clean source code, configurations, and root README are tracked.
+# ==============================================================================
+
+# 1. Dependency Directories & Package Managers
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# 2. Build Outputs, Artifacts & Compilation Caches
+dist/
+build/
+out/
+.next/
+.turbo/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# 3. Environment & Secret Configuration Files
+.env
+.env.*
+*.env
+*.env.local
+*.env.*.local
+!.env.example
+!*.env.example
+
+# 4. Storage, Uploads, Quarantine & User Assets (DO NOT COMMIT)
+storage/
+**/storage/
+uploads/
+**/uploads/
+quarantine/
+**/quarantine/
+tmp/
+**/tmp/
+temp/
+**/temp/
+
+# 5. Database & Service Cache Dumps
+dump.rdb
+*.rdb
+*.aof
+
+# 6. Windows & Pre-compiled Binaries (e.g. Local Redis Binaries)
+*.exe
+*.dll
+*.pdb
+*.so
+*.dylib
+infra/redis/*.exe
+infra/redis/*.pdb
+infra/redis/*.dll
+infra/redis/*.rdb
+
+# 7. Internal Milestone Reports & Planning Docs (Keep only root README.md)
+docs/
+PROJECT_STATUS.md
+*COMPLETION_REPORT*.md
+*IMPLEMENTATION_PLAN*.md
+*IMPLEMENTATION_REPORT*.md
+*READINESS_REVIEW*.md
+
+# 8. Python Cache, Bytecode & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 9. Logs & Debug Artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 10. Test Coverage & Reports
+coverage/
+.nyc_output/
+*.lcov
+junit.xml
+
+# 11. Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+
+# 12. IDE & Editor Files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.suo
+*.ntvs*
+*.njsproj
+*.sln

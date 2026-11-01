@@ -1,0 +1,54 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { z } from 'zod';
+
+// Load environment variables from .env file
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  MONGO_URI: z
+    .string()
+    .min(1, 'MONGO_URI is required')
+    .default('mongodb://localhost:27017/certischolar'),
+  REDIS_HOST: z.string().default('localhost'),
+  REDIS_PORT: z.coerce.number().int().positive().default(6379),
+  API_PORT: z.coerce.number().int().positive().default(4000),
+  WEB_URL: z.string().url().default('http://localhost:3000'),
+  API_URL: z.string().url().default('http://localhost:4000'),
+  JWT_ACCESS_SECRET: z.string().min(8).default('certischolar-development-access-secret-key-32chars'),
+  JWT_REFRESH_SECRET: z.string().min(8).default('certischolar-development-refresh-secret-key-32chars'),
+  JWT_ACCESS_EXPIRY: z.string().default('15m'),
+  JWT_REFRESH_EXPIRY: z.string().default('7d'),
+  STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_PATH: z.string().default('./storage'),
+  STORAGE_S3_BUCKET: z.string().optional().default(''),
+  STORAGE_S3_REGION: z.string().optional().default(''),
+  STORAGE_S3_ACCESS_KEY: z.string().optional().default(''),
+  STORAGE_S3_SECRET_KEY: z.string().optional().default(''),
+  SCANNER_PROVIDER: z.enum(['mock', 'clamav']).default('mock'),
+  CLAMAV_HOST: z.string().default('localhost'),
+  CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
+  BCRYPT_SALT_ROUNDS: z.coerce.number().int().positive().default(12),
+  UPLOAD_MAX_SIZE_MB: z.coerce.number().int().positive().default(10),
+  UPLOAD_ALLOWED_TYPES: z.string().default('application/pdf,image/jpeg,image/png'),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  OCR_SERVICE_URL: z.string().default('http://localhost:8000'),
+});
+
+const parseEnv = () => {
+  const result = envSchema.safeParse(process.env);
+  if (!result.success) {
+    console.error('❌ Invalid environment variables configuration:');
+    console.error(JSON.stringify(result.error.format(), null, 2));
+    process.exit(1);
+  }
+  return result.data;
+};
+
+export const env = parseEnv();
+export type Environment = z.infer<typeof envSchema>;
