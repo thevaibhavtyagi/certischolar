@@ -7,7 +7,7 @@
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, and human review platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, and facilitates audited human-in-the-loop review.
+CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, human review, and academic calculation consistency platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, facilitates audited human-in-the-loop review, and validates educational arithmetic consistency.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -95,6 +95,15 @@ CertiScholar/
 - **Student Resubmission Flow:** Returns flagged documents to student applicants for replacement upload, seamlessly restarting the secure quarantine and verification pipeline.
 - **Immutable Review Audit Trail:** Emits `DOCUMENT_FIELD_CORRECTED`, `DOCUMENT_REVIEW_APPROVED`, `DOCUMENT_REVIEW_REJECTED`, and `DOCUMENT_REVIEW_RETURNED` events into MongoDB.
 
+### Module M6: Academic Calculation & Consistency Engine
+- **Arithmetic Recomputation:** Independently recomputes total marks, maximum marks, and overall percentage rounded strictly to 2 decimal places from individual subject marks.
+- **Discrepancy Severity Tiers:** Evaluates variance ($\Delta$) between printed and recomputed marks ($\le 0.05\%$ PASS, $\le 0.50\%$ WARNING, $> 0.50\%$ FAIL/Discrepancy Flagged).
+- **Credit-Weighted SGPA/CGPA:** Implements UGC credit-weight aggregation based on validated course credits and grade points without synthesizing unstated values.
+- **Subject Reconciliation & Division Alignment:** Reconciles individual subject passing criteria and validates stated 1st/2nd/3rd division classifications.
+- **Cross-Document Academic Progression:** Verifies chronological educational timelines ($\text{Year}_{10} < \text{Year}_{12} < \text{Year}_{\text{Degree}}$) and candidate name uniformity across multi-document dossiers.
+- **Value Precedence Enforcement:** Feeds M5 human-corrected values into the calculation engine with highest precedence ($1.0$ confidence), falling back to M4 extractions and raw OCR tokens.
+- **Academic Calculation Modal:** Production-grade multi-tab modal displaying arithmetic summaries, subject breakdowns, authoritative value lineages, and consistency rule evaluations.
+
 ---
 
 ## 5. Getting Started & Running Locally
@@ -170,7 +179,7 @@ Access the web interface at **`http://localhost:3000`**.
 
 ## 6. Automated Testing
 
-Run the automated test suites for Modules M1, M2, M3, M4, and M5:
+Run the automated test suites for Modules M1, M2, M3, M4, M5, and M6:
 
 ```bash
 # Run unit and integration tests
@@ -186,6 +195,7 @@ pnpm --filter @certischolar/api test
 | `m3-classification.test.ts` | `@certischolar/api` | Classification endpoints, authorization rules, officer override flow |
 | `m4-extraction.test.ts` | `@certischolar/api` | Field extraction endpoints, confidence thresholds, review routing |
 | `m5-review.test.ts` | `@certischolar/api` | Review queue endpoints, dossier retrieval, field corrections, 3-way decisions, resubmission |
+| `m6-academic.test.ts` | `@certischolar/api` | Percentage precision, math discrepancy tiers, SGPA/CGPA, value precedence, timeline checks |
 | `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
 | `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
 | `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
