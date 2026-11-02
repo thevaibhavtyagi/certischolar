@@ -18,6 +18,9 @@ import {
   overrideClassification,
 } from '../controllers/classification.controller.js';
 import {
+  getExtractedFields,
+} from '../controllers/extraction.controller.js';
+import {
   validateDocumentUpload,
   validateDocumentQuery,
   validateDocumentAccessRequest,
@@ -44,6 +47,7 @@ router.post(
   validateClassificationOverride,
   overrideClassification
 );
+router.get('/:id/fields', authenticate, getExtractedFields);
 router.post('/:id/access', authenticate, validateDocumentAccessRequest, requestDocumentAccess);
 router.delete('/:id', authenticate, deleteDocument);
 

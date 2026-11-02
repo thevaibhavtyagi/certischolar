@@ -7,7 +7,7 @@
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), and classification platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, and executes rule-based multi-signal classification.
+CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, and structured field extraction platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, and extracts structured profile-driven data.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -78,6 +78,15 @@ CertiScholar/
 - **Manual Officer Override:** Role-gated override capability (`VERIFICATION_OFFICER`, `ADMIN`) allowing officers to reclassify documents with mandatory audit justification.
 - **Extraction Profile Resolution:** Maps verified categories to structured schema extraction profiles for downstream processing.
 - **Classification Modal & UI Badges:** Live status chips and classification detail drawer showing evidence breakdown, alternative predictions, and override workflows.
+
+### Module M4: Structured Field Extraction & Confidence Scoring Engine
+- **Profile-Driven Architecture:** Routes documents dynamically to specialized extractors (`MarksheetExtractor`, `IncomeExtractor`, `IdentityExtractor`, `GenericExtractor`) based on the assigned extraction profile.
+- **Typed Value Normalizers:** Normalizes dates into ISO `YYYY-MM-DD`, currency amounts into INR numeric values, percentages, and cleaned text.
+- **Spatial Bounding Box Mapping:** Computes normalized bounding boxes `(x, y, width, height)` by correlating extracted values with matching OCR word tokens.
+- **Calibrated Field Confidence:** Combines OCR token confidences, regex pattern fidelity, and schema type constraints into an explainable confidence score ($0.0 \dots 1.0$).
+- **Mathematical Consistency Pre-Check:** Recomputes marks ratios (`total_marks_obtained / maximum_marks * 100`) against printed percentage tokens to detect internal discrepancies.
+- **Fail-Closed Escalation:** Automatically routes documents to `REVIEW_PENDING` if mandatory fields are missing, confidence is below profile thresholds, or arithmetic discrepancies are detected.
+- **Interactive Field Viewer:** Frontend component rendering extracted fields with bounding box indicators, confidence chips, and direct side-by-side verification.
 
 ---
 
@@ -154,7 +163,7 @@ Access the web interface at **`http://localhost:3000`**.
 
 ## 6. Automated Testing
 
-Run the automated test suites for Modules M1, M2, and M3:
+Run the automated test suites for Modules M1, M2, M3, and M4:
 
 ```bash
 # Run unit and integration tests
@@ -168,12 +177,16 @@ pnpm --filter @certischolar/api test
 | `m1.test.ts` | `@certischolar/api` | File validation, magic bytes, SHA-256 deduplication, signed URLs, audit logging |
 | `m2-ocr.test.ts` | `@certischolar/api` | OCR result retrieval, authorization rules, retry re-enqueueing |
 | `m3-classification.test.ts` | `@certischolar/api` | Classification endpoints, authorization rules, officer override flow |
+| `m4-extraction.test.ts` | `@certischolar/api` | Field extraction endpoints, confidence thresholds, review routing |
 | `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
 | `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
 | `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
 | `ocr-document.processor.spec.ts` | `@certischolar/worker` | OCR job consumption, FastAPI communication, result persistence |
 | `document-classifier.service.spec.ts` | `@certischolar/worker` | Multi-signal category scoring, marksheet, income certificate, Aadhaar classification |
 | `classify-document.processor.spec.ts` | `@certischolar/worker` | BullMQ classification pipeline, state transitions, downstream dispatch |
+| `normalizers.spec.ts` | `@certischolar/worker` | Date (ISO), currency (INR), number, and percentage typed normalizers |
+| `field-extractor.service.spec.ts` | `@certischolar/worker` | Profile-driven field extraction, coordinate mapping, confidence scoring |
+| `extract-document.processor.spec.ts` | `@certischolar/worker` | BullMQ extraction pipeline, math consistency checks, fail-closed review escalation |
 
 ---
 

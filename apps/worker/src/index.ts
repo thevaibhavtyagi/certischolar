@@ -16,6 +16,10 @@ import {
   type ClassifyDocumentJobData,
 } from './jobs/classify-document.job.js';
 import {
+  READY_FOR_EXTRACTION_QUEUE,
+  type ExtractDocumentJobData,
+} from './jobs/extract-document.job.js';
+import {
   processScanDocumentJob,
   closeReadyForOcrQueue,
 } from './processors/scan-document.processor.js';
@@ -27,10 +31,15 @@ import {
   processClassifyDocumentJob,
   closeReadyForExtractionQueue,
 } from './processors/classify-document.processor.js';
+import {
+  processExtractDocumentJob,
+  closeReadyForReviewQueue,
+} from './processors/extract-document.processor.js';
 
 let scanWorker: Worker | null = null;
 let ocrWorker: Worker | null = null;
 let classificationWorker: Worker | null = null;
+let extractionWorker: Worker | null = null;
 let isShuttingDown = false;
 
 /**
@@ -40,6 +49,8 @@ async function processWorkerJob(job: Job): Promise<unknown> {
   logger.info(`Received job ${job.id} (name: "${job.name}") on queue "${job.queueName}"`);
 
   switch (job.name) {
+    case 'ready-for-extraction':
+      return processExtractDocumentJob(job as Job<ExtractDocumentJobData>);
     case 'ready-for-classification':
       return processClassifyDocumentJob(job as Job<ClassifyDocumentJobData>);
     case 'ready-for-ocr':
@@ -54,7 +65,7 @@ async function processWorkerJob(job: Job): Promise<unknown> {
  * Starts worker and connects to required datastores
  */
 export async function startWorker(): Promise<void> {
-  logger.info('Initializing CertiScholar Background Worker Service (Modules M1, M2 & M3)...', {
+  logger.info('Initializing CertiScholar Background Worker Service (Modules M1, M2, M3 & M4)...', {
     env: env.NODE_ENV,
     redis: `${env.REDIS_HOST}:${env.REDIS_PORT}`,
     scanner: env.SCANNER_PROVIDER,
@@ -178,6 +189,39 @@ export async function startWorker(): Promise<void> {
   });
 
   logger.info(`🚀 CertiScholar M3 Classification Worker running on queue: "${READY_FOR_CLASSIFICATION_QUEUE}"`);
+
+  // Register BullMQ Extraction Worker (M4) listening on READY_FOR_EXTRACTION_QUEUE
+  extractionWorker = new Worker(READY_FOR_EXTRACTION_QUEUE, processWorkerJob, {
+    connection: getRedisClient(),
+    concurrency: env.WORKER_CONCURRENCY,
+    settings: {
+      backoffStrategy(attemptsMade: number) {
+        const delays = [2000, 8000, 32000];
+        return delays[attemptsMade - 1] || 32000;
+      },
+    },
+  });
+
+  extractionWorker.on('ready', () => {
+    logger.info(`Extraction Worker is ready and listening on queue "${READY_FOR_EXTRACTION_QUEUE}"`);
+  });
+
+  extractionWorker.on('completed', (job: Job) => {
+    logger.info(`Extraction Job ${job.id} completed successfully`);
+  });
+
+  extractionWorker.on('failed', (job: Job | undefined, err: Error) => {
+    logger.error(`Extraction Job ${job?.id} failed: ${err.message}`, {
+      attempt: job?.attemptsMade,
+      stack: err.stack,
+    });
+  });
+
+  extractionWorker.on('error', (err: Error) => {
+    logger.error(`Extraction Worker internal error: ${err.message}`, { stack: err.stack });
+  });
+
+  logger.info(`🚀 CertiScholar M4 Extraction Worker running on queue: "${READY_FOR_EXTRACTION_QUEUE}"`);
 }
 
 /**
@@ -208,9 +252,16 @@ export async function shutdownWorker(signal: string): Promise<void> {
       classificationWorker = null;
     }
 
+    if (extractionWorker) {
+      logger.info('Closing extraction worker...');
+      await extractionWorker.close();
+      extractionWorker = null;
+    }
+
     await closeReadyForOcrQueue();
     await closeReadyForClassificationQueue();
     await closeReadyForExtractionQueue();
+    await closeReadyForReviewQueue();
 
     await disconnectDatabase();
     await disconnectRedis();
