@@ -7,7 +7,7 @@
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, and structured field extraction platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, and extracts structured profile-driven data.
+CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, and human review platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, and facilitates audited human-in-the-loop review.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -88,6 +88,13 @@ CertiScholar/
 - **Fail-Closed Escalation:** Automatically routes documents to `REVIEW_PENDING` if mandatory fields are missing, confidence is below profile thresholds, or arithmetic discrepancies are detected.
 - **Interactive Field Viewer:** Frontend component rendering extracted fields with bounding box indicators, confidence chips, and direct side-by-side verification.
 
+### Module M5: Human Review & Correction Desk
+- **Interactive Review Workspace:** Full side-by-side verification interface combining original document canvas rasterization with SVG bounding box highlights and editable field inputs.
+- **Audited Inline Field Corrections:** Verification Officers can correct misread optical characters and numbers with mandatory justification; raw OCR values are preserved for complete audit lineage.
+- **Structured Three-Way Review Decisions:** Supports Approve (`REVIEWED`), Reject (`REJECTED`) with formal rejection reasons, and Return for Correction (`RETURNED_FOR_CORRECTION`) with detailed student instructions.
+- **Student Resubmission Flow:** Returns flagged documents to student applicants for replacement upload, seamlessly restarting the secure quarantine and verification pipeline.
+- **Immutable Review Audit Trail:** Emits `DOCUMENT_FIELD_CORRECTED`, `DOCUMENT_REVIEW_APPROVED`, `DOCUMENT_REVIEW_REJECTED`, and `DOCUMENT_REVIEW_RETURNED` events into MongoDB.
+
 ---
 
 ## 5. Getting Started & Running Locally
@@ -163,7 +170,7 @@ Access the web interface at **`http://localhost:3000`**.
 
 ## 6. Automated Testing
 
-Run the automated test suites for Modules M1, M2, M3, and M4:
+Run the automated test suites for Modules M1, M2, M3, M4, and M5:
 
 ```bash
 # Run unit and integration tests
@@ -178,6 +185,7 @@ pnpm --filter @certischolar/api test
 | `m2-ocr.test.ts` | `@certischolar/api` | OCR result retrieval, authorization rules, retry re-enqueueing |
 | `m3-classification.test.ts` | `@certischolar/api` | Classification endpoints, authorization rules, officer override flow |
 | `m4-extraction.test.ts` | `@certischolar/api` | Field extraction endpoints, confidence thresholds, review routing |
+| `m5-review.test.ts` | `@certischolar/api` | Review queue endpoints, dossier retrieval, field corrections, 3-way decisions, resubmission |
 | `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
 | `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
 | `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
