@@ -1,0 +1,511 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '../ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
+import { Card, CardContent } from '../ui/card';
+import {
+  AlertTriangle,
+  RotateCcw,
+  Building2,
+  FileCheck2,
+  History,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  ShieldAlert as ShieldIcon,
+} from 'lucide-react';
+import {
+  useVerificationStatus,
+  useVerificationHistory,
+  useVerificationAdapters,
+  useTriggerVerification,
+  useManualFallback,
+} from '../../hooks/use-verification';
+import { VerificationStatusBadge } from './verification-status-badge';
+import { LoadingSpinner } from '../common/loading-spinner';
+import type { AuthorityVerificationClaim } from '@certischolar/shared';
+
+interface VerificationDetailModalProps {
+  documentId: string | null;
+  documentFilename?: string;
+  isOpen: boolean;
+  onClose: () => void;
+  userRole?: string;
+}
+
+export function VerificationDetailModal({
+  documentId,
+  documentFilename,
+  isOpen,
+  onClose,
+  userRole,
+}: VerificationDetailModalProps) {
+  const [selectedAdapter, setSelectedAdapter] = useState<string>('');
+  const [isManualFallbackOpen, setIsManualFallbackOpen] = useState(false);
+  const [manualStatus, setManualStatus] = useState<'VERIFIED' | 'NOT_VERIFIED'>('VERIFIED');
+  const [manualReason, setManualReason] = useState('');
+  const [manualRef, setManualRef] = useState('');
+
+  const {
+    data: statusData,
+    isLoading: isStatusLoading,
+  } = useVerificationStatus(documentId || '', isOpen && Boolean(documentId));
+
+  const {
+    data: historyData,
+    isLoading: isHistoryLoading,
+  } = useVerificationHistory(documentId || '', isOpen && Boolean(documentId));
+
+  const { data: adapters } = useVerificationAdapters(isOpen);
+
+  const triggerMutation = useTriggerVerification();
+  const fallbackMutation = useManualFallback();
+
+  if (!isOpen || !documentId) return null;
+
+  const isOfficerOrAdmin =
+    userRole === 'VERIFICATION_OFFICER' ||
+    userRole === 'SCHOLARSHIP_OFFICER' ||
+    userRole === 'ADMIN';
+
+  const result = statusData?.result;
+  const isSimulated = Boolean(result?.isSimulatedData);
+
+  const handleTriggerVerification = () => {
+    triggerMutation.mutate({
+      documentId,
+      input: {
+        adapterIdentifier: selectedAdapter || undefined,
+        forceResubmit: true,
+      },
+    });
+  };
+
+  const handleApplyManualFallback = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualReason.trim() || manualReason.trim().length < 5) return;
+
+    fallbackMutation.mutate(
+      {
+        documentId,
+        input: {
+          verifiedStatus: manualStatus,
+          reason: manualReason.trim(),
+          externalReference: manualRef.trim() || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          setIsManualFallbackOpen(false);
+          setManualReason('');
+          setManualRef('');
+        },
+      }
+    );
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="border-b pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-indigo-50 text-indigo-700">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-xl font-bold text-slate-900">
+                  Authorised Document Verification
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 font-mono mt-0.5">
+                  {documentFilename || 'Document'} · ID: {documentId}
+                </DialogDescription>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <VerificationStatusBadge
+                status={statusData?.verificationStatus}
+                isSimulated={isSimulated}
+              />
+              {isOfficerOrAdmin && (
+                <div className="flex items-center gap-1.5">
+                  {adapters && adapters.length > 1 && (
+                    <select
+                      className="text-xs border rounded-lg px-2 py-1 bg-white"
+                      value={selectedAdapter}
+                      onChange={(e) => setSelectedAdapter(e.target.value)}
+                    >
+                      <option value="">Default Provider</option>
+                      {adapters.map((a) => (
+                        <option key={a.identifier} value={a.identifier}>
+                          {a.name} {a.isSimulated ? '(Sim)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleTriggerVerification}
+                    disabled={triggerMutation.isPending}
+                    className="gap-1.5 h-8 text-xs font-medium"
+                  >
+                    <RotateCcw
+                      className={`h-3.5 w-3.5 ${
+                        triggerMutation.isPending ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>Verify with Authority</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogHeader>
+
+        {isStatusLoading ? (
+          <div className="py-16 flex flex-col items-center justify-center gap-3">
+            <LoadingSpinner size="lg" />
+            <p className="text-sm text-slate-500">Checking external authority records...</p>
+          </div>
+        ) : (
+          <div className="space-y-6 pt-2">
+            {/* Strict Guardrail Simulation Warning Banner */}
+            {isSimulated && (
+              <div className="rounded-xl border border-amber-300 bg-amber-500/10 p-4 text-amber-900 flex items-start gap-3 shadow-sm">
+                <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+                <div className="space-y-1 text-xs">
+                  <div className="font-bold uppercase tracking-wider text-amber-800 flex items-center gap-2">
+                    <span>SIMULATED TEST DATA — NOT AUTHENTIC</span>
+                    <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300 text-[10px]">
+                      DEV / DEMO MODE
+                    </Badge>
+                  </div>
+                  <p className="text-amber-700 leading-relaxed">
+                    This verification response was produced by the local simulated provider adapter. In a production environment,
+                    simulated adapters are strictly prohibited by system guardrails. Only genuine issuing authorities
+                    (DigiLocker NAD, CBSE Central Board, State Revenue Portals) are permitted for official certification.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Authority Overview Card */}
+            {result ? (
+              <Card className="border border-slate-200/90 shadow-sm bg-slate-50/50">
+                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                  <div>
+                    <span className="text-slate-500 block mb-0.5">Issuing Authority:</span>
+                    <strong className="text-slate-800 font-semibold block text-sm">
+                      {result.authorityName}
+                    </strong>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      [{result.adapterIdentifier}]
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 block mb-0.5">Authority Reference:</span>
+                    <span className="font-mono font-medium text-slate-800 block text-xs truncate">
+                      {result.authorityReferenceId || 'N/A'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">Cryptographic Reference ID</span>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 block mb-0.5">Authenticity Verdict:</span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {result.authenticityConfirmed ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <span className="font-bold text-emerald-700">Confirmed Authentic</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-4 w-4 text-rose-600" />
+                          <span className="font-bold text-rose-700">Discrepancy / Unconfirmed</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-slate-500 block mb-0.5">Verification Date:</span>
+                    <span className="text-slate-700 font-medium block">
+                      {result.verifiedAt ? new Date(result.verifiedAt).toLocaleString() : 'Recent'}
+                    </span>
+                    {result.responseSignatureHash && (
+                      <span className="text-[10px] font-mono text-slate-400 truncate block">
+                        Sig: {result.responseSignatureHash.slice(0, 16)}...
+                      </span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="border border-dashed border-slate-300 p-6 text-center">
+                <ShieldIcon className="h-8 w-8 text-slate-400 mx-auto mb-2" />
+                <h4 className="text-sm font-semibold text-slate-700">
+                  Document Not Yet Verified with Authority
+                </h4>
+                <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
+                  This document has undergone OCR and extraction, but has not yet been matched
+                  against an external issuing authority registry.
+                </p>
+                {isOfficerOrAdmin && (
+                  <Button
+                    size="sm"
+                    onClick={handleTriggerVerification}
+                    disabled={triggerMutation.isPending}
+                    className="gap-1.5"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Run External Verification Now</span>
+                  </Button>
+                )}
+              </Card>
+            )}
+
+            {/* Main Tabs: Claims Comparison & Audit History */}
+            <Tabs defaultValue="claims" className="w-full">
+              <TabsList className="grid grid-cols-2 max-w-sm">
+                <TabsTrigger value="claims" className="text-xs gap-1.5">
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  <span>Authority Claims ({result?.claims?.length || 0})</span>
+                </TabsTrigger>
+                <TabsTrigger value="history" className="text-xs gap-1.5">
+                  <History className="h-3.5 w-3.5" />
+                  <span>Audit History</span>
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Claims Comparison Matrix */}
+              <TabsContent value="claims" className="mt-4 space-y-4">
+                {result?.claims && result.claims.length > 0 ? (
+                  <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-100/80 text-slate-700 border-b border-slate-200 font-semibold">
+                          <th className="py-2.5 px-3">Field / Claim</th>
+                          <th className="py-2.5 px-3">Extracted / Reviewed Value (M4/M5)</th>
+                          <th className="py-2.5 px-3">Authority Registry Value</th>
+                          <th className="py-2.5 px-3 text-center">Match Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {result.claims.map((claim: AuthorityVerificationClaim, idx: number) => (
+                          <tr
+                            key={idx}
+                            className={`hover:bg-slate-50/70 transition-colors ${
+                              !claim.isMatched ? 'bg-rose-50/40' : ''
+                            }`}
+                          >
+                            <td className="py-2.5 px-3 font-medium text-slate-800 capitalize">
+                              {claim.claimName.replace(/_/g, ' ')}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700">
+                              {claim.documentExtractedValue !== undefined && claim.documentExtractedValue !== null
+                                ? String(claim.documentExtractedValue)
+                                : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-700 font-medium">
+                              {claim.authorityReturnedValue !== undefined && claim.authorityReturnedValue !== null
+                                ? String(claim.authorityReturnedValue)
+                                : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              {claim.isMatched ? (
+                                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] gap-1">
+                                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                  <span>Matched</span>
+                                </Badge>
+                              ) : (
+                                <div className="space-y-0.5">
+                                  <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[10px] gap-1">
+                                    <XCircle className="h-3 w-3 text-rose-600" />
+                                    <span>Mismatch</span>
+                                  </Badge>
+                                  {claim.varianceNote && (
+                                    <span className="block text-[10px] text-rose-600 italic">
+                                      {claim.varianceNote}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+                    No field comparison claims available for this verification record.
+                  </div>
+                )}
+
+                {/* Officer Manual Fallback Action Box */}
+                {isOfficerOrAdmin && (
+                  <div className="pt-2 flex justify-between items-center text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <span>
+                      External authority gateway offline or experiencing service disruption?
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsManualFallbackOpen(true)}
+                      className="text-xs h-7 gap-1 border-slate-300"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" />
+                      <span>Apply Officer Manual Fallback</span>
+                    </Button>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Audit History Timeline */}
+              <TabsContent value="history" className="mt-4 space-y-3">
+                {isHistoryLoading ? (
+                  <div className="py-8 text-center">
+                    <LoadingSpinner size="md" />
+                  </div>
+                ) : historyData && historyData.length > 0 ? (
+                  <div className="space-y-2.5">
+                    {historyData.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 bg-white rounded-xl border border-slate-200 text-xs flex justify-between items-center"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-800">
+                              {item.adapterIdentifier}
+                            </span>
+                            {item.isSimulatedProvider && (
+                              <Badge variant="outline" className="text-[10px] text-amber-700 bg-amber-50 border-amber-200">
+                                Simulated
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="secondary"
+                              className={`text-[10px] ${
+                                item.status === 'SUCCESS'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {item.status}
+                            </Badge>
+                          </div>
+                          <span className="text-[11px] text-slate-400 font-mono">
+                            Dispatched: {new Date(item.dispatchedAt).toLocaleString()}
+                          </span>
+                        </div>
+
+                        {item.errorMessage && (
+                          <span className="text-rose-600 text-[11px] max-w-xs truncate">
+                            Error: {item.errorMessage}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+                    No prior verification dispatch history recorded for this document.
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+
+        {/* Modal for Manual Officer Fallback */}
+        {isManualFallbackOpen && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl border">
+              <h3 className="text-base font-bold text-slate-900">
+                Authorised Officer Manual Attestation
+              </h3>
+              <p className="text-xs text-slate-500">
+                Use this manual override only when official authority gateways (DigiLocker, State Portals, CBSE)
+                are experiencing service outages and you have physically or externally confirmed authenticity.
+              </p>
+
+              <form onSubmit={handleApplyManualFallback} className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-slate-700 font-medium mb-1">
+                    Verification Outcome
+                  </label>
+                  <select
+                    className="w-full border rounded-lg p-2 bg-white"
+                    value={manualStatus}
+                    onChange={(e) => setManualStatus(e.target.value as any)}
+                  >
+                    <option value="VERIFIED">VERIFIED (Authenticity Attested)</option>
+                    <option value="NOT_VERIFIED">NOT VERIFIED (Discrepancy / Rejected)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-medium mb-1">
+                    Mandatory Justification / Proof Notes *
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Provide detailed justification (e.g. Verified against physical registry ledger at CBSE regional center, volume #42)..."
+                    className="w-full border rounded-lg p-2 resize-none"
+                    value={manualReason}
+                    onChange={(e) => setManualReason(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-medium mb-1">
+                    External Reference ID / Ledger Ref (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. CBSE-REG-LEDGER-2026-441"
+                    className="w-full border rounded-lg p-2"
+                    value={manualRef}
+                    onChange={(e) => setManualRef(e.target.value)}
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsManualFallbackOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={fallbackMutation.isPending || manualReason.trim().length < 5}
+                  >
+                    Submit Attestation
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

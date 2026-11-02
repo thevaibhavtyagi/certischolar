@@ -7,7 +7,7 @@
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, human review, and academic calculation consistency platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, facilitates audited human-in-the-loop review, and validates educational arithmetic consistency.
+CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, human review, academic consistency, and external authority verification platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, facilitates audited human-in-the-loop review, validates educational arithmetic consistency, and verifies credentials against authoritative repositories.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -104,6 +104,14 @@ CertiScholar/
 - **Value Precedence Enforcement:** Feeds M5 human-corrected values into the calculation engine with highest precedence ($1.0$ confidence), falling back to M4 extractions and raw OCR tokens.
 - **Academic Calculation Modal:** Production-grade multi-tab modal displaying arithmetic summaries, subject breakdowns, authoritative value lineages, and consistency rule evaluations.
 
+### Module M7: Authorised Document Verification Adapter Layer
+- **Pluggable Multi-Provider Architecture:** Centralized `IVerificationAdapter` interface routing verification requests dynamically to DigiLocker NAD, CBSE Examination Board registries, and State Revenue Department portals.
+- **Strict Production Security Guardrail:** Prevents startup or execution in production if mock or simulated verification adapters are registered (`FatalGuardrail`).
+- **Authoritative Data Lineage:** Verification payloads prioritize M5 human officer corrections over M4 automated extractions and raw M2 OCR tokens.
+- **Honest Availability Reporting:** Reports status `UNAVAILABLE` or routes to audited `MANUAL_OFFICER_ATTESTATION` when external registries are unconfigured or offline, eliminating deceptive claims of automated authority verification.
+- **Persistent UI Simulation Warning:** Any response originating from simulated test adapters displays an unambiguous warning badge: `SIMULATED TEST DATA - NOT AUTHENTIC`.
+- **Claims Comparison Matrix:** Side-by-side discrepancy table comparing document extracted values against authority-returned values with cryptographic signature hashes.
+
 ---
 
 ## 5. Getting Started & Running Locally
@@ -179,7 +187,7 @@ Access the web interface at **`http://localhost:3000`**.
 
 ## 6. Automated Testing
 
-Run the automated test suites for Modules M1, M2, M3, M4, M5, and M6:
+Run the automated test suites for Modules M1 through M7:
 
 ```bash
 # Run unit and integration tests
@@ -196,6 +204,7 @@ pnpm --filter @certischolar/api test
 | `m4-extraction.test.ts` | `@certischolar/api` | Field extraction endpoints, confidence thresholds, review routing |
 | `m5-review.test.ts` | `@certischolar/api` | Review queue endpoints, dossier retrieval, field corrections, 3-way decisions, resubmission |
 | `m6-academic.test.ts` | `@certischolar/api` | Percentage precision, math discrepancy tiers, SGPA/CGPA, value precedence, timeline checks |
+| `m7-verification.test.ts` | `@certischolar/api` | Verification adapter registry, DigiLocker, CBSE, Revenue, production guardrail, manual attestation |
 | `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
 | `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
 | `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
