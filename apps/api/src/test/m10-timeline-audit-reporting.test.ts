@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Types } from 'mongoose';
 import {
   AuditAction,
-  UserRole,
 } from '@certischolar/shared';
 import { AuditService } from '../services/audit.service.js';
 import { TimelineService } from '../services/timeline.service.js';

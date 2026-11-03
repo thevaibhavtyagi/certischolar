@@ -148,7 +148,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
               Grant Benefit
             </span>
             <p className="text-base font-extrabold text-stone-900 dark:text-white">
-              ₹{grantAmount.toLocaleString('en-IN')}
+              ₹{(grantAmount || 0).toLocaleString('en-IN')}
               <span className="text-xs font-normal text-stone-500"> / year</span>
             </p>
           </div>
@@ -156,7 +156,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           <div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-medium text-stone-500 dark:text-stone-400">Match Score</span>
-              <span className="font-bold text-stone-900 dark:text-white">{compositeScore}%</span>
+              <span className="font-bold text-stone-900 dark:text-white">{compositeScore ?? 0}%</span>
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700">
               <div

@@ -12,6 +12,14 @@ export const RecommendationsWorkspace: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'matchScore' | 'grantAmount' | 'deadline'>('matchScore');
 
+  const queryParams = React.useMemo(
+    () => ({
+      sortBy,
+      sortOrder: (sortBy === 'deadline' ? 'asc' : 'desc') as 'asc' | 'desc',
+    }),
+    [sortBy]
+  );
+
   const {
     batch,
     recommendations,
@@ -28,10 +36,7 @@ export const RecommendationsWorkspace: React.FC = () => {
     isComparing,
     selectedExplainItem,
     setSelectedExplainItem,
-  } = useRecommendations({
-    sortBy,
-    sortOrder: sortBy === 'deadline' ? 'asc' : 'desc',
-  });
+  } = useRecommendations(queryParams);
 
   // Filter recommendations based on active pill
   const filteredRecs = recommendations.filter((rec) => {

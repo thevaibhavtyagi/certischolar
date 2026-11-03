@@ -121,6 +121,38 @@ export class ScholarshipRuleEngineService {
       academicSource = `M6 Academic Calculation Engine (${academicCalculation.publicDocumentId || 'Persisted'})`;
     }
 
+    // Fallback: If M6 AcademicCalculation not yet recorded, read from marksheet M4 extraction
+    if (academicPercentage === undefined) {
+      const marksheetDoc = documents.find(
+        (d) =>
+          d.detectedCategory === DocumentCategory.ACADEMIC_MARKSHEET ||
+          d.documentType === 'marksheet' ||
+          (d.originalFilename && /marksheet/i.test(d.originalFilename))
+      );
+
+      if (marksheetDoc) {
+        const extraction = await ExtractionResultModel.findOne({
+          documentId: marksheetDoc._id,
+        }).lean();
+
+        if (extraction && extraction.fields) {
+          for (const f of extraction.fields) {
+            const fn = f.fieldName.toLowerCase();
+            if (fn.includes('percentage') || fn === 'marks_percentage') {
+              const parsed = this.parseNumericValue(f.value);
+              if (parsed !== undefined) {
+                academicPercentage = parsed;
+                declaredPercentage = parsed;
+                isPassed = true;
+                academicSource = `M4 Profile Extraction (${(f.confidence * 100).toFixed(0)}% confidence)`;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
     // 4. Resolve Financial Data (Income Certificate Extraction & Review)
     let annualIncome: number | undefined;
     let monthlyIncome: number | undefined;

@@ -201,8 +201,14 @@ export class ApplicationService {
       ScholarshipApplicationModel.countDocuments(filter),
     ]);
 
+    const mappedApplications = applications.map((app) => {
+      const obj = app.toObject ? app.toObject() : (app as any);
+      obj.id = (app._id || app.id).toString();
+      return obj;
+    });
+
     return {
-      applications,
+      applications: mappedApplications as any,
       total,
       page,
       limit,

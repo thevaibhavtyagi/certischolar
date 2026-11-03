@@ -232,6 +232,20 @@ export function ExplainableEligibilityModal({
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
+
+          {evaluation.overallStatus === 'INCOMPLETE' && (
+            <Button
+              variant="outline"
+              className="text-xs border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold"
+              onClick={() => {
+                onClose();
+                window.location.href = '/documents';
+              }}
+            >
+              Upload Missing Documents →
+            </Button>
+          )}
+
           {canApply && onApply && (
             <Button
               onClick={onApply}

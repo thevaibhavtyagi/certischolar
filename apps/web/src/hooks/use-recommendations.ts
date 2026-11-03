@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import type {
   RecommendationBatchItem,
   ScholarshipRecommendationItem,
@@ -23,33 +23,55 @@ export function useRecommendations(initialParams?: QueryRecommendationsInput) {
   // Selected item for deep explainability drawer
   const [selectedExplainItem, setSelectedExplainItem] = useState<ScholarshipRecommendationItem | null>(null);
 
-  const fetchRecommendations = useCallback(async (params?: QueryRecommendationsInput) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await recommendationService.getRecommendations(params || initialParams);
-      setBatch(data.batch);
-      setRecommendations(data.recommendations);
-      setTotal(data.total);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load scholarship recommendations');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [initialParams]);
+  // Extract primitive dependency values to prevent infinite React render loops
+  const paramSortBy = initialParams?.sortBy;
+  const paramSortOrder = initialParams?.sortOrder;
+  const paramCategory = initialParams?.category;
+  const paramLimit = initialParams?.limit;
+
+  const memoizedParams = useMemo<QueryRecommendationsInput>(() => {
+    return {
+      sortBy: paramSortBy,
+      sortOrder: paramSortOrder,
+      category: paramCategory,
+      limit: paramLimit,
+    };
+  }, [paramSortBy, paramSortOrder, paramCategory, paramLimit]);
+
+  const fetchRecommendations = useCallback(
+    async (overrideParams?: QueryRecommendationsInput) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const queryParams: QueryRecommendationsInput = {
+          ...memoizedParams,
+          ...overrideParams,
+        };
+        const data = await recommendationService.getRecommendations(queryParams);
+        setBatch(data.batch);
+        setRecommendations(data.recommendations || []);
+        setTotal(data.total || 0);
+      } catch (err: any) {
+        setError(err?.message || 'Failed to load scholarship recommendations');
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [memoizedParams]
+  );
 
   const refreshRecommendations = useCallback(async () => {
     setIsRefreshing(true);
     setError(null);
     try {
       await recommendationService.refreshRecommendations();
-      await fetchRecommendations(initialParams);
+      await fetchRecommendations();
     } catch (err: any) {
       setError(err?.message || 'Failed to refresh recommendations');
     } finally {
       setIsRefreshing(false);
     }
-  }, [fetchRecommendations, initialParams]);
+  }, [fetchRecommendations]);
 
   const toggleComparisonSelection = useCallback((scholarshipId: string) => {
     setSelectedForComparison((prev) => {

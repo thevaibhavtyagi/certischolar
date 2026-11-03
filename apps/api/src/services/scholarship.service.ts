@@ -51,8 +51,14 @@ export class ScholarshipService {
       ScholarshipModel.countDocuments(filter),
     ]);
 
+    const mappedScholarships = scholarships.map((s) => {
+      const obj = s.toObject ? s.toObject() : (s as any);
+      obj.id = (s._id || s.id).toString();
+      return obj;
+    });
+
     return {
-      scholarships,
+      scholarships: mappedScholarships as any,
       total,
       page,
       limit,
@@ -71,7 +77,9 @@ export class ScholarshipService {
       throw AppError.notFound(`Scholarship not found for identifier: ${idOrCode}`);
     }
 
-    return scholarship;
+    const obj = scholarship.toObject ? scholarship.toObject() : (scholarship as any);
+    obj.id = (scholarship._id || scholarship.id).toString();
+    return obj as any;
   }
 
   /**
