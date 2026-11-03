@@ -247,6 +247,13 @@ export function StudentDashboard({
               Upload your academic marksheet (Class XII / Degree), income certificate (issued by Tahsildar/SDM), and government identity proof (Aadhaar/Voter ID) to enable automated eligibility checking.
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-2">
+              <Link href="/recommendations">
+                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1.5 shadow-sm font-semibold">
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <span>AI Recommendations (M9)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
               <Link href="/scholarships">
                 <Button size="sm" variant="outline" className="border-indigo-400/40 text-white hover:bg-white/10 text-xs gap-1.5 shadow-sm font-semibold">
                   <Award className="w-4 h-4 text-amber-300" />

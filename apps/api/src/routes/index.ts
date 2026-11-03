@@ -6,6 +6,7 @@ import { academicRoutes } from './academic.routes.js';
 import { verificationRoutes } from './verification.routes.js';
 import { scholarshipRoutes } from './scholarship.routes.js';
 import { applicationRoutes } from './application.routes.js';
+import recommendationRoutes from './recommendation.routes.js';
 
 const apiRouter = Router();
 
@@ -16,5 +17,6 @@ apiRouter.use('/academic', academicRoutes);
 apiRouter.use('/verification', verificationRoutes);
 apiRouter.use('/scholarships', scholarshipRoutes);
 apiRouter.use('/applications', applicationRoutes);
+apiRouter.use('/recommendations', recommendationRoutes);
 
 export { apiRouter };

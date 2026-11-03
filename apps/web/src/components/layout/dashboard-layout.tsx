@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   Sliders,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
@@ -60,6 +61,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       title: 'Intake Dashboard',
       href: '/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      title: 'Recommendations',
+      href: '/recommendations',
+      icon: Sparkles,
+      badge: 'M9',
     },
     {
       title: 'Scholarships & Rules',
