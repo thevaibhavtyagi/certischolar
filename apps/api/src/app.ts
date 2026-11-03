@@ -17,8 +17,15 @@ export function createApp(): express.Application {
   // Correlation ID middleware (attaches X-Correlation-ID to request and response)
   app.use(correlationIdMiddleware);
 
-  // Security headers
-  app.use(helmet());
+  // Security headers: allow cross-origin document preview rendering across localhost:3000 and localhost:4000
+  app.use(
+    helmet({
+      contentSecurityPolicy: env.NODE_ENV === 'production' ? undefined : false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      crossOriginEmbedderPolicy: false,
+      frameguard: false,
+    })
+  );
 
   // CORS configuration
   app.use(

@@ -75,6 +75,50 @@ async def process_document_ocr(
             detail=f"OCR execution failure: {str(e)}"
         )
 
+@app.post(
+    "/api/v1/ocr/render-preview",
+    status_code=status.HTTP_200_OK,
+    summary="Render Page 1 of PDF or pass-through image as high-res PNG preview"
+)
+async def render_document_preview(
+    file: UploadFile = File(..., description="Document binary (PDF or Image)"),
+    page_number: int = Form(1, description="Page index (1-based)")
+):
+    from fastapi.responses import Response
+    if not file:
+        raise HTTPException(status_code=400, detail="Document file is required")
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Empty document payload received")
+
+    mime = (file.content_type or "").lower()
+    is_pdf = mime == "application/pdf" or file_bytes.startswith(b"%PDF") or file.filename.lower().endswith(".pdf")
+
+    headers = {
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=86400",
+    }
+
+    if is_pdf:
+        try:
+            import pymupdf
+            doc = pymupdf.open(stream=file_bytes, filetype="pdf")
+            if len(doc) == 0:
+                raise HTTPException(status_code=400, detail="PDF has 0 pages")
+            p_idx = max(0, min(len(doc) - 1, page_number - 1))
+            page = doc[p_idx]
+            pix = page.get_pixmap(dpi=150)
+            png_bytes = pix.tobytes("png")
+            return Response(content=png_bytes, media_type="image/png", headers=headers)
+        except Exception as e:
+            logger.error(f"PDF rendering failed: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Failed to render PDF page: {e}")
+    else:
+        # Pass-through image with cross-origin headers
+        return Response(content=file_bytes, media_type=mime or "image/jpeg", headers=headers)
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, reload=False)

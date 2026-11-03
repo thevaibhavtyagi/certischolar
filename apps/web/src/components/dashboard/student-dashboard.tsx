@@ -255,9 +255,13 @@ export function StudentDashboard({
                 </Button>
               </Link>
               <Link href="/scholarships">
-                <Button size="sm" className="bg-indigo-700/80 hover:bg-indigo-600 text-white border border-indigo-400/40 text-xs gap-1.5 shadow-sm font-semibold">
-                  <Award className="w-4 h-4 text-amber-300" />
-                  <span>Scholarship Rules (M8)</span>
+                <Button
+                  size="sm"
+                  variant="default"
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 text-xs gap-1.5 shadow-sm font-semibold"
+                >
+                  <Award className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="text-white font-medium">Scholarship Rules (M8)</span>
                 </Button>
               </Link>
             </div>

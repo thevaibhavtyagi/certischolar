@@ -64,6 +64,8 @@ export const RecommendationsWorkspace: React.FC = () => {
   const actionRequiredCount = recommendations.filter((r) =>
     ['INCOMPLETE_DOCUMENTS', 'REQUIRES_DOCUMENT_REVIEW', 'REQUIRES_VERIFICATION'].includes(r.recommendationCategory)
   ).length;
+  const alreadyAppliedCount = recommendations.filter((r) => r.recommendationCategory === 'ALREADY_APPLIED').length;
+  const ineligibleCount = recommendations.filter((r) => r.recommendationCategory === 'NOT_ELIGIBLE').length;
 
   return (
     <div className="space-y-6">
@@ -149,8 +151,8 @@ export const RecommendationsWorkspace: React.FC = () => {
             { id: 'strong', label: 'Strong Matches', count: strongMatchesCount },
             { id: 'potential', label: 'Potential Matches', count: potentialMatchesCount },
             { id: 'action', label: 'Action Required', count: actionRequiredCount },
-            { id: 'applied', label: 'Already Applied' },
-            { id: 'ineligible', label: 'Not Eligible' },
+            { id: 'applied', label: 'Already Applied', count: alreadyAppliedCount },
+            { id: 'ineligible', label: 'Not Eligible', count: ineligibleCount },
           ].map((pill) => (
             <button
               key={pill.id}

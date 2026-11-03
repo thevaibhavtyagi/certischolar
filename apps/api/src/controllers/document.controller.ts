@@ -187,13 +187,44 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
   const filename = document?.originalFilename || 'document.pdf';
   const isDownload = req.query.download === 'true' || req.query.accessType === 'download';
 
+  // If preview rendering as image is requested for a PDF, render page 1 via OCR service
+  const shouldRenderImage = req.query.renderImage === 'true' || req.query.preview === 'true';
+  const isPdf = mimeType === 'application/pdf' || key.toLowerCase().endsWith('.pdf');
+
+  if (shouldRenderImage && isPdf) {
+    try {
+      const blob = new Blob([buffer], { type: 'application/pdf' });
+      const formData = new FormData();
+      formData.append('file', blob, filename);
+      formData.append('page_number', '1');
+
+      const ocrPreviewRes = await fetch(`${env.OCR_SERVICE_URL}/api/v1/ocr/render-preview`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (ocrPreviewRes.ok) {
+        const previewBuffer = Buffer.from(await ocrPreviewRes.arrayBuffer());
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(filename)}.png"`);
+        res.setHeader('Content-Length', previewBuffer.length.toString());
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.send(previewBuffer);
+        return;
+      }
+    } catch {
+      // Fallback to sending original buffer
+    }
+  }
+
   res.setHeader('Content-Type', mimeType);
   res.setHeader(
     'Content-Disposition',
     `${isDownload ? 'attachment' : 'inline'}; filename="${encodeURIComponent(filename)}"`
   );
   res.setHeader('Content-Length', buffer.length.toString());
-  res.setHeader('Content-Security-Policy', "default-src 'none'");
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.send(buffer);
 });

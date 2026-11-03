@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type {
   RecommendationBatchItem,
   ScholarshipRecommendationItem,
@@ -14,6 +14,7 @@ export function useRecommendations(initialParams?: QueryRecommendationsInput) {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   // Comparison selection state (up to 3 IDs)
   const [selectedForComparison, setSelectedForComparison] = useState<string[]>([]);
@@ -40,7 +41,9 @@ export function useRecommendations(initialParams?: QueryRecommendationsInput) {
 
   const fetchRecommendations = useCallback(
     async (overrideParams?: QueryRecommendationsInput) => {
-      setIsLoading(true);
+      if (!hasLoadedRef.current) {
+        setIsLoading(true);
+      }
       setError(null);
       try {
         const queryParams: QueryRecommendationsInput = {
@@ -51,6 +54,7 @@ export function useRecommendations(initialParams?: QueryRecommendationsInput) {
         setBatch(data.batch);
         setRecommendations(data.recommendations || []);
         setTotal(data.total || 0);
+        hasLoadedRef.current = true;
       } catch (err: any) {
         setError(err?.message || 'Failed to load scholarship recommendations');
       } finally {

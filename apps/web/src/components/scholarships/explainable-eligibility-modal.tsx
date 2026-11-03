@@ -166,9 +166,9 @@ export function ExplainableEligibilityModal({
           </h4>
 
           <div className="space-y-2.5">
-            {evaluation.criteriaEvaluations.map((crit: CriterionEvaluation) => (
+            {evaluation.criteriaEvaluations.map((crit: CriterionEvaluation, idx: number) => (
               <div
-                key={crit.criterionId}
+                key={crit.criterionId ? `${crit.criterionId}-${idx}` : `crit-eval-${idx}`}
                 className="border border-slate-200 bg-white rounded-lg p-3.5 shadow-sm hover:border-slate-300 transition-colors"
               >
                 <div className="flex items-start justify-between gap-3">

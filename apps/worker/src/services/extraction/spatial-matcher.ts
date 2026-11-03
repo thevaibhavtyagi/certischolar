@@ -33,11 +33,15 @@ export function findSpatialMatch(
     for (const line of page.lines) {
       const lineText = line.text?.toLowerCase() || '';
 
-      // Match condition: line contains rawValue or (contextHint and rawValue)
-      const valueMatch = cleanVal.length > 2 ? lineText.includes(cleanVal) : false;
+      // Match condition: exact token match for short values (<= 2 chars, e.g. 'A', '3', '80') or substring match for longer values
+      const valueMatch =
+        cleanVal.length <= 2
+          ? (line.words?.some((w) => w.text.toLowerCase() === cleanVal) ?? lineText.split(/\s+/).includes(cleanVal))
+          : lineText.includes(cleanVal);
+
       const contextMatch = cleanContext ? lineText.includes(cleanContext) : false;
 
-      if (valueMatch || (cleanContext && contextMatch && lineText.includes(cleanVal))) {
+      if (valueMatch || (cleanContext && contextMatch && (cleanVal.length <= 2 ? lineText.split(/\s+/).includes(cleanVal) : lineText.includes(cleanVal)))) {
         // Line matched! Now find the relevant word tokens for bounding box
         const matchingWords = findMatchingWords(line, cleanVal);
 
@@ -86,11 +90,15 @@ function findMatchingWords(line: OcrLine, targetValue: string): OcrWordToken[] {
   if (!line.words || line.words.length === 0) return [];
 
   const matched: OcrWordToken[] = [];
-  const targetTokens = targetValue.split(/\s+/).filter(Boolean);
+  const targetTokens = targetValue.toLowerCase().split(/\s+/).filter(Boolean);
 
   for (const word of line.words) {
     const wordText = word.text?.toLowerCase() || '';
-    if (targetTokens.some((t) => wordText.includes(t) || t.includes(wordText))) {
+    if (
+      targetTokens.some((t) =>
+        t.length <= 2 ? wordText === t : wordText.includes(t) || t.includes(wordText)
+      )
+    ) {
       matched.push(word);
     }
   }

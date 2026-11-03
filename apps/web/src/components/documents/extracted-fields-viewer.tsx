@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -30,8 +30,15 @@ import {
   MapPin,
   Split,
   Eye,
+  EyeOff,
+  ZoomIn,
+  ZoomOut,
+  ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import { useExtractedFields } from '../../hooks/use-extraction.js';
+import { useRetryOcr } from '../../hooks/use-ocr.js';
+import { documentService } from '../../services/document.service.js';
 
 interface ExtractedFieldsViewerProps {
   documentId: string;
@@ -47,10 +54,64 @@ export function ExtractedFieldsViewer({
   onClose,
 }: ExtractedFieldsViewerProps) {
   const [activeField, setActiveField] = useState<string | null>(null);
+  const [docPreviewUrl, setDocPreviewUrl] = useState<string | null>(null);
+  const [isUrlLoading, setIsUrlLoading] = useState<boolean>(false);
+  const [imageLoaded, setImageLoaded] = useState<boolean>(false);
+  const [imageError, setImageError] = useState<boolean>(false);
+  const [zoom, setZoom] = useState<number>(1);
+  const [showHighlights, setShowHighlights] = useState<boolean>(true);
+
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const retryOcrMutation = useRetryOcr();
+
   const { data: extraction, isLoading, isError, error, refetch } = useExtractedFields(
     documentId,
     isOpen
   );
+
+  // Fetch real document preview URL when modal opens
+  const fetchPreviewUrl = () => {
+    if (!documentId) return;
+    setIsUrlLoading(true);
+    setImageLoaded(false);
+    setImageError(false);
+
+    documentService
+      .requestAccess(documentId, 'view')
+      .then((res) => {
+        setDocPreviewUrl(res.url || (res as any).accessUrl || null);
+      })
+      .catch(() => {
+        setDocPreviewUrl(null);
+        setImageError(true);
+      })
+      .finally(() => {
+        setIsUrlLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    if (isOpen && documentId) {
+      fetchPreviewUrl();
+    } else {
+      setDocPreviewUrl(null);
+      setImageLoaded(false);
+      setImageError(false);
+      setZoom(1);
+      setActiveField(null);
+    }
+  }, [isOpen, documentId]);
+
+  // Scroll corresponding field card into view when activeField changes
+  useEffect(() => {
+    if (activeField && cardRefs.current[activeField]) {
+      cardRefs.current[activeField]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [activeField]);
 
   const getConfidenceBadge = (confidence: number, threshold: number) => {
     const pct = Math.round(confidence * 100);
@@ -94,155 +155,144 @@ export function ExtractedFieldsViewer({
     return String(value);
   };
 
+  // Preview URL with &renderImage=true to ensure high-fidelity image rendering across all document formats (including PDFs)
+  const previewImgUrl = docPreviewUrl
+    ? docPreviewUrl.includes('?')
+      ? `${docPreviewUrl}&renderImage=true`
+      : `${docPreviewUrl}?renderImage=true`
+    : null;
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between pr-6">
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-primary" />
-              <DialogTitle className="text-xl">Extracted Structured Fields</DialogTitle>
+      <DialogContent className="max-w-6xl max-h-[94vh] overflow-y-auto p-6">
+        <DialogHeader className="border-b pb-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-900">
+                <FileText className="h-5 w-5 text-indigo-600" />
+                Extracted Structured Fields
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 mt-1 font-mono">
+                {documentFilename} ({documentId})
+              </DialogDescription>
             </div>
             {extraction && (
               <Badge
                 variant={extraction.requiresReview ? 'destructive' : 'default'}
-                className="font-mono text-xs"
+                className={`uppercase tracking-wider text-[11px] font-semibold px-3 py-1 ${
+                  extraction.requiresReview
+                    ? 'bg-rose-100 text-rose-800 border-rose-300'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                }`}
               >
-                {extraction.requiresReview ? 'REVIEW PENDING' : 'EXTRACTED'}
+                {extraction.requiresReview ? 'Review Pending' : 'Extraction Verified'}
               </Badge>
             )}
           </div>
-          <DialogDescription className="font-mono text-xs truncate max-w-lg">
-            {documentFilename} ({documentId})
-          </DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Loading extracted document fields...</p>
+          <div className="py-20 flex flex-col items-center justify-center space-y-4">
+            <Loader2 className="h-10 w-10 animate-spin text-indigo-600" />
+            <p className="text-sm font-medium text-slate-600">
+              Retrieving extracted parameters and spatial bounding coordinates...
+            </p>
           </div>
         ) : isError ? (
-          (() => {
-            const isPending =
-              error?.message?.toLowerCase().includes('not yet reached') ||
-              error?.message?.toLowerCase().includes('pending') ||
-              error?.message?.toLowerCase().includes('in progress');
-
-            if (isPending) {
-              return (
-                <div className="py-14 flex flex-col items-center justify-center gap-4 text-center">
-                  <div className="p-3 bg-blue-100 dark:bg-blue-950/40 rounded-full text-blue-600 dark:text-blue-400">
-                    <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-                  </div>
-                  <div className="max-w-md space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 mb-1">
-                      <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping inline-block" />
-                      Pipeline In Progress
-                    </div>
-                    <h4 className="font-semibold text-foreground text-base">Processing Document Fields</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Document is passing through OCR and classification stages. This view will update automatically once fields are extracted.
-                    </p>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-2">
-                    <RotateCcw className="h-4 w-4" />
-                    Refresh Now
-                  </Button>
-                </div>
-              );
-            }
-
-            return (
-              <div className="py-12 flex flex-col items-center justify-center gap-4 text-center">
-                <div className="p-3 bg-red-100 dark:bg-red-950/40 rounded-full text-red-600 dark:text-red-400">
-                  <AlertTriangle className="h-6 w-6" />
-                </div>
-                <div className="max-w-md">
-                  <h4 className="font-semibold text-foreground">Extracted Fields Unavailable</h4>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {error?.message || 'Field extraction is either pending or encountered an issue.'}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-2">
-                  <RotateCcw className="h-4 w-4" />
-                  Retry
-                </Button>
-              </div>
-            );
-          })()
-        ) : extraction ? (
-          <div className="space-y-6">
-            {/* Authenticity Disclaimer Banner */}
-            <div className="p-3.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-start gap-3">
-              <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-                <span className="font-semibold">Notice on Authenticity:</span>{' '}
-                {extraction.disclaimer}
-              </div>
+          <div className="py-12 flex flex-col items-center justify-center space-y-4 text-center max-w-md mx-auto">
+            <div className="h-12 w-12 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
+              <Sparkles className="h-6 w-6 animate-pulse" />
             </div>
-
-            {/* Validation Discrepancy Warnings */}
-            {extraction.validationWarnings && extraction.validationWarnings.length > 0 && (
-              <div className="p-3.5 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-300">
-                  <AlertTriangle className="h-4 w-4" />
-                  <span>Consistency Check Discrepancies Detected</span>
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">
+                Extraction In Progress or Pending
+              </h3>
+              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                {(error as any)?.message || 'This document has not yet completed optical character recognition and structured field extraction.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <Button variant="default" size="sm" onClick={() => refetch()} className="gap-2 bg-indigo-600 hover:bg-indigo-700">
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Check Status & Refresh</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  retryOcrMutation.mutate(documentId, {
+                    onSuccess: () => {
+                      setTimeout(() => refetch(), 1500);
+                    },
+                  });
+                }}
+                disabled={retryOcrMutation.isPending}
+                className="gap-2 text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+              >
+                {retryOcrMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                <span>Trigger OCR Analysis</span>
+              </Button>
+            </div>
+          </div>
+        ) : extraction ? (
+          <div className="space-y-5 pt-2">
+            {/* Notice / Authenticity Disclaimer */}
+            {extraction.disclaimer && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-start gap-3 text-xs text-amber-900">
+                <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="font-semibold">Notice on Authenticity:</strong> {extraction.disclaimer}
                 </div>
-                {extraction.validationWarnings.map((w, idx) => (
-                  <p key={idx} className="text-xs text-red-700 dark:text-red-300 pl-6">
-                    • <span className="font-semibold">{w.fieldName}:</span> {w.message}
-                  </p>
-                ))}
               </div>
             )}
 
-            {/* Summary Metrics Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 border rounded-lg bg-card">
-                <span className="text-xs text-muted-foreground">Overall Confidence</span>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-2xl font-bold font-mono">
-                    {Math.round(extraction.overallConfidence * 100)}%
-                  </span>
+            {/* Metrics Overview Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              <div className="p-3.5 border border-slate-200 rounded-xl bg-white shadow-xs">
+                <span className="text-xs font-medium text-slate-500">Overall Confidence</span>
+                <div className="text-2xl font-black font-mono mt-1 text-slate-900">
+                  {Math.round(extraction.overallConfidence * 100)}%
                 </div>
-                <Progress value={extraction.overallConfidence * 100} className="h-1.5 mt-2" />
+                <Progress
+                  value={extraction.overallConfidence * 100}
+                  className="h-1.5 mt-2 bg-slate-100"
+                />
               </div>
 
-              <div className="p-3 border rounded-lg bg-card">
-                <span className="text-xs text-muted-foreground">Total Fields</span>
-                <div className="text-2xl font-bold font-mono mt-1">
+              <div className="p-3.5 border border-slate-200 rounded-xl bg-white shadow-xs">
+                <span className="text-xs font-medium text-slate-500">Total Fields</span>
+                <div className="text-2xl font-black font-mono mt-1 text-slate-900">
                   {extraction.fields?.length || 0}
                 </div>
-                <span className="text-xs text-muted-foreground mt-1 block">
-                  Profile: {extraction.extractionProfileId}
+                <span className="text-[11px] text-slate-400 mt-1 block truncate">
+                  Profile: {extraction.extractionProfileId || 'default'}
                 </span>
               </div>
 
-              <div className="p-3 border rounded-lg bg-card">
-                <span className="text-xs text-muted-foreground">Low Confidence</span>
+              <div className="p-3.5 border border-slate-200 rounded-xl bg-white shadow-xs">
+                <span className="text-xs font-medium text-slate-500">Low Confidence</span>
                 <div
-                  className={`text-2xl font-bold font-mono mt-1 ${
-                    extraction.lowConfidenceCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'
+                  className={`text-2xl font-black font-mono mt-1 ${
+                    extraction.lowConfidenceCount > 0 ? 'text-amber-600' : 'text-emerald-700'
                   }`}
                 >
                   {extraction.lowConfidenceCount}
                 </div>
-                <span className="text-xs text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-400 mt-1 block">
                   {extraction.lowConfidenceCount > 0 ? 'Requires officer check' : 'All above threshold'}
                 </span>
               </div>
 
-              <div className="p-3 border rounded-lg bg-card">
-                <span className="text-xs text-muted-foreground">Missing Required</span>
+              <div className="p-3.5 border border-slate-200 rounded-xl bg-white shadow-xs">
+                <span className="text-xs font-medium text-slate-500">Missing Required</span>
                 <div
-                  className={`text-2xl font-bold font-mono mt-1 ${
-                    extraction.missingRequiredCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-foreground'
+                  className={`text-2xl font-black font-mono mt-1 ${
+                    extraction.missingRequiredCount > 0 ? 'text-rose-600' : 'text-emerald-700'
                   }`}
                 >
                   {extraction.missingRequiredCount}
                 </div>
-                <span className="text-xs text-muted-foreground mt-1 block">
+                <span className="text-[11px] text-slate-400 mt-1 block">
                   {extraction.missingRequiredCount > 0 ? 'Escalated to review' : 'All required present'}
                 </span>
               </div>
@@ -250,175 +300,293 @@ export function ExtractedFieldsViewer({
 
             {/* Tabs: Side-by-Side Review vs Table View vs Spatial Coordinates */}
             <Tabs defaultValue="side-by-side" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="side-by-side" className="gap-1.5">
+              <TabsList className="grid w-full grid-cols-3 bg-slate-100 p-1 rounded-xl">
+                <TabsTrigger value="side-by-side" className="text-xs font-semibold gap-1.5 data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs">
                   <Split className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Side-by-Side Bounding Boxes</span>
+                  <span>Interactive Real Document Overlay</span>
                 </TabsTrigger>
-                <TabsTrigger value="table">Extracted Values Table</TabsTrigger>
-                <TabsTrigger value="spatial">Spatial & Coordinates</TabsTrigger>
+                <TabsTrigger value="table" className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs">
+                  Extracted Values Table
+                </TabsTrigger>
+                <TabsTrigger value="spatial" className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs">
+                  Spatial & Coordinates
+                </TabsTrigger>
               </TabsList>
 
-              {/* Tab 1: Interactive Side-by-Side Bounding Box Canvas */}
+              {/* Tab 1: Interactive Side-by-Side Bounding Box Canvas with REAL DOCUMENT */}
               <TabsContent value="side-by-side" className="mt-4">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column: Interactive Document Canvas with Bounding Box Overlay */}
-                  <div className="lg:col-span-6 space-y-2">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-semibold flex items-center gap-1.5 text-slate-700">
-                        <Eye className="h-3.5 w-3.5 text-indigo-600" />
-                        Document Page 1 (Source Canvas)
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        Hover or click any box to highlight
-                      </span>
-                    </div>
-
-                    {/* Simulated Document Canvas (A4 Sheet Aspect Ratio) */}
-                    <div className="relative w-full aspect-[1/1.32] bg-white rounded-xl border-2 border-slate-300 shadow-md p-4 overflow-hidden select-none">
-                      {/* Document Sheet Watermark / Background Texture */}
-                      <div className="absolute inset-0 pointer-events-none opacity-5 bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:16px_16px]" />
-                      <div className="absolute top-3 left-4 text-[9px] uppercase tracking-wider text-slate-400 font-mono">
-                        CertiScholar Intake Viewer • Page 1
-                      </div>
-
-                      {/* Document Header representation */}
-                      <div className="h-6 w-3/4 mx-auto border-b border-slate-200 mt-2 mb-4 text-center">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                          {extraction.detectedCategory?.replace('_', ' ') || 'Academic Document'}
+                  {/* Left Column: Interactive REAL Document with precision bounding box overlays */}
+                  <div className="lg:col-span-7 space-y-2.5">
+                    {/* Canvas Controls Header */}
+                    <div className="flex items-center justify-between bg-slate-900 text-white px-4 py-2 rounded-t-xl text-xs font-medium">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="font-semibold text-slate-200">
+                          Real Document Artifact • Page 1
                         </span>
                       </div>
 
-                      {/* Render Bounding Boxes */}
-                      {extraction.fields?.map((f) => {
-                        if (!f.bbox) return null;
-                        const isSelected = activeField === f.fieldName;
-                        const isWarning = f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800"
+                          onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
+                          title="Zoom Out"
+                        >
+                          <ZoomOut className="h-3.5 w-3.5" />
+                        </Button>
+                        <span className="font-mono text-[11px] text-slate-300 px-1">
+                          {Math.round(zoom * 100)}%
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800"
+                          onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
+                          title="Zoom In"
+                        >
+                          <ZoomIn className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800"
+                          onClick={() => setZoom(1)}
+                          title="Reset Zoom"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
 
-                        const leftPct = Math.max(2, Math.min(90, f.bbox.x * 100));
-                        const topPct = Math.max(8, Math.min(88, f.bbox.y * 100));
-                        const widthPct = Math.max(8, Math.min(94 - leftPct, f.bbox.width * 100));
-                        const heightPct = Math.max(3.5, Math.min(20, f.bbox.height * 100));
+                        <div className="h-4 w-px bg-slate-700 mx-1" />
 
-                        return (
-                          <div
-                            key={f.fieldName}
-                            style={{
-                              left: `${leftPct}%`,
-                              top: `${topPct}%`,
-                              width: `${widthPct}%`,
-                              height: `${heightPct}%`,
-                            }}
-                            onClick={() => setActiveField(f.fieldName)}
-                            onMouseEnter={() => setActiveField(f.fieldName)}
-                            className={`absolute rounded transition-all cursor-pointer flex items-center justify-between px-1 text-[10px] font-mono ${
-                              isSelected
-                                ? 'border-2 border-indigo-600 bg-indigo-500/30 ring-4 ring-indigo-400/40 z-30 shadow-md'
-                                : isWarning
-                                ? 'border-2 border-amber-500 bg-amber-500/20 hover:bg-amber-500/30 z-10'
-                                : 'border border-emerald-500 bg-emerald-500/15 hover:bg-emerald-500/25 z-10'
-                            }`}
-                            title={`${f.label}: ${f.value} (${Math.round(f.confidence * 100)}%)`}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={`h-7 px-2 gap-1 text-[11px] ${
+                            showHighlights
+                              ? 'text-emerald-400 hover:bg-slate-800'
+                              : 'text-slate-400 hover:bg-slate-800'
+                          }`}
+                          onClick={() => setShowHighlights(!showHighlights)}
+                          title="Toggle Highlight Overlays"
+                        >
+                          {showHighlights ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                          <span>{showHighlights ? 'Highlights On' : 'Hidden'}</span>
+                        </Button>
+
+                        {docPreviewUrl && (
+                          <a
+                            href={docPreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-7 px-2 inline-flex items-center gap-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded text-[11px]"
+                            title="Open Raw Original In New Tab"
                           >
-                            <span
-                              className={`truncate font-semibold px-1 py-0.5 rounded text-[9px] ${
-                                isSelected
-                                  ? 'bg-indigo-700 text-white'
-                                  : isWarning
-                                  ? 'bg-amber-700 text-white'
-                                  : 'bg-emerald-700 text-white'
-                              }`}
-                            >
-                              {f.label.slice(0, 14)}
-                            </span>
-                          </div>
-                        );
-                      })}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
 
-                      {/* Selected Field Quick Inspector Overlay at bottom of canvas */}
-                      {activeField && (() => {
-                        const sel = extraction.fields?.find((f) => f.fieldName === activeField);
-                        if (!sel) return null;
-                        return (
-                          <div className="absolute bottom-2 inset-x-2 p-2 bg-slate-900/95 text-white rounded-lg text-xs shadow-lg flex items-center justify-between z-40 backdrop-blur-xs">
-                            <div className="min-w-0 pr-2">
-                              <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
-                                {sel.label}
-                              </span>
-                              <span className="font-semibold text-white truncate block text-xs">
-                                {formatValue(sel.value, sel.dataType)}
-                              </span>
-                            </div>
-                            <Badge
-                              className={
-                                sel.confidence >= sel.confidenceThreshold
-                                  ? 'bg-emerald-600 text-white text-[10px]'
-                                  : 'bg-amber-600 text-white text-[10px]'
+                    {/* Real Document Container with Precise Overlays */}
+                    <div className="relative w-full min-h-[500px] max-h-[640px] bg-slate-950 rounded-b-xl border-2 border-slate-800 shadow-xl overflow-auto flex items-center justify-center p-3 select-none">
+                      {isUrlLoading || (!imageLoaded && !imageError && previewImgUrl) ? (
+                        <div className="flex flex-col items-center gap-3 text-slate-400 py-16">
+                          <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
+                          <span className="text-xs">Loading authentic document artifact...</span>
+                        </div>
+                      ) : null}
+
+                      {imageError ? (
+                        <div className="flex flex-col items-center gap-3 text-slate-400 py-16 text-center">
+                          <AlertTriangle className="h-8 w-8 text-amber-400" />
+                          <span className="text-xs">Unable to display document preview</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={fetchPreviewUrl}
+                            className="text-xs gap-1"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Retry Loading
+                          </Button>
+                        </div>
+                      ) : null}
+
+                      {previewImgUrl && !imageError ? (
+                        <div
+                          className={`relative inline-block transition-transform duration-150 ease-out origin-center ${
+                            !imageLoaded ? 'hidden' : ''
+                          }`}
+                          style={{ transform: `scale(${zoom})` }}
+                        >
+                          {/* REAL IMAGE OF THE DOCUMENT (BOTH FOR IMAGES AND RASTERIZED PDFS) */}
+                          <img
+                            src={previewImgUrl}
+                            alt={documentFilename}
+                            loading="eager"
+                            decoding="async"
+                            onLoad={() => {
+                              setImageLoaded(true);
+                              setImageError(false);
+                            }}
+                            onError={() => {
+                              // If loading directly from :4000 failed, attempt same-origin Next.js rewrite proxy
+                              if (previewImgUrl.startsWith('http://localhost:4000/api/v1/')) {
+                                const proxiedUrl = previewImgUrl.replace('http://localhost:4000/api/v1/', '/api/v1/');
+                                if (proxiedUrl !== previewImgUrl) {
+                                  setDocPreviewUrl(proxiedUrl);
+                                  return;
+                                }
                               }
-                            >
-                              {Math.round(sel.confidence * 100)}% Conf
-                            </Badge>
-                          </div>
-                        );
-                      })()}
+                              setImageError(true);
+                              setImageLoaded(false);
+                            }}
+                            className="max-h-[600px] w-auto max-w-full object-contain rounded-lg shadow-2xl block border border-slate-700 pointer-events-none select-none bg-white"
+                          />
+
+                          {/* PRECISION BOUNDING BOX OVERLAYS ON TOP OF REAL DOCUMENT */}
+                          {imageLoaded &&
+                            showHighlights &&
+                            extraction.fields?.map((f) => {
+                              if (!f.bbox) return null;
+                              const isSelected = activeField === f.fieldName;
+                              const isWarning =
+                                f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
+
+                              const leftPct = Math.max(0, Math.min(98, f.bbox.x * 100));
+                              const topPct = Math.max(0, Math.min(98, f.bbox.y * 100));
+                              const widthPct = Math.max(1, Math.min(100 - leftPct, f.bbox.width * 100));
+                              const heightPct = Math.max(1, Math.min(100 - topPct, f.bbox.height * 100));
+
+                              return (
+                                <div
+                                  key={f.fieldName}
+                                  style={{
+                                    left: `${leftPct}%`,
+                                    top: `${topPct}%`,
+                                    width: `${widthPct}%`,
+                                    height: `${heightPct}%`,
+                                  }}
+                                  onClick={() => setActiveField(f.fieldName)}
+                                  onMouseEnter={() => setActiveField(f.fieldName)}
+                                  className={`absolute transition-all cursor-pointer rounded-xs z-10 group ${
+                                    isSelected
+                                      ? 'border-2 border-indigo-400 ring-4 ring-indigo-400/80 bg-indigo-500/40 shadow-[0_0_25px_rgba(99,102,241,0.9)] z-30 scale-[1.03]'
+                                      : isWarning
+                                      ? 'border-2 border-amber-400 ring-2 ring-amber-400/50 bg-amber-500/25 hover:bg-amber-500/35 z-20'
+                                      : 'border-2 border-emerald-400 bg-emerald-400/20 hover:border-emerald-300 hover:bg-emerald-400/30 z-10'
+                                  }`}
+                                >
+                                  {/* Floating Pinpoint Tooltip */}
+                                  <div
+                                    className={`absolute left-0 bottom-full mb-1 transition-all pointer-events-none whitespace-nowrap z-40 ${
+                                      isSelected
+                                        ? 'opacity-100 scale-100'
+                                        : 'opacity-0 group-hover:opacity-100 scale-95'
+                                    }`}
+                                  >
+                                    <div className="bg-slate-900/95 text-white border border-slate-700 backdrop-blur-md px-2.5 py-1 rounded-md shadow-2xl text-[10px] font-mono flex items-center gap-1.5">
+                                      <span
+                                        className={`w-2 h-2 rounded-full ${
+                                          isSelected
+                                            ? 'bg-indigo-400'
+                                            : isWarning
+                                            ? 'bg-amber-400'
+                                            : 'bg-emerald-400'
+                                        }`}
+                                      />
+                                      <strong className="text-slate-200">{f.label}:</strong>
+                                      <span className="font-semibold text-emerald-300">
+                                        {formatValue(f.value, f.dataType)}
+                                      </span>
+                                      <span className="text-slate-400">
+                                        ({Math.round(f.confidence * 100)}%)
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                      <span className="flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                        Click any box to inspect and focus corresponding field value
+                      </span>
+                      <span>Calibrated to OCR ground truth pixel coordinate grid</span>
                     </div>
                   </div>
 
-                  {/* Right Column: Interactive Field Inspector Cards */}
-                  <div className="lg:col-span-6 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-                    <div className="text-xs font-semibold text-slate-700 flex items-center justify-between pb-1 border-b border-slate-200">
-                      <span>Extracted Fields & Values ({extraction.fields?.length || 0})</span>
+                  {/* Right Column: Synchronized Field Value Cards */}
+                  <div className="lg:col-span-5 space-y-3 max-h-[660px] overflow-y-auto pr-1">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Extracted Fields & Values ({extraction.fields?.length || 0})
+                      </h4>
                       <span className="text-[11px] text-slate-400">Click field to locate on canvas</span>
                     </div>
 
                     {extraction.fields?.map((f) => {
                       const isSelected = activeField === f.fieldName;
-                      const isWarning = f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
+                      const isWarning =
+                        f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
 
                       return (
                         <div
                           key={f.fieldName}
+                          ref={(el) => {
+                            cardRefs.current[f.fieldName] = el;
+                          }}
                           onClick={() => setActiveField(f.fieldName)}
                           onMouseEnter={() => setActiveField(f.fieldName)}
-                          className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1 ${
+                          className={`p-3.5 rounded-xl border transition-all cursor-pointer text-left relative ${
                             isSelected
-                              ? 'border-indigo-500 bg-indigo-50/60 shadow-xs ring-1 ring-indigo-400'
+                              ? 'border-indigo-500 bg-indigo-50/80 shadow-md ring-2 ring-indigo-400/50'
                               : isWarning
-                              ? 'border-amber-200 bg-amber-50/40 hover:bg-amber-50/80'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                              ? 'border-amber-300 bg-amber-50/50 hover:bg-amber-50'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-xs text-slate-900">
-                              {f.label}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <Badge variant="outline" className="text-[10px] font-mono capitalize">
+                          <div className="flex items-start justify-between gap-2 pb-1.5">
+                            <div>
+                              <div className="text-xs font-bold text-slate-900">{f.label}</div>
+                              <div className="text-[10px] font-mono text-slate-400">{f.fieldName}</div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-mono capitalize px-1.5 py-0 bg-slate-50"
+                              >
                                 {f.dataType}
                               </Badge>
                               {getConfidenceBadge(f.confidence, f.confidenceThreshold)}
                             </div>
                           </div>
 
-                          <div className="text-sm font-bold text-slate-900 font-mono">
+                          <div className="text-sm font-bold text-slate-900 font-mono mt-1">
                             {formatValue(f.value, f.dataType)}
                           </div>
 
                           {f.rawValue && f.rawValue !== String(f.value) && (
-                            <div className="text-[11px] text-slate-500 truncate">
+                            <div className="text-[11px] text-slate-500 truncate mt-1">
                               Raw: &quot;{f.rawValue}&quot;
                             </div>
                           )}
 
                           {f.validationMessage && (
-                            <div className="text-[11px] text-red-600 font-semibold flex items-center gap-1 pt-1">
+                            <div className="text-[11px] text-red-600 font-semibold flex items-center gap-1 mt-1.5">
                               <AlertTriangle className="h-3 w-3 shrink-0" />
                               <span>{f.validationMessage}</span>
                             </div>
                           )}
 
                           {f.bbox && (
-                            <div className="text-[10px] font-mono text-slate-400 flex items-center gap-1 pt-0.5">
+                            <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1 mt-2 pt-1 border-t border-slate-100">
                               <MapPin className="h-3 w-3 text-indigo-500 shrink-0" />
                               <span>
                                 Box: [{f.bbox.x.toFixed(2)}, {f.bbox.y.toFixed(2)}, {f.bbox.width.toFixed(2)}, {f.bbox.height.toFixed(2)}]
@@ -434,43 +602,41 @@ export function ExtractedFieldsViewer({
 
               {/* Tab 2: Extracted Values Table */}
               <TabsContent value="table" className="mt-4">
-                <div className="rounded-md border">
+                <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
                   <Table>
-                    <TableHeader>
+                    <TableHeader className="bg-slate-50">
                       <TableRow>
-                        <TableHead className="w-1/3">Field Name</TableHead>
-                        <TableHead>Extracted & Normalized Value</TableHead>
-                        <TableHead className="w-24 text-center">Type</TableHead>
-                        <TableHead className="w-28 text-right">Confidence</TableHead>
+                        <TableHead className="w-1/3 text-xs font-bold">Field Name</TableHead>
+                        <TableHead className="text-xs font-bold">Extracted & Normalized Value</TableHead>
+                        <TableHead className="w-24 text-center text-xs font-bold">Type</TableHead>
+                        <TableHead className="w-28 text-right text-xs font-bold">Confidence</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {extraction.fields?.map((f) => (
-                        <TableRow key={f.fieldName}>
+                        <TableRow key={f.fieldName} className="hover:bg-slate-50/70">
                           <TableCell>
-                            <div className="font-medium text-sm text-foreground">{f.label}</div>
-                            <div className="text-xs font-mono text-muted-foreground">
-                              {f.fieldName}
-                            </div>
+                            <div className="font-semibold text-xs text-slate-900">{f.label}</div>
+                            <div className="text-[11px] font-mono text-slate-400">{f.fieldName}</div>
                             {f.validationMessage && (
-                              <div className="text-xs text-red-600 dark:text-red-400 mt-1 flex items-center gap-1">
+                              <div className="text-[11px] text-red-600 mt-1 flex items-center gap-1">
                                 <AlertTriangle className="h-3 w-3 shrink-0" />
                                 <span>{f.validationMessage}</span>
                               </div>
                             )}
                           </TableCell>
                           <TableCell>
-                            <div className="font-semibold text-sm text-foreground">
+                            <div className="font-bold text-xs text-slate-900 font-mono">
                               {formatValue(f.value, f.dataType)}
                             </div>
                             {f.rawValue && f.rawValue !== String(f.value) && (
-                              <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-md">
+                              <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-md">
                                 Raw: &quot;{f.rawValue}&quot;
                               </div>
                             )}
                           </TableCell>
                           <TableCell className="text-center">
-                            <Badge variant="outline" className="text-[10px] font-mono capitalize">
+                            <Badge variant="outline" className="text-[10px] font-mono capitalize px-1.5 py-0">
                               {f.dataType}
                             </Badge>
                           </TableCell>
@@ -484,44 +650,44 @@ export function ExtractedFieldsViewer({
                 </div>
               </TabsContent>
 
-              {/* Tab 2: Spatial Coordinates & Evidence */}
+              {/* Tab 3: Spatial Coordinates & Evidence */}
               <TabsContent value="spatial" className="mt-4">
-                <div className="rounded-md border">
+                <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
                   <Table>
-                    <TableHeader>
+                    <TableHeader className="bg-slate-50">
                       <TableRow>
-                        <TableHead className="w-1/4">Field</TableHead>
-                        <TableHead className="w-20 text-center">Page</TableHead>
-                        <TableHead className="w-48 font-mono text-xs">Bounding Box (x,y,w,h)</TableHead>
-                        <TableHead>OCR Source Evidence</TableHead>
+                        <TableHead className="w-1/4 text-xs font-bold">Field</TableHead>
+                        <TableHead className="w-20 text-center text-xs font-bold">Page</TableHead>
+                        <TableHead className="w-52 font-mono text-xs font-bold">Bounding Box (x,y,w,h)</TableHead>
+                        <TableHead className="text-xs font-bold">OCR Source Evidence</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {extraction.fields?.map((f) => (
-                        <TableRow key={f.fieldName}>
+                        <TableRow key={f.fieldName} className="hover:bg-slate-50/70">
                           <TableCell>
-                            <span className="font-medium text-xs">{f.label}</span>
+                            <span className="font-semibold text-xs text-slate-900">{f.label}</span>
                           </TableCell>
-                          <TableCell className="text-center font-mono text-xs">
+                          <TableCell className="text-center font-mono text-xs text-slate-600">
                             Page {f.pageNumber}
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-muted-foreground">
+                          <TableCell className="font-mono text-xs text-slate-600">
                             {f.bbox ? (
-                              <span className="flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-primary shrink-0" />
+                              <span className="flex items-center gap-1 font-semibold text-indigo-700">
+                                <MapPin className="h-3 w-3 text-indigo-500 shrink-0" />
                                 [{f.bbox.x.toFixed(2)}, {f.bbox.y.toFixed(2)}, {f.bbox.width.toFixed(2)}, {f.bbox.height.toFixed(2)}]
                               </span>
                             ) : (
-                              <span className="text-muted-foreground italic">None</span>
+                              <span className="text-slate-400 italic">None</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
+                          <TableCell className="text-xs text-slate-600">
                             {f.sourceEvidence ? (
-                              <span className="bg-muted px-2 py-1 rounded font-mono text-[11px] block truncate max-w-sm">
+                              <span className="bg-slate-100 px-2 py-1 rounded font-mono text-[11px] block truncate max-w-sm border border-slate-200">
                                 {f.sourceEvidence}
                               </span>
                             ) : (
-                              <span className="italic">N/A</span>
+                              <span className="italic text-slate-400">N/A</span>
                             )}
                           </TableCell>
                         </TableRow>

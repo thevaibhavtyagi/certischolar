@@ -93,6 +93,14 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
   };
 
   const badge = getCategoryBadge(recommendationCategory);
+  const safeMatchingFactors = matchingFactors || [];
+  const safeMissingInfo = missingInformation || [];
+  const safeNextAction = nextRecommendedAction || {
+    actionType: 'VIEW_SCHOLARSHIP',
+    label: 'View Scholarship',
+    navigationRoute: '/scholarships',
+    isActionableNow: true,
+  };
 
   return (
     <div
@@ -180,7 +188,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           <span className="text-xs font-semibold text-stone-600 dark:text-stone-300">
             Key Factors:
           </span>
-          {matchingFactors.slice(0, 2).map((factor, idx) => (
+          {safeMatchingFactors.slice(0, 2).map((factor, idx) => (
             <div key={idx} className="flex items-start gap-1.5 text-xs text-stone-600 dark:text-stone-400">
               <svg
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"
@@ -194,7 +202,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
             </div>
           ))}
 
-          {missingInformation.length > 0 && recommendationCategory === 'INCOMPLETE_DOCUMENTS' && (
+          {safeMissingInfo.length > 0 && recommendationCategory === 'INCOMPLETE_DOCUMENTS' && (
             <div className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
               <svg
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500"
@@ -209,7 +217,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                 />
               </svg>
-              <span className="line-clamp-1">{missingInformation[0]?.title || 'Missing required document'}</span>
+              <span className="line-clamp-1">{safeMissingInfo[0]?.title || 'Missing required document'}</span>
             </div>
           )}
         </div>
@@ -249,7 +257,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           </button>
 
           {/* Primary Action Button */}
-          {nextRecommendedAction.actionType === 'APPLY_NOW' ? (
+          {safeNextAction.actionType === 'APPLY_NOW' ? (
             <button
               type="button"
               onClick={() => onApply?.(scholarshipCode)}
@@ -259,14 +267,14 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
             </button>
           ) : (
             <a
-              href={nextRecommendedAction.navigationRoute}
+              href={safeNextAction.navigationRoute}
               className={`flex-1 rounded-lg py-2 px-3 text-center text-xs font-semibold transition ${
-                nextRecommendedAction.isActionableNow
+                safeNextAction.isActionableNow
                   ? 'bg-stone-900 text-white hover:bg-black dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white'
                   : 'bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400'
               }`}
             >
-              {nextRecommendedAction.label}
+              {safeNextAction.label}
             </a>
           )}
         </div>

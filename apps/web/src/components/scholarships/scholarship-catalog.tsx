@@ -140,7 +140,7 @@ export function ScholarshipCatalog() {
       ) : data?.scholarships && data.scholarships.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {data.scholarships.map((sch: ScholarshipItem, idx: number) => {
-            const schId = sch.id || (sch as any)._id || `sch-${idx}`;
+            const schId = sch.id || (sch as any)._id || sch.code || `sch-${idx}`;
             const isAlreadyApplied = appliedScholarshipIds.has(String(schId)) || appliedScholarshipIds.has(String((sch as any)._id));
 
             return (
@@ -194,7 +194,7 @@ export function ScholarshipCatalog() {
                     <div className="flex flex-wrap gap-1">
                       {sch.criteria?.slice(0, 3).map((crit, critIdx) => (
                         <Badge
-                          key={crit.criterionId || `crit-${critIdx}`}
+                          key={`${schId}-crit-${crit.criterionId || critIdx}`}
                           variant="secondary"
                           className="text-[10px] font-normal px-2 py-0.5 bg-slate-100 text-slate-700"
                         >
