@@ -75,16 +75,17 @@ const statusConfigs: Record<string, StatusConfig> = {
     description: 'Encrypted & stored in hot S3 bucket with SHA-256 integrity seal.',
   },
   [DocumentStatus.READY_FOR_OCR]: {
-    label: 'Ready for OCR',
+    label: 'Queued for OCR',
     variant: 'info',
-    icon: FileCheck,
-    description: 'Dispatched to extraction queue for M2 OCR recognition.',
+    icon: Loader2,
+    description: 'Enqueued and preparing optical character recognition.',
+    isAnimated: true,
   },
   [DocumentStatus.OCR_PROCESSING]: {
     label: 'OCR Processing',
     variant: 'info',
     icon: Loader2,
-    description: 'OCR recognition and bounding-box detection in progress.',
+    description: 'Neural OCR recognition and layout parsing in progress.',
     isAnimated: true,
   },
   [DocumentStatus.OCR_COMPLETE]: {

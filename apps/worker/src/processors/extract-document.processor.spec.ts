@@ -181,7 +181,7 @@ describe('processExtractDocumentJob', () => {
         requiresReview: false,
       }),
       expect.objectContaining({
-        jobId: `m4-handshake-${validDocId}`,
+        jobId: expect.stringMatching(new RegExp(`^m4-handshake-${validDocId}`)),
       })
     );
   });

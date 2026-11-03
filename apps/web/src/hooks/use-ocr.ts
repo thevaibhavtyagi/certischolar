@@ -8,8 +8,12 @@ export function useOcrResult(documentId: string, enabled = true) {
     queryKey: ['document-ocr', documentId],
     queryFn: () => ocrService.getOcrResult(documentId),
     enabled: Boolean(documentId) && enabled,
-    staleTime: 60 * 1000,
-    retry: false,
+    staleTime: 5000,
+    refetchInterval: (query) => {
+      if (query.state.data && query.state.data.full_text) return false;
+      return 2000;
+    },
+    retry: 2,
   });
 }
 

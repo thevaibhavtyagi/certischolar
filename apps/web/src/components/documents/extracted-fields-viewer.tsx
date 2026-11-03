@@ -123,21 +123,54 @@ export function ExtractedFieldsViewer({
             <p className="text-sm text-muted-foreground">Loading extracted document fields...</p>
           </div>
         ) : isError ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-4 text-center">
-            <div className="p-3 bg-red-100 dark:bg-red-950/40 rounded-full text-red-600 dark:text-red-400">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <div className="max-w-md">
-              <h4 className="font-semibold text-foreground">Extracted Fields Unavailable</h4>
-              <p className="text-sm text-muted-foreground mt-1">
-                {error?.message || 'Field extraction is either pending or encountered an issue.'}
-              </p>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-2">
-              <RotateCcw className="h-4 w-4" />
-              Retry
-            </Button>
-          </div>
+          (() => {
+            const isPending =
+              error?.message?.toLowerCase().includes('not yet reached') ||
+              error?.message?.toLowerCase().includes('pending') ||
+              error?.message?.toLowerCase().includes('in progress');
+
+            if (isPending) {
+              return (
+                <div className="py-14 flex flex-col items-center justify-center gap-4 text-center">
+                  <div className="p-3 bg-blue-100 dark:bg-blue-950/40 rounded-full text-blue-600 dark:text-blue-400">
+                    <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+                  </div>
+                  <div className="max-w-md space-y-1">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 mb-1">
+                      <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping inline-block" />
+                      Pipeline In Progress
+                    </div>
+                    <h4 className="font-semibold text-foreground text-base">Processing Document Fields</h4>
+                    <p className="text-sm text-muted-foreground">
+                      Document is passing through OCR and classification stages. This view will update automatically once fields are extracted.
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-2">
+                    <RotateCcw className="h-4 w-4" />
+                    Refresh Now
+                  </Button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="py-12 flex flex-col items-center justify-center gap-4 text-center">
+                <div className="p-3 bg-red-100 dark:bg-red-950/40 rounded-full text-red-600 dark:text-red-400">
+                  <AlertTriangle className="h-6 w-6" />
+                </div>
+                <div className="max-w-md">
+                  <h4 className="font-semibold text-foreground">Extracted Fields Unavailable</h4>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {error?.message || 'Field extraction is either pending or encountered an issue.'}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-2">
+                  <RotateCcw className="h-4 w-4" />
+                  Retry
+                </Button>
+              </div>
+            );
+          })()
         ) : extraction ? (
           <div className="space-y-6">
             {/* Authenticity Disclaimer Banner */}

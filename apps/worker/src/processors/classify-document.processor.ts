@@ -277,7 +277,7 @@ export async function processClassifyDocumentJob(
 
     const extractionQueue = getReadyForExtractionQueue();
     await extractionQueue.add('ready-for-extraction', m3ToM4Payload, {
-      jobId: `m3-handshake-${document._id}`,
+      jobId: `m3-handshake-${document._id}-${Date.now()}`,
       removeOnComplete: true,
     });
 

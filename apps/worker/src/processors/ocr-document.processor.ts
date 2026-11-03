@@ -210,7 +210,7 @@ export async function processOcrDocumentJob(
 
     const classificationQueue = getReadyForClassificationQueue();
     await classificationQueue.add('ready-for-classification', m2ToM3Payload, {
-      jobId: `m2-handshake-${document._id}`,
+      jobId: `m2-handshake-${document._id}-${Date.now()}`,
       removeOnComplete: true,
     });
 

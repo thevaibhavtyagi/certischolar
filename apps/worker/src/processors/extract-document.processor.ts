@@ -277,7 +277,7 @@ export async function processExtractDocumentJob(
 
     const reviewQueue = getReadyForReviewQueue();
     await reviewQueue.add('ready-for-review', m4ToM5Payload, {
-      jobId: `m4-handshake-${document._id}`,
+      jobId: `m4-handshake-${document._id}-${Date.now()}`,
       removeOnComplete: true,
       removeOnFail: false,
     });

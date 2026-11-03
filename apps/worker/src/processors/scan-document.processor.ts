@@ -207,7 +207,7 @@ export async function processScanDocumentJob(
       // Enqueue to READY_FOR_OCR_QUEUE (published for future M2 service)
       const ocrQueue = getReadyForOcrQueue();
       await ocrQueue.add('ready-for-ocr', m1ToM2Payload, {
-        jobId: `m1-handshake-${document.checksum || document._id}`,
+        jobId: `m1-handshake-${document._id}-${Date.now()}`,
         ...OCR_JOB_OPTIONS,
       });
 

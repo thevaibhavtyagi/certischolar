@@ -57,6 +57,9 @@ export class MarksheetExtractor implements ICategoryExtractor {
     const ratioMatch =
       fullText.match(/(?:total|grand\s*total|aggregate|marks\s*obtained)?\s*[:\-]?\s*(\d{2,4})\s*(?:\/|\s*out\s*of\s*)\s*(\d{2,4})/i);
 
+    const tableTotalMatch =
+      fullText.match(/Total\s*(?:\n|\r\n|\s+)\s*(\d{2,4})\s*(?:\n|\r\n|\s+)\s*(\d{2,4})/i);
+
     if (ratioMatch && ratioMatch[1] && ratioMatch[2]) {
       candidates.push({
         fieldName: 'total_marks_obtained',
@@ -67,6 +70,21 @@ export class MarksheetExtractor implements ICategoryExtractor {
         fieldName: 'maximum_marks',
         rawValue: ratioMatch[2].trim(),
         contextHint: ratioMatch[0].trim(),
+      });
+    } else if (tableTotalMatch && tableTotalMatch[1] && tableTotalMatch[2]) {
+      const n1 = parseInt(tableTotalMatch[1], 10);
+      const n2 = parseInt(tableTotalMatch[2], 10);
+      const maxM = Math.max(n1, n2);
+      const obtM = Math.min(n1, n2);
+      candidates.push({
+        fieldName: 'total_marks_obtained',
+        rawValue: String(obtM),
+        contextHint: tableTotalMatch[0].trim(),
+      });
+      candidates.push({
+        fieldName: 'maximum_marks',
+        rawValue: String(maxM),
+        contextHint: tableTotalMatch[0].trim(),
       });
     } else {
       const obtainedMatch = fullText.match(/(?:total\s*(?:marks)?\s*obtained|grand\s*total|marks\s*obtained|total\s*marks)\s*[:\-]?\s*(\d{2,4})/i);
@@ -100,9 +118,18 @@ export class MarksheetExtractor implements ICategoryExtractor {
     }
 
     // 7. Division / Grade
+    const gradeMatch =
+      fullText.match(/(?:overall\s*grade|final\s*grade|grade)\s*[:\-]?\s*([A-F][\+\-]?|Pass|First|Second|Third|Distinction)/i);
     const divisionMatch =
-      fullText.match(/(?:division|div|grade|result)\s*[:\-]?\s*([A-Za-z0-9\+\-]+(?:\s*division)?)/i);
-    if (divisionMatch && divisionMatch[1]) {
+      fullText.match(/(?:division|div)\s*[:\-]?\s*([A-Za-z0-9\+\-]+(?:\s*division)?)/i);
+
+    if (gradeMatch && gradeMatch[1]) {
+      candidates.push({
+        fieldName: 'division_or_grade',
+        rawValue: gradeMatch[1].trim(),
+        contextHint: gradeMatch[0].trim(),
+      });
+    } else if (divisionMatch && divisionMatch[1]) {
       candidates.push({
         fieldName: 'division_or_grade',
         rawValue: divisionMatch[1].trim(),

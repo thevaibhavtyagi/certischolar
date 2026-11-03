@@ -15,7 +15,7 @@ export function useDocuments(params?: DocumentListParams) {
   return useQuery({
     queryKey: DOCUMENT_QUERY_KEYS.list(params),
     queryFn: () => documentService.list(params),
-    refetchInterval: 3000,
+    refetchInterval: 2500,
   });
 }
 
@@ -41,12 +41,17 @@ export function useDocumentStatus(id: string) {
         DocumentStatus.UPLOADED,
         DocumentStatus.SCANNING,
         DocumentStatus.QUARANTINED,
-        DocumentStatus.CLASSIFYING,
-        DocumentStatus.EXTRACTING,
+        DocumentStatus.SCAN_CLEAN,
+        DocumentStatus.STORED,
+        DocumentStatus.READY_FOR_OCR,
         DocumentStatus.OCR_PROCESSING,
+        DocumentStatus.OCR_COMPLETE,
+        DocumentStatus.CLASSIFYING,
+        DocumentStatus.CLASSIFIED,
+        DocumentStatus.EXTRACTING,
       ];
 
-      return nonTerminalStatuses.includes(data.status) ? 2500 : false;
+      return nonTerminalStatuses.includes(data.status) ? 2000 : false;
     },
   });
 }

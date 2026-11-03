@@ -115,29 +115,71 @@ export function OcrTextViewer({
             <p className="text-sm text-slate-500">Loading extracted OCR text...</p>
           </div>
         ) : error ? (
-          <div className="py-12 flex flex-col items-center justify-center text-center gap-4">
-            <div className="p-3 bg-red-50 text-red-600 rounded-full">
-              <AlertCircle className="w-8 h-8" />
-            </div>
-            <div>
-              <h4 className="text-base font-semibold text-slate-800">
-                OCR Data Unavailable
-              </h4>
-              <p className="text-sm text-slate-500 mt-1 max-w-md">
-                {error.message || 'The OCR text has not been generated or processing encountered an error.'}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRetry}
-              disabled={retryMutation.isPending}
-              className="gap-2"
-            >
-              <RefreshCw className={`w-4 h-4 ${retryMutation.isPending ? 'animate-spin' : ''}`} />
-              Re-queue OCR Extraction
-            </Button>
-          </div>
+          (() => {
+            const isPending =
+              error.message?.toLowerCase().includes('not yet') ||
+              error.message?.toLowerCase().includes('pending') ||
+              error.message?.toLowerCase().includes('in progress') ||
+              retryMutation.isPending;
+
+            if (isPending) {
+              return (
+                <div className="py-14 flex flex-col items-center justify-center text-center gap-4">
+                  <div className="p-3 bg-blue-50 text-blue-600 rounded-full">
+                    <LoadingSpinner size="lg" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 mb-1">
+                      <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping inline-block" />
+                      OCR In Progress
+                    </div>
+                    <h4 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                      Extracting Text & Spatial Bounding Boxes
+                    </h4>
+                    <p className="text-sm text-slate-500 mt-1 max-w-md">
+                      The OCR microservice is processing this document with deep neural recognition. This window will automatically update as soon as extraction finishes.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRetry}
+                    disabled={retryMutation.isPending}
+                    className="gap-2"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${retryMutation.isPending ? 'animate-spin' : ''}`} />
+                    Re-queue OCR Extraction
+                  </Button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="py-12 flex flex-col items-center justify-center text-center gap-4">
+                <div className="p-3 bg-red-50 text-red-600 rounded-full">
+                  <AlertCircle className="w-8 h-8" />
+                </div>
+                <div>
+                  <h4 className="text-base font-semibold text-slate-800">
+                    OCR Data Unavailable
+                  </h4>
+                  <p className="text-sm text-slate-500 mt-1 max-w-md">
+                    {error.message || 'The OCR text has not been generated or processing encountered an error.'}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRetry}
+                  disabled={retryMutation.isPending}
+                  className="gap-2"
+                >
+                  <RefreshCw className={`w-4 h-4 ${retryMutation.isPending ? 'animate-spin' : ''}`} />
+                  Re-queue OCR Extraction
+                </Button>
+              </div>
+            );
+          })()
         ) : ocrData ? (
           <Tabs defaultValue="text" className="flex-1 flex flex-col min-h-0 mt-4">
             <div className="flex items-center justify-between pb-2 border-b">
