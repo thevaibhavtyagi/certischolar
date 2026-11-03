@@ -5,7 +5,7 @@ export interface IAuditEntry extends MongooseDocument {
   action: AuditAction;
   actor?: mongoose.Types.ObjectId | null;
   actorRole?: string;
-  resourceType: 'document' | 'user' | 'system';
+  resourceType: 'document' | 'user' | 'system' | 'scholarship' | 'application' | 'verification';
   resourceId: string;
   metadata?: Record<string, unknown>;
   ipAddress?: string;
@@ -21,7 +21,11 @@ export const AuditEntrySchema = new Schema<IAuditEntry>(
     action: { type: String, enum: Object.values(AuditAction), required: true, index: true },
     actor: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     actorRole: { type: String },
-    resourceType: { type: String, enum: ['document', 'user', 'system'], required: true },
+    resourceType: {
+      type: String,
+      enum: ['document', 'user', 'system', 'scholarship', 'application', 'verification'],
+      required: true,
+    },
     resourceId: { type: String, required: true, index: true },
     metadata: { type: Schema.Types.Mixed },
     ipAddress: { type: String },

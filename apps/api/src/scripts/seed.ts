@@ -16,6 +16,15 @@ async function seed() {
 
   const usersCollection = db.collection('users');
 
+  // Clean up legacy or malformed records
+  await db.collection('scholarships').deleteMany({
+    $or: [
+      { grantAmount: { $exists: false } },
+      { grantAmount: null },
+      { fundingOrganization: { $exists: false } },
+    ],
+  });
+
   const usersToSeed = [
     {
       email: 'student@certischolar.com',
@@ -79,6 +88,189 @@ async function seed() {
         updatedAt: new Date(),
       });
       console.log(`[Seed] Created user: ${user.email} (${user.role})`);
+    }
+  }
+
+  const scholarshipsCollection = db.collection('scholarships');
+  const scholarshipsToSeed = [
+    {
+      code: 'MERIT-MEANS-2026',
+      name: 'Merit-cum-Means National Scholarship',
+      description:
+        'National fellowship for academically outstanding undergraduate students from economically disadvantaged families.',
+      fundingOrganization: 'Ministry of Education & Social Justice',
+      category: 'Merit-cum-Means',
+      grantAmount: 75000,
+      academicYear: '2026-2027',
+      applicationStartDate: new Date('2026-01-01'),
+      applicationEndDate: new Date('2026-12-31'),
+      maxRecipients: 150,
+      currentAwardedCount: 12,
+      isActive: true,
+      rulesVersion: 1,
+      criteria: [
+        {
+          criterionId: 'crit_academic_pct',
+          category: 'academic',
+          name: 'Minimum Academic Marks Percentage',
+          description: 'Candidate must have secured at least 75% in qualifying marksheet',
+          fieldPath: 'academic.percentage',
+          operator: 'GTE',
+          targetValue: 75,
+          isMandatory: true,
+          weight: 40,
+        },
+        {
+          criterionId: 'crit_annual_income',
+          category: 'financial',
+          name: 'Annual Family Income Ceiling',
+          description: 'Total family annual income must not exceed ₹2,50,000 INR',
+          fieldPath: 'financial.annualIncome',
+          operator: 'LTE',
+          targetValue: 250000,
+          isMandatory: true,
+          weight: 40,
+        },
+        {
+          criterionId: 'crit_passed_all',
+          category: 'academic',
+          name: 'All Subjects Cleared',
+          description: 'Candidate must have cleared all examination subjects without arrears',
+          fieldPath: 'academic.isPassed',
+          operator: 'BOOLEAN_TRUE',
+          targetValue: true,
+          isMandatory: true,
+          weight: 20,
+        },
+      ],
+      requiredDocumentCategories: ['academic_marksheet', 'income_certificate'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      code: 'TECH-EXCEL-2026',
+      name: 'National Technical Excellence Fellowship',
+      description:
+        'Prestigious award supporting top-decile engineering and technology candidates based purely on verified academic merit.',
+      fundingOrganization: 'National Science & Technology Foundation',
+      category: 'Merit',
+      grantAmount: 120000,
+      academicYear: '2026-2027',
+      applicationStartDate: new Date('2026-01-01'),
+      applicationEndDate: new Date('2026-12-31'),
+      maxRecipients: 50,
+      currentAwardedCount: 8,
+      isActive: true,
+      rulesVersion: 1,
+      criteria: [
+        {
+          criterionId: 'crit_high_merit_pct',
+          category: 'academic',
+          name: 'Honours Academic Percentage',
+          description: 'Candidate must possess 85% or above in qualifying examination',
+          fieldPath: 'academic.percentage',
+          operator: 'GTE',
+          targetValue: 85,
+          isMandatory: true,
+          weight: 50,
+        },
+        {
+          criterionId: 'crit_sgpa_cutoff',
+          category: 'academic',
+          name: 'Minimum SGPA Threshold',
+          description: 'Candidate SGPA must be at least 8.5 on a 10-point scale',
+          fieldPath: 'academic.sgpa',
+          operator: 'GTE',
+          targetValue: 8.5,
+          isMandatory: false,
+          weight: 30,
+        },
+        {
+          criterionId: 'crit_tech_passed',
+          category: 'academic',
+          name: 'Pass Standing Verified',
+          description: 'Candidate must have verified pass standing',
+          fieldPath: 'academic.isPassed',
+          operator: 'BOOLEAN_TRUE',
+          targetValue: true,
+          isMandatory: true,
+          weight: 20,
+        },
+      ],
+      requiredDocumentCategories: ['academic_marksheet'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+    {
+      code: 'OPPORTUNITY-GRANT-2026',
+      name: 'Higher Education Opportunity & Inclusion Grant',
+      description:
+        'Need-based financial aid grant designed to cover tuition and learning equipment for low-income background scholars.',
+      fundingOrganization: 'State Department of Higher Education',
+      category: 'Need-based',
+      grantAmount: 50000,
+      academicYear: '2026-2027',
+      applicationStartDate: new Date('2026-01-01'),
+      applicationEndDate: new Date('2026-12-31'),
+      maxRecipients: 300,
+      currentAwardedCount: 45,
+      isActive: true,
+      rulesVersion: 1,
+      criteria: [
+        {
+          criterionId: 'crit_low_income_cap',
+          category: 'financial',
+          name: 'Low Income Cap',
+          description: 'Annual family income must be under ₹1,80,000 INR',
+          fieldPath: 'financial.annualIncome',
+          operator: 'LTE',
+          targetValue: 180000,
+          isMandatory: true,
+          weight: 60,
+        },
+        {
+          criterionId: 'crit_minimum_passing_pct',
+          category: 'academic',
+          name: 'Minimum Passing Threshold',
+          description: 'Must have secured at least 55% marks in qualifying examination',
+          fieldPath: 'academic.percentage',
+          operator: 'GTE',
+          targetValue: 55,
+          isMandatory: true,
+          weight: 40,
+        },
+      ],
+      requiredDocumentCategories: ['income_certificate'],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+
+  for (const s of scholarshipsToSeed) {
+    const existing = await scholarshipsCollection.findOne({ code: s.code });
+    if (existing) {
+      await scholarshipsCollection.updateOne(
+        { _id: existing._id },
+        {
+          $set: {
+            name: s.name,
+            description: s.description,
+            fundingOrganization: s.fundingOrganization,
+            category: s.category,
+            grantAmount: s.grantAmount,
+            academicYear: s.academicYear,
+            maxRecipients: s.maxRecipients,
+            isActive: s.isActive,
+            criteria: s.criteria,
+            requiredDocumentCategories: s.requiredDocumentCategories,
+            updatedAt: new Date(),
+          },
+        }
+      );
+      console.log(`[Seed] Updated scholarship: ${s.code} - ${s.name}`);
+    } else {
+      await scholarshipsCollection.insertOne(s);
+      console.log(`[Seed] Created scholarship: ${s.code} - ${s.name}`);
     }
   }
 

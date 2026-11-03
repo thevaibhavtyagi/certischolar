@@ -21,6 +21,8 @@ import {
   CheckCircle2,
   Sliders,
   Sparkles,
+  History,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
@@ -61,6 +63,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       title: 'Intake Dashboard',
       href: '/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      title: 'Timeline & Status',
+      href: '/timeline',
+      icon: History,
+      badge: 'M10',
     },
     {
       title: 'Recommendations',
@@ -126,6 +134,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         href: '/documents',
         icon: FileText,
       },
+      {
+        title: 'Audit Trail Explorer',
+        href: '/admin/audit',
+        icon: History,
+        badge: 'M10',
+      },
+      {
+        title: 'Operational Reports',
+        href: '/admin/reports',
+        icon: BarChart3,
+        badge: 'M10',
+      },
     ];
     systemWidget = {
       title: 'Antivirus Quarantine Active',
@@ -175,6 +195,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         href: '/documents?type=income_certificate',
         icon: FileText,
       },
+      {
+        title: 'Audit Trail Explorer',
+        href: '/admin/audit',
+        icon: History,
+        badge: 'M10',
+      },
+      {
+        title: 'Operational Reports',
+        href: '/admin/reports',
+        icon: BarChart3,
+        badge: 'M10',
+      },
     ];
     systemWidget = {
       title: 'Academic Verifier Active',
@@ -218,6 +250,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         title: 'Ingest Test Document',
         href: '/documents/upload',
         icon: UploadCloud,
+      },
+      {
+        title: 'Audit Trail Explorer',
+        href: '/admin/audit',
+        icon: History,
+        badge: 'M10',
+      },
+      {
+        title: 'Operational Reports',
+        href: '/admin/reports',
+        icon: BarChart3,
+        badge: 'M10',
       },
     ];
     systemWidget = {

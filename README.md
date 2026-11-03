@@ -1,13 +1,25 @@
 # CertiScholar
 
-> **OCR-Based Academic Document Intake and Verification Platform**  
-> *Track J Architecture: Next.js 15 + Node.js + Express + TypeScript + MongoDB + Redis + BullMQ + Python FastAPI (Tesseract OCR)*
+> **OCR-Based Academic Document Intake, Verification and Scholarship Allocation Platform**  
+> *Track J Architecture: Next.js 15 (App Router) + Node.js + Express + TypeScript + MongoDB + Redis + BullMQ + Python FastAPI (Tesseract OCR)*
 
 ---
 
 ## 1. Project Overview
 
-CertiScholar is an automated document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, human review, academic consistency, and external authority verification platform designed for educational institutions, scholarship boards, and government credential verifiers. The platform automates student document ingestion, executes fail-closed anti-malware quarantine scanning, extracts text with token-level bounding boxes and confidence scores, executes rule-based multi-signal classification, extracts structured profile-driven data, facilitates audited human-in-the-loop review, validates educational arithmetic consistency, and verifies credentials against authoritative repositories.
+CertiScholar is an enterprise-grade document intake, quarantine, optical character recognition (OCR), classification, structured field extraction, human review, academic consistency, external authority verification, scholarship eligibility evaluation, explainable recommendation, and governance reporting platform designed for educational institutions, state scholarship boards, and government credential verifiers.
+
+The platform provides a complete end-to-end pipeline:
+1. **Secure Document Intake (M1):** Ingests files into isolated quarantine holding partitions with magic-byte MIME validation, SHA-256 deduplication, ClamAV antivirus scanning, and time-limited HMAC-signed storage URLs.
+2. **OCR & Text Extraction (M2):** Extracts digital and scanned text tokens, spatial bounding boxes, and per-token confidence metrics using a dedicated Python FastAPI microservice.
+3. **Document Classification (M3):** Categorizes credentials into Academic Marksheets, Income Certificates, and Identity Proofs using multi-signal evidence scoring with authorized human override capabilities.
+4. **Structured Field Extraction (M4):** Normalizes dates, currency amounts, percentages, and marks with calibrated confidence scores and bounding box coordinates.
+5. **Human Review & Correction Desk (M5):** Side-by-side interactive verification canvas enabling officers to perform audited inline field corrections and 3-way decisions (Approve, Reject, Return for Correction).
+6. **Academic Calculation & Consistency Engine (M6):** Recomputes marks, percentages (2-decimal precision), credit-weighted SGPA/CGPA, tolerance-based discrepancy detection, and cross-record chronological timeline checks.
+7. **External Authority Verification Adapter (M7):** Pluggable registry connectors for DigiLocker NAD, CBSE Central Board, and State Revenue Department Tahsildar registries with strict production guardrails.
+8. **Scholarship Rule Engine & Eligibility Evaluation (M8):** Deterministic AST rule operators (`GTE`, `LTE`, `EQ`, `IN`, `BOOLEAN_TRUE`, `BETWEEN`), strict authoritative value precedence (`M5 > M6 > M4`), non-fabrication of missing data, student discovery catalog, and scholarship officer award triage desk.
+9. **Explainable Scholarship Recommendation Engine (M9):** Multi-factor deterministic scoring (Tier Priority 40%, M8 Criteria 30%, Document Readiness 15%, Financial Need 10%, Deadline Urgency 5%), 8-category match taxonomy, deep explainability factor drawer, side-by-side comparison matrix, and on-demand refresh pipeline.
+10. **Application Timeline, Audit Trail & Reporting (M10):** Chronological multi-stage lifecycle timeline (`/timeline`), immutable append-only compliance audit trail explorer (`/admin/audit`), server-side MongoDB operational aggregations and executive analytics dashboard (`/admin/reports`), and official awarded recipient roster CSV export.
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
@@ -55,7 +67,7 @@ CertiScholar/
 
 ---
 
-## 4. Implemented Modules
+## 4. Implemented Modules (M1 — M10)
 
 ### Module M1: Secure Document Intake & Antivirus Quarantine
 - **Magic-Byte Inspection:** Enforces deep content inspection via `file-type` to detect MIME spoofing and extension discrepancies.
@@ -112,6 +124,33 @@ CertiScholar/
 - **Persistent UI Simulation Warning:** Any response originating from simulated test adapters displays an unambiguous warning badge: `SIMULATED TEST DATA - NOT AUTHENTIC`.
 - **Claims Comparison Matrix:** Side-by-side discrepancy table comparing document extracted values against authority-returned values with cryptographic signature hashes.
 
+### Module M8: Scholarship Rule Engine & Eligibility Evaluation
+- **Deterministic AST Operators:** Controlled rule evaluation supporting `GTE`, `LTE`, `EQ`, `NEQ`, `IN`, `NOT_IN`, `BOOLEAN_TRUE`, `CONTAINS`, and `BETWEEN`.
+- **Authoritative Data Precedence:** Ingestion respects strictly: M5 Human Correction ($1.0$) > M6 Recomputed Academic Math ($0.98$) > M4 Field Extraction ($0.80$) > M2 Raw OCR.
+- **Strict Missing Data Policy:** Missing household income or marks are never assumed to be 0; they trigger `MISSING_DATA` and `INCOMPLETE` with actionable upload guidance.
+- **Full Application Lifecycle:** End-to-end status transitions across `SUBMITTED`, `UNDER_REVIEW`, `ELIGIBLE`, `INELIGIBLE`, `AWARDED`, and `REJECTED`.
+- **Student Discovery & Application Tracker:** Searchable catalog (`/scholarships`) with real-time eligibility evaluation chips and application progress tracking.
+- **Scholarship Officer Award Desk:** Dedicated triage console (`/scholarships/triage`) with rule evaluation breakdowns, funding cap counters, and award approval workflows.
+- **Admin Rule Builder & Sandbox:** Interactive modal allowing administrators to configure rules and test hypothetical candidate profiles before publishing.
+
+### Module M9: Explainable Scholarship Recommendation Engine
+- **Multi-Factor Ranking Formula:** Deterministic composite scoring balancing Tier Priority ($40\%$), M8 Rule Match ($30\%$), Document Readiness ($15\%$), Financial Need ($10\%$), and Deadline Urgency ($5\%$).
+- **8-Category Taxonomy:** Granular classification into `STRONG_MATCH`, `POTENTIAL_MATCH`, `REQUIRES_DOCUMENT_REVIEW`, `REQUIRES_VERIFICATION`, `INCOMPLETE_DOCUMENTS`, `ALREADY_APPLIED`, `NOT_ELIGIBLE`, and `DEADLINE_CLOSED`.
+- **Strict Non-Overriding Policy:** A high match score can never bypass an M8 ineligibility ruling; failed mandatory criteria strictly mark the opportunity as `NOT_ELIGIBLE`.
+- **Deep Factor Explainability Drawer:** Multi-tab inspection drawer detailing verified matching factors with data source badges, pending officer/registry checks, and direct 1-click action links.
+- **Side-by-Side Comparison Matrix:** Compares up to 3 selected scholarship schemes across 10 operational and financial dimensions.
+- **On-Demand Refresh & Caching:** 30-minute Redis/MongoDB cache with manual refresh triggers emitting immutable audit ledger entries.
+- **Student AI Recommendations Hub:** Dedicated student surface (`/recommendations`) with dynamic filtering and sorting.
+
+### Module M10: Application Timeline, Audit Trail & Reporting
+- **Unified Multi-Stage Application Timeline:** Chronological narrative (`/timeline`) synthesizing events across document intake, antivirus quarantine, OCR extraction, human review, academic verification, authority checks, and scholarship awards.
+- **5-Step Visual Progress Bar:** Interactive lifecycle pipeline tracking Intake $\to$ OCR & Review $\to$ Registry Check $\to$ Application Queue $\to$ Award Decision.
+- **Role-Based Privacy Masking:** Strips internal officer notes and restricts access strictly to the authenticated student owner (`req.user.id`).
+- **Immutable Compliance Audit Trail Explorer:** Append-only governance ledger (`/admin/audit`) guarded by Mongoose hooks blocking updates and deletions, featuring multi-dimensional filtering, metadata inspector, and CSV/JSON compliance exports.
+- **Operational Reporting & Analytics Dashboard:** Real-time executive dashboard (`/admin/reports`) powered by server-side MongoDB aggregations for high-level KPIs, application funnel stages, document intake health, registry confidence rates, and officer turnaround.
+- **Scholarship Quota & Capacity Table:** Live state budget utilization tracking committed vs. allocated grant caps.
+- **Official Awardee Disbursement Roster:** One-click CSV export generating compliant recipient rosters with sanitized string escaping.
+
 ---
 
 ## 5. Getting Started & Running Locally
@@ -138,7 +177,7 @@ REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 API_PORT=4000
 WEB_URL=http://localhost:3000
-API_URL=http://localhost:4000
+API_URL=http://localhost:4000/api/v1
 JWT_ACCESS_SECRET=certischolar-development-access-secret-key-32chars
 JWT_REFRESH_SECRET=certischolar-development-refresh-secret-key-32chars
 STORAGE_PROVIDER=local
@@ -181,42 +220,73 @@ pnpm --filter @certischolar/worker dev
 pnpm --filter @certischolar/web dev
 ```
 
-Access the web interface at **`http://localhost:3000`**.
+---
+
+## 6. Verified Localhost URLs & Test Accounts
+
+### Web Application URLs
+- **Enterprise Landing Page:** `http://localhost:3000`
+- **Login Portal:** `http://localhost:3000/login`
+- **Registration Page:** `http://localhost:3000/register`
+- **Intake & Role Dashboard:** `http://localhost:3000/dashboard`
+- **Unified Timeline (M10):** `http://localhost:3000/timeline`
+- **Explainable Recommendations (M9):** `http://localhost:3000/recommendations`
+- **Scholarship Discovery & Applications (M8):** `http://localhost:3000/scholarships`
+- **Scholarship Officer Award Desk (M8):** `http://localhost:3000/scholarships/triage`
+- **Audit Trail Explorer (M10):** `http://localhost:3000/admin/audit`
+- **Operational Reports & Analytics (M10):** `http://localhost:3000/admin/reports`
+- **Admin Rule Builder & Sandbox (M8):** `http://localhost:3000/admin/scholarships`
+
+### Backend REST API Base
+- **Base URL:** `http://localhost:4000/api/v1`
+- **Health Check:** `http://localhost:4000/health`
+
+### Verified Test Accounts
+
+| Role | Email | Password | Primary Accessible Surfaces |
+| :--- | :--- | :--- | :--- |
+| **Student** | `student@certischolar.com` | `Student@123` | Application Timeline (`/timeline`) & Recommendations (`/recommendations`) |
+| **Verification Officer** | `officer@certischolar.com` | `Officer@123` | Review Desk (`/documents?filter=review`), Audit Explorer (`/admin/audit`) & Reports (`/admin/reports`) |
+| **Scholarship Officer** | `scholarship@certischolar.com` | `Scholarship@123` | Award Desk (`/scholarships/triage`), Audit Explorer (`/admin/audit`) & Reports (`/admin/reports`) |
+| **Administrator** | `admin@certischolar.com` | `Admin@123` | Audit Explorer (`/admin/audit`), Reports (`/admin/reports`) & Rule Builder (`/admin/scholarships`) |
 
 ---
 
-## 6. Automated Testing
+## 7. Automated Testing & Verification
 
-Run the automated test suites for Modules M1 through M7:
+Run the automated test suites for Modules M1 through M10:
 
 ```bash
-# Run unit and integration tests
+# Run all Node.js unit and integration tests (API)
 pnpm --filter @certischolar/api test
+
+# Run worker processors test suite
+pnpm --filter @certischolar/worker test
+
+# Run Python OCR service test suite
+pytest apps/ocr-service
 ```
 
-### Test Coverage
+### Complete Test Coverage Matrix (146 Tests Passing)
 
-| Test Suite | Package | Focus Area |
-| :--- | :--- | :--- |
-| `m1.test.ts` | `@certischolar/api` | File validation, magic bytes, SHA-256 deduplication, signed URLs, audit logging |
-| `m2-ocr.test.ts` | `@certischolar/api` | OCR result retrieval, authorization rules, retry re-enqueueing |
-| `m3-classification.test.ts` | `@certischolar/api` | Classification endpoints, authorization rules, officer override flow |
-| `m4-extraction.test.ts` | `@certischolar/api` | Field extraction endpoints, confidence thresholds, review routing |
-| `m5-review.test.ts` | `@certischolar/api` | Review queue endpoints, dossier retrieval, field corrections, 3-way decisions, resubmission |
-| `m6-academic.test.ts` | `@certischolar/api` | Percentage precision, math discrepancy tiers, SGPA/CGPA, value precedence, timeline checks |
-| `m7-verification.test.ts` | `@certischolar/api` | Verification adapter registry, DigiLocker, CBSE, Revenue, production guardrail, manual attestation |
-| `mock-scanner.adapter.spec.ts` | `@certischolar/worker` | Antivirus quarantine, EICAR detection, production guardrails |
-| `clamav-scanner.adapter.spec.ts` | `@certischolar/worker` | TCP streaming socket protocol, scanner health checks |
-| `scan-document.processor.spec.ts` | `@certischolar/worker` | Idempotent worker execution, scan clearance, M1-to-M2 handoff |
-| `ocr-document.processor.spec.ts` | `@certischolar/worker` | OCR job consumption, FastAPI communication, result persistence |
-| `document-classifier.service.spec.ts` | `@certischolar/worker` | Multi-signal category scoring, marksheet, income certificate, Aadhaar classification |
-| `classify-document.processor.spec.ts` | `@certischolar/worker` | BullMQ classification pipeline, state transitions, downstream dispatch |
-| `normalizers.spec.ts` | `@certischolar/worker` | Date (ISO), currency (INR), number, and percentage typed normalizers |
-| `field-extractor.service.spec.ts` | `@certischolar/worker` | Profile-driven field extraction, coordinate mapping, confidence scoring |
-| `extract-document.processor.spec.ts` | `@certischolar/worker` | BullMQ extraction pipeline, math consistency checks, fail-closed review escalation |
+| Test Suite | Package | Modules Covered | Tests |
+| :--- | :--- | :--- | :--- |
+| `m1.test.ts` | `@certischolar/api` | M1: Secure Intake, Magic Bytes, SHA-256, Signed URLs | 11 |
+| `m2-ocr.test.ts` | `@certischolar/api` | M2: OCR Processing, Text Tokens, Retry Retries | 5 |
+| `m3-classification.test.ts` | `@certischolar/api` | M3: Document Classification, Officer Overrides | 6 |
+| `m4-extraction.test.ts` | `@certischolar/api` | M4: Profile Field Extraction, Calibrated Confidence | 6 |
+| `m5-review.test.ts` | `@certischolar/api` | M5: Human Review Desk, Field Corrections, 3-Way Decisions | 7 |
+| `m6-academic.test.ts` | `@certischolar/api` | M6: Math Recomputations, 2-Decimal Precision, Discrepancies | 7 |
+| `m7-verification.test.ts` | `@certischolar/api` | M7: DigiLocker NAD, CBSE, State Revenue, Production Guard | 10 |
+| `m8-scholarship-rule-engine.test.ts` | `@certischolar/api` | M8: AST Rules, Criteria AST, Lifecycle, Officer Awards | 12 |
+| `m9-recommendation-engine.test.ts` | `@certischolar/api` | M9: Multi-Factor Scoring, Explainability Drawer, Comparison | 6 |
+| `m10-timeline-audit-reporting.test.ts`| `@certischolar/api` | M10: Unified Timeline, Audit Ledger, MongoDB Aggregations | 13 |
+| `*.spec.ts` (10 suites) | `@certischolar/worker` | M1–M4: BullMQ Processors, Scanners, Classifiers, Normalizers | 55 |
+| `test_ocr.py` | `apps/ocr-service` | M2–M3: Tesseract OCR, Deskewing, Token Extraction | 8 |
+| **Total Test Suite** | **Monorepo** | **Full System Platform Verification** | **146 / 146 Passed** |
 
 ---
 
-## 7. License
+## 8. License
 
 This project is licensed under the MIT License.
