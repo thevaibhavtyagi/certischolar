@@ -112,3 +112,47 @@ def test_ocr_empty_file_rejected():
         files={"file": ("empty.pdf", b"", "application/pdf")}
     )
     assert response.status_code == 400
+
+def test_ocr_scanned_image_only_pdf():
+    # PDF containing only rasterized image without text streams
+    img = Image.new("RGB", (600, 400), color=(255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 40), "SCANNED MARKSHEET RECORD", fill=(0, 0, 0))
+    draw.text((40, 90), "STUDENT ROLL: 1125", fill=(0, 0, 0))
+    buf = io.BytesIO()
+    img.save(buf, format="PDF")
+    scanned_pdf_bytes = buf.getvalue()
+
+    response = client.post(
+        "/api/v1/ocr/process",
+        files={"file": ("scanned_doc.pdf", scanned_pdf_bytes, "application/pdf")},
+        data={"document_id": "doc_scanned_pdf"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert data["total_pages"] == 1
+    assert len(data["pages"]) == 1
+    # Verify text was extracted from the rasterized image
+    assert "SCANNED" in data["full_text"] or "MARKSHEET" in data["full_text"] or "1125" in data["full_text"]
+
+def test_ocr_dark_background_image():
+    # Inverted contrast image (white text on dark navy background like SRCMST report card)
+    img = Image.new("RGB", (600, 400), color=(20, 50, 100))
+    draw = ImageDraw.Draw(img)
+    draw.text((50, 50), "FINAL EXAM RESULT", fill=(255, 255, 255))
+    draw.text((50, 100), "PERCENTAGE 80.00%", fill=(255, 255, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    dark_img_bytes = buf.getvalue()
+
+    response = client.post(
+        "/api/v1/ocr/process",
+        files={"file": ("dark_card.jpg", dark_img_bytes, "image/jpeg")},
+        data={"document_id": "doc_dark_card"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert data["total_pages"] == 1
+    assert "FINAL" in data["full_text"] or "RESULT" in data["full_text"] or "80" in data["full_text"]

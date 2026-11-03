@@ -7,7 +7,7 @@ class Settings(BaseModel):
     HOST: str = os.getenv("OCR_SERVICE_HOST", "0.0.0.0")
     PORT: int = int(os.getenv("OCR_SERVICE_PORT", "8000"))
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "info")
-    OCR_PROVIDER: str = os.getenv("OCR_PROVIDER", "tesseract")  # "tesseract" or "cloud"
+    OCR_PROVIDER: str = os.getenv("OCR_PROVIDER", "rapidocr")  # "rapidocr", "tesseract", "cloud", "mock"
     
     # Cloud OCR Settings (AWS Textract / Google Document AI)
     AWS_REGION: str = os.getenv("AWS_REGION", "us-east-1")

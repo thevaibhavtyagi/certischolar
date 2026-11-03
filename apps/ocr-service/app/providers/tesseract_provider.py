@@ -41,8 +41,12 @@ class TesseractProvider(BaseOcrProvider):
         return "tesseract"
 
     def is_available(self) -> bool:
-        # Check if tesseract binary responds or PDF engine is available
-        return True
+        # Check if tesseract binary responds on host system
+        try:
+            pytesseract.get_tesseract_version()
+            return True
+        except Exception:
+            return False
 
     def process_document(
         self,
@@ -246,7 +250,15 @@ class TesseractProvider(BaseOcrProvider):
                 )
 
         except Exception as e:
-            logger.error(f"Tesseract OCR execution failed: {e}")
+            logger.warning(f"Tesseract OCR execution failed ({e}). Falling back to RapidOCR engine.")
+            try:
+                from app.providers.rapidocr_provider import RapidOcrProvider
+                rapid_prov = RapidOcrProvider()
+                if rapid_prov.is_available():
+                    return rapid_prov.process_document(image_bytes, "image/jpeg", document_id)
+            except Exception as rapid_err:
+                logger.error(f"RapidOCR fallback also encountered error: {rapid_err}")
+
             import os
             if os.getenv("ALLOW_MOCK_OCR") == "true" or settings.OCR_PROVIDER == "mock":
                 logger.warning("ALLOW_MOCK_OCR is enabled. Returning explicitly labelled simulated OCR response.")
