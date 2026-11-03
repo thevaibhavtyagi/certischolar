@@ -109,6 +109,14 @@ export enum AuditAction {
   USER_LOGIN = 'user.login',
   USER_LOGOUT = 'user.logout',
   USER_LOGIN_FAILED = 'user.login.failed',
+  SCHOLARSHIP_CREATED = 'scholarship.created',
+  SCHOLARSHIP_UPDATED = 'scholarship.updated',
+  SCHOLARSHIP_APPLICATION_SUBMITTED = 'scholarship.application.submitted',
+  SCHOLARSHIP_EVALUATION_PERFORMED = 'scholarship.evaluation.performed',
+  SCHOLARSHIP_AWARDED = 'scholarship.awarded',
+  SCHOLARSHIP_REJECTED = 'scholarship.rejected',
+  RECOMMENDATIONS_GENERATED = 'recommendations.generated',
+  RECOMMENDATIONS_REFRESHED = 'recommendations.refreshed',
 }
 
 // Scanner result
@@ -563,5 +571,373 @@ export interface VerificationAdapterInfo {
   activeEnvironment: string;
 }
 
+// ==========================================
+// Module 8: Scholarship Rule Engine & Eligibility Types
+// ==========================================
 
+export type RuleCategory = 'academic' | 'financial' | 'demographic' | 'document' | 'general';
 
+export type RuleOperator =
+  | 'GTE'          // Greater than or equal (>=)
+  | 'LTE'          // Less than or equal (<=)
+  | 'GT'           // Strictly greater than (>)
+  | 'LT'           // Strictly less than (<)
+  | 'EQ'           // Equals (==)
+  | 'NEQ'          // Not equals (!=)
+  | 'IN'           // Item exists in allowed array (member of)
+  | 'NOT_IN'       // Item not in disallowed array
+  | 'BOOLEAN_TRUE' // Boolean flag must be true
+  | 'CONTAINS'     // String contains substring
+  | 'BETWEEN';     // Value falls within range [min, max]
+
+export type CriterionEvaluationStatus =
+  | 'PASSED'
+  | 'FAILED'
+  | 'PENDING_REVIEW'
+  | 'PENDING_VERIFICATION'
+  | 'MISSING_DATA';
+
+export type OverallEligibilityStatus =
+  | 'ELIGIBLE'
+  | 'NOT_ELIGIBLE'
+  | 'NEEDS_REVIEW'
+  | 'NEEDS_VERIFICATION'
+  | 'INCOMPLETE';
+
+export type ApplicationStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'ELIGIBLE'
+  | 'INELIGIBLE'
+  | 'AWARDED'
+  | 'REJECTED';
+
+export interface ScholarshipCriterion {
+  criterionId: string;
+  category: RuleCategory;
+  name: string;
+  description?: string;
+  fieldPath: string;
+  operator: RuleOperator;
+  targetValue: unknown;
+  isMandatory: boolean;
+  weight?: number;
+}
+
+export interface ScholarshipItem {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  fundingOrganization: string;
+  category: string;
+  grantAmount: number;
+  academicYear: string;
+  applicationStartDate: string;
+  applicationEndDate: string;
+  maxRecipients: number;
+  currentAwardedCount: number;
+  isActive: boolean;
+  rulesVersion: number;
+  criteria: ScholarshipCriterion[];
+  requiredDocumentCategories: DocumentCategory[];
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CriterionEvaluation {
+  criterionId: string;
+  category: RuleCategory;
+  name: string;
+  operator: RuleOperator;
+  targetValue: unknown;
+  actualValue: unknown;
+  isSatisfied: boolean;
+  status: CriterionEvaluationStatus;
+  dataSource: string;
+  explanation: string;
+}
+
+export interface EvaluationResultItem {
+  id?: string;
+  applicationId?: string;
+  scholarshipId: string;
+  studentId: string;
+  rulesVersion: number;
+  overallStatus: OverallEligibilityStatus;
+  eligibilityScore: number;
+  isAllMandatorySatisfied: boolean;
+  criteriaEvaluations: CriterionEvaluation[];
+  evaluatedAt: string;
+  disclaimer: string;
+}
+
+export interface ScholarshipApplicationItem {
+  id: string;
+  applicationNumber: string;
+  scholarshipId: string;
+  studentId: string;
+  studentName?: string;
+  studentEmail?: string;
+  scholarshipName?: string;
+  grantAmount?: number;
+  status: ApplicationStatus;
+  submittedAt: string;
+  evaluationResultId?: string;
+  evaluationResult?: EvaluationResultItem;
+  officerRemarks?: string;
+  rejectionReason?: string;
+  awardedAmount?: number;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ==========================================
+// Module 9: Explainable Scholarship Recommendation Engine Types
+// ==========================================
+
+export type RecommendationCategory =
+  | 'STRONG_MATCH'
+  | 'POTENTIAL_MATCH'
+  | 'REQUIRES_DOCUMENT_REVIEW'
+  | 'REQUIRES_VERIFICATION'
+  | 'INCOMPLETE_DOCUMENTS'
+  | 'ALREADY_APPLIED'
+  | 'NOT_ELIGIBLE'
+  | 'DEADLINE_CLOSED';
+
+export type RecommendationActionType =
+  | 'APPLY_NOW'
+  | 'UPLOAD_DOCUMENT'
+  | 'AWAIT_REVIEW'
+  | 'AWAIT_VERIFICATION'
+  | 'VIEW_APPLICATION'
+  | 'EXPLORE_OTHERS';
+
+export interface RecommendationMatchingFactor {
+  title: string;
+  description: string;
+  dataSource: string;
+  isSatisfied: boolean;
+}
+
+export interface RecommendationPendingCheck {
+  title: string;
+  description: string;
+  dependentAuthority: string;
+}
+
+export interface RecommendationMissingInfo {
+  title: string;
+  description: string;
+  actionRequired: string;
+}
+
+export interface RecommendationFailedMandatory {
+  title: string;
+  description: string;
+  currentValue: string;
+  requiredValue: string;
+}
+
+export interface RecommendationNextAction {
+  actionType: RecommendationActionType;
+  label: string;
+  navigationRoute: string;
+  isActionableNow: boolean;
+}
+
+export interface ScholarshipRecommendationItem {
+  scholarshipId: string;
+  scholarshipCode: string;
+  scholarshipName: string;
+  grantAmount: number;
+  category: string;
+  fundingOrganization: string;
+  rank: number;
+  compositeScore: number;
+  recommendationCategory: RecommendationCategory;
+  m8EligibilityStatus: OverallEligibilityStatus;
+  m8EligibilityScore: number;
+  matchingFactors: RecommendationMatchingFactor[];
+  pendingChecks: RecommendationPendingCheck[];
+  missingInformation: RecommendationMissingInfo[];
+  failedMandatoryFactors: RecommendationFailedMandatory[];
+  nextRecommendedAction: RecommendationNextAction;
+  existingApplicationId?: string;
+  existingApplicationStatus?: ApplicationStatus;
+  applicationDeadline?: string;
+  daysUntilDeadline?: number;
+  requiredDocumentCategories: DocumentCategory[];
+}
+
+export interface RecommendationBatchItem {
+  id?: string;
+  studentId: string;
+  generatedAt: string;
+  lastRefreshedAt: string;
+  triggerEvent: string;
+  profileSnapshot: {
+    academicPercentage?: number;
+    sgpa?: number;
+    annualIncome?: number;
+    uploadedCategories: string[];
+    documentsCount: number;
+  };
+  recommendations: ScholarshipRecommendationItem[];
+  totalEvaluated: number;
+  totalEligible: number;
+}
+
+export interface ScholarshipComparisonAttribute {
+  attributeName: string;
+  category: 'overview' | 'financial' | 'academic' | 'documents' | 'status';
+  values: Record<string, string | number | boolean | null>;
+}
+
+export interface ScholarshipComparisonMatrix {
+  scholarships: Array<{
+    id: string;
+    code: string;
+    name: string;
+    grantAmount: number;
+    category: string;
+    fundingOrganization: string;
+    recommendationCategory: RecommendationCategory;
+    compositeScore: number;
+    m8EligibilityStatus: OverallEligibilityStatus;
+  }>;
+  attributes: ScholarshipComparisonAttribute[];
+}
+
+// ==========================================
+// Module 10: Application Timeline, Audit Trail & Reporting Types
+// ==========================================
+
+export type TimelineCategory = 'document' | 'academic' | 'verification' | 'scholarship' | 'system';
+
+export type TimelineEventStatus = 'completed' | 'in_progress' | 'action_required' | 'rejected' | 'info';
+
+export interface TimelineEventItem {
+  id: string;
+  action: AuditAction | string;
+  category: TimelineCategory;
+  status: TimelineEventStatus;
+  title: string;
+  description: string;
+  timestamp: string;
+  actor?: {
+    id?: string;
+    name?: string;
+    role?: string;
+    isSystem: boolean;
+  };
+  entityReference?: {
+    entityType: 'document' | 'scholarship' | 'application' | 'verification' | 'user';
+    entityId: string;
+    label?: string;
+  };
+  metadata?: Record<string, unknown>;
+}
+
+export interface TimelineFeedResponse {
+  events: TimelineEventItem[];
+  total: number;
+  stagesSummary: {
+    documentsUploaded: number;
+    documentsReviewed: number;
+    documentsVerified: number;
+    applicationSubmitted: boolean;
+    currentApplicationStatus?: string;
+  };
+}
+
+export interface AuditEntryItem {
+  id: string;
+  action: AuditAction;
+  actor?: string | null;
+  actorRole?: string;
+  actorName?: string;
+  resourceType: string;
+  resourceId: string;
+  metadata?: Record<string, unknown>;
+  ipAddress?: string;
+  userAgent?: string;
+  correlationId?: string;
+  createdAt: string;
+}
+
+export interface AuditQueryResponse {
+  entries: AuditEntryItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ReportingOverviewMetrics {
+  totalStudents: number;
+  totalApplications: number;
+  totalAwardedApplications: number;
+  totalRejectedApplications: number;
+  totalUnderReviewApplications: number;
+  totalDocumentsUploaded: number;
+  totalDocumentsReviewed: number;
+  totalFundingAllocated: number;
+  totalFundingAwarded: number;
+  generatedAt: string;
+}
+
+export interface ApplicationFunnelMetrics {
+  statusDistribution: Record<string, number>;
+  categoryDistribution: Record<string, number>;
+  totalApplications: number;
+  awardedRatio: number;
+}
+
+export interface DocumentProcessingMetrics {
+  statusDistribution: Record<string, number>;
+  categoryDistribution: Record<string, number>;
+  totalDocuments: number;
+  reviewedPercentage: number;
+  quarantinedCount: number;
+}
+
+export interface VerificationMetrics {
+  totalRequests: number;
+  verifiedCount: number;
+  failedCount: number;
+  pendingCount: number;
+  successRate: number;
+  adapterDistribution: Record<string, { total: number; verified: number; simulated: boolean }>;
+}
+
+export interface OfficerWorkloadMetrics {
+  officers: Array<{
+    officerId: string;
+    officerName: string;
+    role: string;
+    totalReviews: number;
+    approvals: number;
+    rejections: number;
+    correctionsCount: number;
+    returnsCount: number;
+  }>;
+}
+
+export interface ScholarshipCapacityMetrics {
+  scholarships: Array<{
+    id: string;
+    code: string;
+    name: string;
+    maxRecipients: number;
+    currentAwardedCount: number;
+    grantAmount: number;
+    totalBudget: number;
+    committedBudget: number;
+    utilizationPercentage: number;
+  }>;
+}

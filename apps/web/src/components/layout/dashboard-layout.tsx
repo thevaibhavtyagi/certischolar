@@ -19,6 +19,7 @@ import {
   Server,
   FileSpreadsheet,
   CheckCircle2,
+  Sliders,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
@@ -59,6 +60,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       title: 'Intake Dashboard',
       href: '/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      title: 'Scholarships & Rules',
+      href: '/scholarships',
+      icon: Award,
+      badge: 'M8',
     },
     {
       title: 'My Documents',
@@ -141,6 +148,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         icon: LayoutDashboard,
       },
       {
+        title: 'Award & Triage Desk',
+        href: '/scholarships/triage',
+        icon: Award,
+        badge: 'M8',
+      },
+      {
         title: 'Candidate Records',
         href: '/documents',
         icon: FileSpreadsheet,
@@ -182,6 +195,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         title: 'System Telemetry',
         href: '/dashboard',
         icon: LayoutDashboard,
+      },
+      {
+        title: 'Scholarship Rules (M8)',
+        href: '/admin/scholarships',
+        icon: Sliders,
+        badge: 'Admin',
       },
       {
         title: 'Global Repository',

@@ -1,0 +1,463 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  useApplications,
+  useApplication,
+  useDecideApplication,
+  useReEvaluateApplication,
+} from '../../hooks/use-applications';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '../ui/dialog';
+import { Card, CardContent } from '../ui/card';
+import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '../ui/table';
+import {
+  Award,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  RefreshCw,
+  Eye,
+  FileText,
+  ShieldCheck,
+} from 'lucide-react';
+import type {
+  ScholarshipApplicationItem,
+  ApplicationStatus,
+  CriterionEvaluation,
+} from '@certischolar/shared';
+
+export function ScholarshipOfficerDesk() {
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [search, setSearch] = useState('');
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [isDecisionModalOpen, setIsDecisionModalOpen] = useState(false);
+
+  // Decision state
+  const [decisionAction, setDecisionAction] = useState<'AWARDED' | 'REJECTED'>('AWARDED');
+  const [decisionRemarks, setDecisionRemarks] = useState('');
+  const [rejectionReason, setRejectionReason] = useState('');
+
+  const { data, isLoading, refetch } = useApplications({
+    status: statusFilter as any,
+    search: search.trim() || undefined,
+  });
+
+  const { data: selectedApp, isLoading: isAppLoading } = useApplication(
+    selectedAppId || '',
+    Boolean(selectedAppId)
+  );
+
+  const decideMutation = useDecideApplication();
+  const reEvaluateMutation = useReEvaluateApplication();
+
+  const handleOpenDecision = (app: ScholarshipApplicationItem) => {
+    setSelectedAppId(app.id);
+    setDecisionRemarks('');
+    setRejectionReason('');
+    setDecisionAction('AWARDED');
+    setIsDecisionModalOpen(true);
+  };
+
+  const handleExecuteDecision = async () => {
+    if (!selectedAppId) return;
+
+    try {
+      await decideMutation.mutateAsync({
+        id: selectedAppId,
+        input: {
+          status: decisionAction,
+          remarks: decisionRemarks.trim() || undefined,
+          rejectionReason:
+            decisionAction === 'REJECTED' ? rejectionReason.trim() || 'Criteria threshold not satisfied' : undefined,
+          awardedAmount: decisionAction === 'AWARDED' ? selectedApp?.grantAmount : undefined,
+        },
+      });
+      setIsDecisionModalOpen(false);
+      refetch();
+    } catch {
+      // Toast handled by hook
+    }
+  };
+
+  const handleReEvaluate = async () => {
+    if (!selectedAppId) return;
+    try {
+      await reEvaluateMutation.mutateAsync(selectedAppId);
+    } catch {
+      // Toast handled by hook
+    }
+  };
+
+  const getStatusBadge = (status: ApplicationStatus) => {
+    switch (status) {
+      case 'AWARDED':
+        return (
+          <Badge className="bg-emerald-600 text-white hover:bg-emerald-700">
+            <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Awarded
+          </Badge>
+        );
+      case 'ELIGIBLE':
+        return (
+          <Badge className="bg-blue-600 text-white hover:bg-blue-700">
+            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Verified Eligible
+          </Badge>
+        );
+      case 'INELIGIBLE':
+        return (
+          <Badge className="bg-rose-600 text-white hover:bg-rose-700">
+            <XCircle className="w-3.5 h-3.5 mr-1" /> Ineligible
+          </Badge>
+        );
+      case 'REJECTED':
+        return (
+          <Badge className="bg-slate-700 text-white hover:bg-slate-800">
+            <XCircle className="w-3.5 h-3.5 mr-1" /> Rejected
+          </Badge>
+        );
+      case 'UNDER_REVIEW':
+        return (
+          <Badge className="bg-amber-600 text-white hover:bg-amber-700">
+            <Clock className="w-3.5 h-3.5 mr-1" /> Under Review
+          </Badge>
+        );
+      case 'SUBMITTED':
+      default:
+        return (
+          <Badge variant="outline" className="text-slate-600 border-slate-300">
+            <Clock className="w-3.5 h-3.5 mr-1" /> Submitted
+          </Badge>
+        );
+    }
+  };
+
+  const filterTabs = [
+    { key: 'all', label: 'All Applications' },
+    { key: 'SUBMITTED', label: 'Triage Queue' },
+    { key: 'ELIGIBLE', label: 'Eligible for Award' },
+    { key: 'INELIGIBLE', label: 'Ineligible' },
+    { key: 'AWARDED', label: 'Awarded' },
+    { key: 'REJECTED', label: 'Rejected' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Award className="w-6 h-6 text-indigo-600" />
+            Scholarship Officer Review & Award Desk
+          </h2>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Triage submitted applications, inspect explainable rule criteria, verify authority
+            evidence, and record official award decisions.
+          </p>
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by student or app #..."
+            className="pl-9 text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {filterTabs.map((tab) => (
+          <Button
+            key={tab.key}
+            variant={statusFilter === tab.key ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setStatusFilter(tab.key)}
+            className={`rounded-full text-xs px-3.5 ${
+              statusFilter === tab.key
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                : 'text-slate-700'
+            }`}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* Applications Table */}
+      <Card className="border-slate-200">
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50 text-xs">
+                <TableHead>Application #</TableHead>
+                <TableHead>Student Candidate</TableHead>
+                <TableHead>Scholarship</TableHead>
+                <TableHead>Grant Amount</TableHead>
+                <TableHead>Match Score</TableHead>
+                <TableHead>Evaluation Status</TableHead>
+                <TableHead>Submitted Date</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-10 text-slate-400">
+                    Loading scholarship application queue...
+                  </TableCell>
+                </TableRow>
+              ) : data?.applications && data.applications.length > 0 ? (
+                data.applications.map((app: any) => (
+                  <TableRow key={app.id || app._id} className="text-sm hover:bg-slate-50/80">
+                    <TableCell className="font-mono font-semibold text-slate-900">
+                      {app.applicationNumber}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium text-slate-900">{app.studentName || 'Student'}</div>
+                      <div className="text-xs text-slate-500">{app.studentEmail}</div>
+                    </TableCell>
+                    <TableCell className="font-medium text-slate-800">
+                      {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
+                    </TableCell>
+                    <TableCell className="font-semibold text-emerald-700">
+                      ₹{(app.grantAmount || app.scholarshipId?.grantAmount || 0).toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell>
+                      {app.evaluationResult?.eligibilityScore !== undefined ? (
+                        <span className="font-bold text-slate-800">
+                          {app.evaluationResult.eligibilityScore}%
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">N/A</span>
+                      )}
+                    </TableCell>
+                    <TableCell>{getStatusBadge(app.status)}</TableCell>
+                    <TableCell className="text-xs text-slate-500">
+                      {new Date(app.submittedAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                        onClick={() => handleOpenDecision(app)}
+                      >
+                        <Eye className="w-3.5 h-3.5 mr-1" /> Inspect & Decide
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-12 text-slate-500">
+                    <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    No scholarship applications found in this queue.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Inspect & Decision Dialog */}
+      <Dialog open={isDecisionModalOpen} onOpenChange={setIsDecisionModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Award className="w-5 h-5 text-indigo-600" />
+                  Application #{selectedApp?.applicationNumber}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                  Candidate: <strong className="text-slate-700">{selectedApp?.studentName}</strong> (
+                  {selectedApp?.studentEmail}) | Scholarship:{' '}
+                  <strong className="text-slate-700">{selectedApp?.scholarshipName}</strong>
+                </DialogDescription>
+              </div>
+
+              {selectedApp && getStatusBadge(selectedApp.status)}
+            </div>
+          </DialogHeader>
+
+          {isAppLoading ? (
+            <div className="py-12 text-center text-slate-400">Loading details...</div>
+          ) : selectedApp ? (
+            <div className="space-y-4 py-2">
+              {/* Quick Actions Header */}
+              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+                <div className="text-xs text-slate-600">
+                  <span>Grant Amount: </span>
+                  <strong className="text-sm font-bold text-emerald-700">
+                    ₹{(selectedApp.grantAmount || 0).toLocaleString('en-IN')}
+                  </strong>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleReEvaluate}
+                  disabled={reEvaluateMutation.isPending}
+                  className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 mr-1.5 ${
+                      reEvaluateMutation.isPending ? 'animate-spin' : ''
+                    }`}
+                  />
+                  Re-evaluate Rules (M8)
+                </Button>
+              </div>
+
+              {/* Criterion Breakdown */}
+              {selectedApp.evaluationResult && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    Automated Criteria Verification Findings
+                  </h4>
+
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {selectedApp.evaluationResult.criteriaEvaluations.map(
+                      (crit: CriterionEvaluation) => (
+                        <div
+                          key={crit.criterionId}
+                          className="border border-slate-200 rounded p-2.5 text-xs bg-white flex items-start justify-between gap-2"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-slate-900">{crit.name}</span>
+                              <Badge variant="outline" className="text-[10px] uppercase">
+                                {crit.category}
+                              </Badge>
+                            </div>
+                            <p className="text-slate-600 mt-1">{crit.explanation}</p>
+                            <span className="text-[10px] text-slate-400 block mt-1">
+                              Source: {crit.dataSource}
+                            </span>
+                          </div>
+
+                          <Badge
+                            className={`text-[10px] shrink-0 ${
+                              crit.isSatisfied
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-rose-600 text-white'
+                            }`}
+                          >
+                            {crit.status}
+                          </Badge>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Decision Section */}
+              <div className="border-t border-slate-200 pt-3 space-y-3">
+                <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
+                  Record Officer Award Decision
+                </h4>
+
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decisionAction === 'AWARDED' ? 'default' : 'outline'}
+                    onClick={() => setDecisionAction('AWARDED')}
+                    className={
+                      decisionAction === 'AWARDED'
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'border-slate-300'
+                    }
+                  >
+                    <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve & Award
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decisionAction === 'REJECTED' ? 'default' : 'outline'}
+                    onClick={() => setDecisionAction('REJECTED')}
+                    className={
+                      decisionAction === 'REJECTED'
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'border-slate-300'
+                    }
+                  >
+                    <XCircle className="w-4 h-4 mr-1.5" /> Reject Application
+                  </Button>
+                </div>
+
+                {decisionAction === 'REJECTED' && (
+                  <div>
+                    <label className="text-xs font-medium text-slate-700 block mb-1">
+                      Rejection Reason (Required)
+                    </label>
+                    <Input
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="e.g. Annual family income exceeds ₹2,50,000 threshold."
+                      className="text-xs"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-medium text-slate-700 block mb-1">
+                    Officer Remarks / Justification
+                  </label>
+                  <Textarea
+                    value={decisionRemarks}
+                    onChange={(e) => setDecisionRemarks(e.target.value)}
+                    placeholder="Enter audit remarks, verified board roll number, or allocation notes..."
+                    rows={2}
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <DialogFooter className="border-t pt-3">
+            <Button variant="outline" size="sm" onClick={() => setIsDecisionModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleExecuteDecision}
+              disabled={decideMutation.isPending || (decisionAction === 'REJECTED' && !rejectionReason.trim())}
+              className={
+                decisionAction === 'AWARDED'
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white'
+              }
+            >
+              {decideMutation.isPending ? 'Saving...' : `Confirm ${decisionAction}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Upload,
   Building2,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentAccess } from '../../hooks/use-documents';
@@ -245,6 +246,14 @@ export function StudentDashboard({
             <p className="text-slate-300 text-xs leading-relaxed">
               Upload your academic marksheet (Class XII / Degree), income certificate (issued by Tahsildar/SDM), and government identity proof (Aadhaar/Voter ID) to enable automated eligibility checking.
             </p>
+            <div className="pt-2 flex flex-wrap items-center gap-2">
+              <Link href="/scholarships">
+                <Button size="sm" variant="outline" className="border-indigo-400/40 text-white hover:bg-white/10 text-xs gap-1.5 shadow-sm font-semibold">
+                  <Award className="w-4 h-4 text-amber-300" />
+                  <span>Scholarship Rules (M8)</span>
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">

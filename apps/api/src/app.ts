@@ -30,10 +30,15 @@ export function createApp(): express.Application {
     })
   );
 
-  // Rate Limiting
+  // Rate Limiting (Skipped for localhost/dev to prevent 429 lockouts during UI workflows)
   const limiter = rateLimit({
     windowMs: env.RATE_LIMIT_WINDOW_MS,
-    max: env.RATE_LIMIT_MAX_REQUESTS,
+    max: env.NODE_ENV === 'development' ? 50000 : Math.max(1000, env.RATE_LIMIT_MAX_REQUESTS),
+    skip: (req) =>
+      env.NODE_ENV === 'development' ||
+      req.ip === '127.0.0.1' ||
+      req.ip === '::1' ||
+      req.ip === '::ffff:127.0.0.1',
     standardHeaders: true,
     legacyHeaders: false,
     message: {

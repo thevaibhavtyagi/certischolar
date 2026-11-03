@@ -279,6 +279,77 @@ export const manualVerificationFallbackSchema = z.object({
   externalReference: z.string().optional(),
 });
 
+// Module M8: Scholarship Rule Engine & Eligibility Schemas
+export const scholarshipCriterionSchema = z.object({
+  criterionId: z.string().min(1),
+  category: z.enum(['academic', 'financial', 'demographic', 'document', 'general']),
+  name: z.string().min(2, 'Criterion name must be at least 2 characters'),
+  description: z.string().optional(),
+  fieldPath: z.string().min(1, 'fieldPath is required'),
+  operator: z.enum(['GTE', 'LTE', 'GT', 'LT', 'EQ', 'NEQ', 'IN', 'NOT_IN', 'BOOLEAN_TRUE', 'CONTAINS', 'BETWEEN']),
+  targetValue: z.unknown(),
+  isMandatory: z.boolean().default(true),
+  weight: z.number().min(0).max(100).optional(),
+});
+
+export const createScholarshipSchema = z.object({
+  code: z.string().min(3).max(30).regex(/^[A-Z0-9_-]+$/, 'Code must be uppercase alphanumeric with dashes/underscores'),
+  name: z.string().min(3, 'Name must be at least 3 characters'),
+  description: z.string().min(10, 'Description must be at least 10 characters'),
+  fundingOrganization: z.string().min(2, 'Funding organization is required'),
+  category: z.string().default('General Merit'),
+  grantAmount: z.number().positive('Grant amount must be positive'),
+  academicYear: z.string().default('2026-2027'),
+  applicationStartDate: z.string().or(z.date()),
+  applicationEndDate: z.string().or(z.date()),
+  maxRecipients: z.number().int().positive().default(100),
+  criteria: z.array(scholarshipCriterionSchema).min(1, 'At least one criterion is required'),
+  requiredDocumentCategories: z.array(z.nativeEnum(DocumentCategory)).default([]),
+  isActive: z.boolean().default(true),
+});
+
+export const updateScholarshipSchema = createScholarshipSchema.partial();
+
+export const submitApplicationSchema = z.object({
+  scholarshipId: z.string().min(1, 'scholarshipId is required'),
+});
+
+export const applicationDecisionSchema = z.object({
+  status: z.enum(['AWARDED', 'REJECTED', 'UNDER_REVIEW']),
+  remarks: z.string().optional(),
+  rejectionReason: z.string().optional(),
+  awardedAmount: z.number().optional(),
+});
+
+export const hypotheticalEvaluationSchema = z.object({
+  academicPercentage: z.number().min(0).max(100).optional(),
+  sgpa: z.number().min(0).max(10).optional(),
+  annualIncome: z.number().min(0).optional(),
+  socialCategory: z.string().optional(),
+  domicileState: z.string().optional(),
+  hasPassedAllSubjects: z.boolean().optional().default(true),
+  hasMarksheet: z.boolean().optional().default(true),
+  hasIncomeCert: z.boolean().optional().default(true),
+  hasIdentityDoc: z.boolean().optional().default(true),
+  isIncomeVerified: z.boolean().optional().default(true),
+});
+
+export const queryScholarshipsSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  category: z.string().optional(),
+  search: z.string().optional(),
+  activeOnly: z.coerce.boolean().optional().default(true),
+});
+
+export const queryApplicationsSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  status: z.enum(['all', 'SUBMITTED', 'UNDER_REVIEW', 'ELIGIBLE', 'INELIGIBLE', 'AWARDED', 'REJECTED']).default('all'),
+  scholarshipId: z.string().optional(),
+  search: z.string().optional(),
+});
+
 export type DocumentUploadInput = z.infer<typeof documentUploadSchema>;
 export type UserRegistrationInput = z.infer<typeof userRegistrationSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -298,3 +369,79 @@ export type RecalculateAcademicInput = z.infer<typeof recalculateAcademicSchema>
 export type AcademicCalculationQueryInput = z.infer<typeof academicCalculationQuerySchema>;
 export type TriggerVerificationInput = z.infer<typeof triggerVerificationSchema>;
 export type ManualVerificationFallbackInput = z.infer<typeof manualVerificationFallbackSchema>;
+export type ScholarshipCriterionInput = z.infer<typeof scholarshipCriterionSchema>;
+export type CreateScholarshipInput = z.input<typeof createScholarshipSchema>;
+export type UpdateScholarshipInput = z.infer<typeof updateScholarshipSchema>;
+export type SubmitApplicationInput = z.infer<typeof submitApplicationSchema>;
+export type ApplicationDecisionInput = z.infer<typeof applicationDecisionSchema>;
+export type HypotheticalEvaluationInput = z.input<typeof hypotheticalEvaluationSchema>;
+export type QueryScholarshipsInput = z.input<typeof queryScholarshipsSchema>;
+export type QueryApplicationsInput = z.input<typeof queryApplicationsSchema>;
+
+// Module M9: Explainable Scholarship Recommendation Schemas
+export const queryRecommendationsSchema = z.object({
+  category: z.enum([
+    'all',
+    'STRONG_MATCH',
+    'POTENTIAL_MATCH',
+    'REQUIRES_DOCUMENT_REVIEW',
+    'REQUIRES_VERIFICATION',
+    'INCOMPLETE_DOCUMENTS',
+    'ALREADY_APPLIED',
+    'NOT_ELIGIBLE',
+    'DEADLINE_CLOSED'
+  ]).default('all'),
+  sortBy: z.enum(['matchScore', 'grantAmount', 'deadline']).default('matchScore'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+  limit: z.coerce.number().int().positive().max(50).default(20),
+});
+
+export const compareScholarshipsSchema = z.object({
+  ids: z.string().min(1, 'Scholarship IDs are required (comma-separated, 2 to 4 IDs)'),
+});
+
+export const refreshRecommendationsSchema = z.object({
+  force: z.boolean().optional().default(false),
+});
+
+export type QueryRecommendationsInput = z.input<typeof queryRecommendationsSchema>;
+export type CompareScholarshipsInput = z.infer<typeof compareScholarshipsSchema>;
+export type RefreshRecommendationsInput = z.infer<typeof refreshRecommendationsSchema>;
+
+// Module M10: Application Timeline, Audit Trail & Reporting Schemas
+export const queryTimelineSchema = z.object({
+  studentId: z.string().optional(),
+  applicationId: z.string().optional(),
+  documentId: z.string().optional(),
+  category: z.enum(['all', 'document', 'academic', 'verification', 'scholarship', 'system']).default('all'),
+  limit: z.coerce.number().int().positive().max(100).default(50),
+});
+
+export const queryAuditSchema = z.object({
+  action: z.string().optional(),
+  actor: z.string().optional(),
+  resourceType: z.enum(['all', 'document', 'user', 'system', 'scholarship', 'application', 'verification']).default('all'),
+  resourceId: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(25),
+});
+
+export const exportAuditSchema = z.object({
+  format: z.enum(['csv', 'json']).default('csv'),
+  action: z.string().optional(),
+  resourceType: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+});
+
+export const queryReportsSchema = z.object({
+  timeframe: z.enum(['7d', '30d', '90d', 'all']).default('all'),
+  scholarshipId: z.string().optional(),
+});
+
+export type QueryTimelineInput = z.input<typeof queryTimelineSchema>;
+export type QueryAuditInput = z.input<typeof queryAuditSchema>;
+export type ExportAuditInput = z.input<typeof exportAuditSchema>;
+export type QueryReportsInput = z.input<typeof queryReportsSchema>;

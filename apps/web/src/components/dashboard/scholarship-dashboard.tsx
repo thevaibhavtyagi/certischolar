@@ -121,12 +121,20 @@ export function ScholarshipDashboard({
           </p>
         </div>
 
-        <Link href="/documents">
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white gap-2 shadow-sm shrink-0">
-            <BookOpen className="h-4 w-4" />
-            <span>Browse All Candidates</span>
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link href="/scholarships/triage">
+            <Button className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2 shadow-sm">
+              <Award className="h-4 w-4" />
+              <span>Award & Triage Desk (M8)</span>
+            </Button>
+          </Link>
+          <Link href="/documents">
+            <Button variant="outline" className="border-slate-300 text-slate-700 gap-2">
+              <BookOpen className="h-4 w-4" />
+              <span>Candidate Records</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Metrics Bar */}
