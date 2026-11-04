@@ -77,9 +77,10 @@ CertiScholar/
 - **Immutable Audit Logging:** Append-only audit collection records every upload, quarantine transition, access request, and status change.
 
 ### Module M2: OCR & Text Extraction Engine
-- **Dedicated Python OCR Service:** High-performance FastAPI service running on port `8000`, leveraging `pytesseract` and PyMuPDF.
-- **Multi-Page Processing:** Supports rasterization of digital and scanned multi-page PDF documents as well as image formats (JPEG, PNG).
-- **Spatial Token Coordinates:** Extracts page dimensions, line-level and word-level text, confidence ratings, and bounding boxes (`x`, `y`, `width`, `height`).
+- **Dedicated Python OCR Service:** High-performance FastAPI service running on port `8000`, leveraging `pytesseract` and PyMuPDF (`fitz`).
+- **Multi-Scale Image & PDF Preprocessing:** Intelligent preprocessor featuring automatic inversion detection for dark-mode and blue-print credentials, Otsu adaptive thresholding, deskewing, and 300 DPI multi-page rasterization.
+- **Multi-Page & Image Processing:** Supports rasterization of digital and scanned multi-page PDF documents as well as image formats (JPEG, PNG).
+- **Spatial Token Coordinates:** Extracts page dimensions, line-level and word-level text, confidence ratings, and normalized bounding boxes (`x`, `y`, `width`, `height`).
 - **Asynchronous Pipeline Integration:** Clean M1 documents are enqueued into BullMQ `document.ready-for-ocr`. Workers handle extraction with 3-attempt backoff retries.
 - **Interactive OCR Viewer:** Frontend modal displaying full extracted text, per-page token views, confidence metrics, and one-click copy/retry capabilities.
 
@@ -101,7 +102,7 @@ CertiScholar/
 - **Interactive Field Viewer:** Frontend component rendering extracted fields with bounding box indicators, confidence chips, and direct side-by-side verification.
 
 ### Module M5: Human Review & Correction Desk
-- **Interactive Review Workspace:** Full side-by-side verification interface combining original document canvas rasterization with SVG bounding box highlights and editable field inputs.
+- **Interactive Review Workspace & Real Document Overlay:** Full side-by-side verification interface rendering the real rasterized document artifact page synchronized with interactive SVG bounding box highlights, hover tooltips, and pan/zoom controls.
 - **Audited Inline Field Corrections:** Verification Officers can correct misread optical characters and numbers with mandatory justification; raw OCR values are preserved for complete audit lineage.
 - **Structured Three-Way Review Decisions:** Supports Approve (`REVIEWED`), Reject (`REJECTED`) with formal rejection reasons, and Return for Correction (`RETURNED_FOR_CORRECTION`) with detailed student instructions.
 - **Student Resubmission Flow:** Returns flagged documents to student applicants for replacement upload, seamlessly restarting the secure quarantine and verification pipeline.
@@ -224,8 +225,10 @@ pnpm --filter @certischolar/web dev
 
 ## 6. Verified Localhost URLs & Test Accounts
 
-### Web Application URLs
+### Web Application URLs (Frontend)
 - **Enterprise Landing Page:** `http://localhost:3000`
+- **Document Management & Desk:** `http://localhost:3000/documents`
+- **Secure Document Upload:** `http://localhost:3000/documents/upload`
 - **Login Portal:** `http://localhost:3000/login`
 - **Registration Page:** `http://localhost:3000/register`
 - **Intake & Role Dashboard:** `http://localhost:3000/dashboard`
@@ -241,6 +244,11 @@ pnpm --filter @certischolar/web dev
 - **Base URL:** `http://localhost:4000/api/v1`
 - **Health Check:** `http://localhost:4000/health`
 
+### Python OCR Microservice
+- **Interactive Swagger UI:** `http://localhost:8000/docs`
+- **OpenAPI Schema:** `http://localhost:8000/openapi.json`
+- **Health Check:** `http://localhost:8000/health`
+
 ### Verified Test Accounts
 
 | Role | Email | Password | Primary Accessible Surfaces |
@@ -254,20 +262,20 @@ pnpm --filter @certischolar/web dev
 
 ## 7. Automated Testing & Verification
 
-Run the automated test suites for Modules M1 through M10:
+Run the automated test suites across all three monorepo packages and microservices:
 
 ```bash
-# Run all Node.js unit and integration tests (API)
+# 1. Run all Node.js unit and integration tests (REST API)
 pnpm --filter @certischolar/api test
 
-# Run worker processors test suite
+# 2. Run BullMQ queue and background worker test suite
 pnpm --filter @certischolar/worker test
 
-# Run Python OCR service test suite
+# 3. Run Python FastAPI OCR microservice test suite
 pytest apps/ocr-service
 ```
 
-### Complete Test Coverage Matrix (146 Tests Passing)
+### Complete Test Coverage Matrix (148 Tests Passing, 100% Pass Rate)
 
 | Test Suite | Package | Modules Covered | Tests |
 | :--- | :--- | :--- | :--- |
@@ -282,8 +290,10 @@ pytest apps/ocr-service
 | `m9-recommendation-engine.test.ts` | `@certischolar/api` | M9: Multi-Factor Scoring, Explainability Drawer, Comparison | 6 |
 | `m10-timeline-audit-reporting.test.ts`| `@certischolar/api` | M10: Unified Timeline, Audit Ledger, MongoDB Aggregations | 13 |
 | `*.spec.ts` (10 suites) | `@certischolar/worker` | M1–M4: BullMQ Processors, Scanners, Classifiers, Normalizers | 55 |
-| `test_ocr.py` | `apps/ocr-service` | M2–M3: Tesseract OCR, Deskewing, Token Extraction | 8 |
-| **Total Test Suite** | **Monorepo** | **Full System Platform Verification** | **146 / 146 Passed** |
+| `test_health.py` | `apps/ocr-service` | M2: FastAPI Health & Diagnostics | 1 |
+| `test_ocr_api.py` | `apps/ocr-service` | M2: Multipage PDF & Image OCR Extraction Endpoints | 7 |
+| `test_preprocessor.py` | `apps/ocr-service` | M2: Dark-Mode Inversion, Deskewing, Otsu Thresholding | 2 |
+| **Total Test Suite** | **Monorepo** | **Full System Platform Verification** | **148 / 148 Passed** |
 
 ---
 
