@@ -1,6 +1,6 @@
 # CertiScholar
 
-> **OCR-Based Academic Document Intake, Verification and Scholarship Allocation Platform.**  
+> **OCR-Based Academic Document Intake, Verification and Scholarship Allocation Platform**  
 > *Track J Architecture: Next.js 15 (App Router) + Node.js + Express + TypeScript + MongoDB + Redis + BullMQ + Python FastAPI (Tesseract OCR)*
 
 ---
