@@ -187,16 +187,20 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
   const filename = document?.originalFilename || 'document.pdf';
   const isDownload = req.query.download === 'true' || req.query.accessType === 'download';
 
-  // If preview rendering as image is requested for a PDF, render page 1 via OCR service
+  // If preview rendering as image is requested for a PDF, render requested page via OCR service
   const shouldRenderImage = req.query.renderImage === 'true' || req.query.preview === 'true';
   const isPdf = mimeType === 'application/pdf' || key.toLowerCase().endsWith('.pdf');
 
   if (shouldRenderImage && isPdf) {
     try {
+      const requestedPage =
+        typeof req.query.page === 'string' && req.query.page.trim() !== ''
+          ? req.query.page.trim()
+          : '1';
       const blob = new Blob([buffer], { type: 'application/pdf' });
       const formData = new FormData();
       formData.append('file', blob, filename);
-      formData.append('page_number', '1');
+      formData.append('page_number', requestedPage);
 
       const ocrPreviewRes = await fetch(`${env.OCR_SERVICE_URL}/api/v1/ocr/render-preview`, {
         method: 'POST',
@@ -205,11 +209,17 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
 
       if (ocrPreviewRes.ok) {
         const previewBuffer = Buffer.from(await ocrPreviewRes.arrayBuffer());
+        const totalPages = ocrPreviewRes.headers.get('x-total-pages') || '1';
+        const currentPage = ocrPreviewRes.headers.get('x-current-page') || requestedPage;
+
         res.setHeader('Content-Type', 'image/png');
-        res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(filename)}.png"`);
+        res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(filename)}-page-${currentPage}.png"`);
         res.setHeader('Content-Length', previewBuffer.length.toString());
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('X-Total-Pages', totalPages);
+        res.setHeader('X-Current-Page', currentPage);
+        res.setHeader('Access-Control-Expose-Headers', 'X-Total-Pages, X-Current-Page');
         res.send(previewBuffer);
         return;
       }

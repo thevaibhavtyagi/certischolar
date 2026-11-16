@@ -224,6 +224,7 @@ export class ReviewService {
         returnInstructions: document.returnInstructions,
         isResubmissionAllowed: document.isResubmissionAllowed,
         storageUrl,
+        totalPages: ocrResult?.total_pages || 1,
       },
       ocr: ocrResult
         ? {

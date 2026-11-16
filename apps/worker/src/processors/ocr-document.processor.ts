@@ -123,7 +123,7 @@ export async function processOcrDocumentJob(
     const storage = getStorageProvider();
     const fileBuffer = await storage.get(storageKey);
 
-    // 5. Call Python FastAPI OCR Microservice
+    // 5. Call Python FastAPI OCR Microservice (300s timeout for large multi-page PDFs)
     const ocrUrl = `${env.OCR_SERVICE_URL}/api/v1/ocr/process`;
     const formData = new FormData();
     const blob = new Blob([fileBuffer], { type: document.mimeType || 'application/octet-stream' });
@@ -134,7 +134,7 @@ export async function processOcrDocumentJob(
     const response = await fetch(ocrUrl, {
       method: 'POST',
       body: formData,
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(300_000),
     });
 
     if (!response.ok) {

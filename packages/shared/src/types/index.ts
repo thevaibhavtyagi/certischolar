@@ -373,6 +373,7 @@ export interface ReviewDossierResponse {
     returnInstructions?: string;
     isResubmissionAllowed?: boolean;
     storageUrl?: string;
+    totalPages?: number;
   };
   ocr?: {
     full_text: string;

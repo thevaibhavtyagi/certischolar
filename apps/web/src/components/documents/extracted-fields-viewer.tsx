@@ -35,6 +35,8 @@ import {
   ZoomOut,
   ExternalLink,
   Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useExtractedFields } from '../../hooks/use-extraction.js';
 import { useRetryOcr } from '../../hooks/use-ocr.js';
@@ -60,6 +62,7 @@ export function ExtractedFieldsViewer({
   const [imageError, setImageError] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1);
   const [showHighlights, setShowHighlights] = useState<boolean>(true);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -93,12 +96,14 @@ export function ExtractedFieldsViewer({
 
   useEffect(() => {
     if (isOpen && documentId) {
+      setCurrentPage(1);
       fetchPreviewUrl();
     } else {
       setDocPreviewUrl(null);
       setImageLoaded(false);
       setImageError(false);
       setZoom(1);
+      setCurrentPage(1);
       setActiveField(null);
     }
   }, [isOpen, documentId]);
@@ -155,11 +160,17 @@ export function ExtractedFieldsViewer({
     return String(value);
   };
 
-  // Preview URL with &renderImage=true to ensure high-fidelity image rendering across all document formats (including PDFs)
+  // Total pages from extraction fields or default 1
+  const totalPages = Math.max(
+    1,
+    ...(extraction?.fields?.map((f) => f.pageNumber || 1) || [1])
+  );
+
+  // Preview URL with &renderImage=true and &page to ensure high-fidelity image rendering across all document formats (including PDFs)
   const previewImgUrl = docPreviewUrl
     ? docPreviewUrl.includes('?')
-      ? `${docPreviewUrl}&renderImage=true`
-      : `${docPreviewUrl}?renderImage=true`
+      ? `${docPreviewUrl}&renderImage=true&page=${currentPage}`
+      : `${docPreviewUrl}?renderImage=true&page=${currentPage}`
     : null;
 
   return (
@@ -323,8 +334,41 @@ export function ExtractedFieldsViewer({
                       <div className="flex items-center gap-2">
                         <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                         <span className="font-semibold text-slate-200">
-                          Real Document Artifact • Page 1
+                          Real Document Artifact
                         </span>
+                        {totalPages > 1 && (
+                          <div className="flex items-center gap-1.5 ml-2 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={currentPage <= 1}
+                              onClick={() => {
+                                setCurrentPage((p) => Math.max(1, p - 1));
+                                setImageLoaded(false);
+                              }}
+                              className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
+                              title="Previous Page"
+                            >
+                              <ChevronLeft className="h-3 w-3" />
+                            </Button>
+                            <span className="text-[11px] font-mono text-slate-200 px-0.5">
+                              Page {currentPage} of {totalPages}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={currentPage >= totalPages}
+                              onClick={() => {
+                                setCurrentPage((p) => Math.min(totalPages, p + 1));
+                                setImageLoaded(false);
+                              }}
+                              className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
+                              title="Next Page"
+                            >
+                              <ChevronRight className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -449,7 +493,9 @@ export function ExtractedFieldsViewer({
                           {/* PRECISION BOUNDING BOX OVERLAYS ON TOP OF REAL DOCUMENT */}
                           {imageLoaded &&
                             showHighlights &&
-                            extraction.fields?.map((f) => {
+                            extraction.fields
+                              ?.filter((f) => (f.pageNumber || 1) === currentPage)
+                              ?.map((f) => {
                               if (!f.bbox) return null;
                               const isSelected = activeField === f.fieldName;
                               const isWarning =
@@ -542,8 +588,20 @@ export function ExtractedFieldsViewer({
                           ref={(el) => {
                             cardRefs.current[f.fieldName] = el;
                           }}
-                          onClick={() => setActiveField(f.fieldName)}
-                          onMouseEnter={() => setActiveField(f.fieldName)}
+                          onClick={() => {
+                            if (f.pageNumber && f.pageNumber !== currentPage) {
+                              setCurrentPage(f.pageNumber);
+                              setImageLoaded(false);
+                            }
+                            setActiveField(f.fieldName);
+                          }}
+                          onMouseEnter={() => {
+                            if (f.pageNumber && f.pageNumber !== currentPage) {
+                              setCurrentPage(f.pageNumber);
+                              setImageLoaded(false);
+                            }
+                            setActiveField(f.fieldName);
+                          }}
                           className={`p-3.5 rounded-xl border transition-all cursor-pointer text-left relative ${
                             isSelected
                               ? 'border-indigo-500 bg-indigo-50/80 shadow-md ring-2 ring-indigo-400/50'

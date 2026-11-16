@@ -117,24 +117,30 @@ async def render_document_preview(
         "Cross-Origin-Resource-Policy": "cross-origin",
         "Access-Control-Allow-Origin": "*",
         "Cache-Control": "public, max-age=86400",
+        "Access-Control-Expose-Headers": "X-Total-Pages, X-Current-Page",
     }
 
     if is_pdf:
         try:
             import pymupdf
             doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-            if len(doc) == 0:
+            total_pages = len(doc)
+            if total_pages == 0:
                 raise HTTPException(status_code=400, detail="PDF has 0 pages")
-            p_idx = max(0, min(len(doc) - 1, page_number - 1))
+            p_idx = max(0, min(total_pages - 1, page_number - 1))
             page = doc[p_idx]
             pix = page.get_pixmap(dpi=150)
             png_bytes = pix.tobytes("png")
+            headers["X-Total-Pages"] = str(total_pages)
+            headers["X-Current-Page"] = str(p_idx + 1)
             return Response(content=png_bytes, media_type="image/png", headers=headers)
         except Exception as e:
             logger.error(f"PDF rendering failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Failed to render PDF page: {e}")
     else:
         # Pass-through image with cross-origin headers
+        headers["X-Total-Pages"] = "1"
+        headers["X-Current-Page"] = "1"
         return Response(content=file_bytes, media_type=mime or "image/jpeg", headers=headers)
 
 if __name__ == "__main__":
