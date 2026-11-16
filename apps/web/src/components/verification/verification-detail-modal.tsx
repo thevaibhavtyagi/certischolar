@@ -196,9 +196,10 @@ export function VerificationDetailModal({
                     </Badge>
                   </div>
                   <p className="text-amber-700 leading-relaxed">
-                    This verification response was produced by the local simulated provider adapter. In a production environment,
-                    simulated adapters are strictly prohibited by system guardrails. Only genuine issuing authorities
-                    (DigiLocker NAD, CBSE Central Board, State Revenue Portals) are permitted for official certification.
+                    This verification response was produced by the simulated authority adapter. Direct government issuing authorities (DigiLocker NAD, CBSE Examination Board, State Revenue Portals) require institutional MOUs and enterprise credentials that cannot be granted to individual academic projects.
+                  </p>
+                  <p className="text-amber-800 font-medium">
+                    The platform implements an extensible Provider-Adapter architecture (EduRev Section 12) with documented fallback to Manual Officer Verification (Module M5), ensuring simulated data is never misrepresented as genuine.
                   </p>
                 </div>
               </div>

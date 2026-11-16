@@ -58,6 +58,7 @@ export interface DocumentAccessResponse {
   expiresAt: string;
   documentId: string;
   accessType: 'view' | 'download';
+  totalPages?: number;
 }
 
 // Auth response

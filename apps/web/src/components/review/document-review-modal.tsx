@@ -122,7 +122,24 @@ export function DocumentReviewModal({
   // Signed access URL for real document preview (rasterized page image)
   const rawStorageUrl = doc?.storageUrl || null;
   const previewImgUrl = rawStorageUrl
-    ? `${rawStorageUrl}${rawStorageUrl.includes('?') ? '&' : '?'}renderImage=true&page=${currentPage}`
+    ? (() => {
+        try {
+          const urlObj = new URL(
+            rawStorageUrl,
+            typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+          );
+          urlObj.searchParams.set('renderImage', 'true');
+          urlObj.searchParams.set('page', String(currentPage));
+          return urlObj.toString();
+        } catch {
+          let cleaned = rawStorageUrl
+            .replace(/([?&])renderImage=[^&]*/g, '')
+            .replace(/([?&])page=[^&]*/g, '');
+          cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
+          const sep = cleaned.includes('?') ? '&' : '?';
+          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+        }
+      })()
     : null;
 
   const handleStartEdit = (fieldName: string, currentValue: unknown) => {

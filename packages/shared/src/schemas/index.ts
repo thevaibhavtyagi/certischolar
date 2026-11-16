@@ -21,6 +21,7 @@ export const userRegistrationSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
   role: z.nativeEnum(UserRole).optional().default(UserRole.STUDENT),
+  inviteCode: z.string().trim().optional(),
 });
 
 // Login schema

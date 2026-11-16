@@ -161,3 +161,56 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response): P
     data: result,
   });
 });
+
+export const verifyInvite = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const { code } = req.body || {};
+  if (!code || typeof code !== 'string') {
+    throw AppError.badRequest('Invitation code is required.');
+  }
+
+  const result = await authService.verifyInviteCode(code);
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});
+
+export const createInvitation = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw AppError.unauthorized('Authentication required.');
+  }
+
+  const result = await authService.createInvitation(
+    { id: String(req.user._id), email: req.user.email },
+    req.body
+  );
+
+  res.status(StatusCodes.CREATED).json({
+    success: true,
+    data: result,
+  });
+});
+
+export const listInvitations = asyncHandler(async (_req: Request, res: Response): Promise<void> => {
+  const result = await authService.listInvitations();
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});
+
+export const revokeInvitation = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  if (!id) {
+    throw AppError.badRequest('Invitation ID is required.');
+  }
+
+  const result = await authService.revokeInvitation(id);
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});

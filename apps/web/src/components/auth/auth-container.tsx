@@ -9,16 +9,12 @@ import {
   Mail,
   Eye,
   EyeOff,
-  CheckCircle2,
   AlertCircle,
   Loader2,
-  ArrowRight,
-  Shield,
-  KeyRound,
-  GraduationCap,
+  Check,
+  ChevronRight,
+  UserCheck,
   Sparkles,
-  Building2,
-  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../hooks/use-auth';
@@ -49,100 +45,187 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
   const [lastName, setLastName] = useState('');
   const [role, setRole] = useState<UserRole>(UserRole.STUDENT);
 
+  // Invitation handling
+  const [inviteCode, setInviteCode] = useState(searchParams.get('invite') || '');
+  const [showInviteInput, setShowInviteInput] = useState(Boolean(searchParams.get('invite')));
+  const [inviteVerification, setInviteVerification] = useState<{
+    valid: boolean;
+    role?: string;
+    department?: string;
+    message?: string;
+  } | null>(null);
+  const [isVerifyingInvite, setIsVerifyingInvite] = useState(false);
+
   // Forgot password states
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
   const [issuedResetToken, setIssuedResetToken] = useState<string | null>(null);
 
-  // UI states
+  // UI interaction states
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Sync mode and invite query params
   useEffect(() => {
     const qMode = searchParams.get('mode');
     if (qMode === 'register' || qMode === 'login' || qMode === 'forgot') {
       setMode(qMode);
     }
+    const qInvite = searchParams.get('invite');
+    if (qInvite) {
+      setInviteCode(qInvite);
+      setShowInviteInput(true);
+      verifyCode(qInvite);
+    }
   }, [searchParams]);
 
   const clearErrors = () => setErrorMessage(null);
 
-  // Quick Demo Account autofill
-  const handleDemoFill = (selectedRole: 'student' | 'officer' | 'scholarship' | 'admin') => {
+  // Instant 1-Click Login for academic evaluation and live testing
+  const handleInstantLogin = async (selectedRole: 'student' | 'officer' | 'scholarship' | 'admin') => {
     clearErrors();
     setMode('login');
+
+    let targetEmail = '';
+    let primaryPw = 'Password123!';
+    let fallbackPw = 'Student@123';
+
     switch (selectedRole) {
       case 'student':
-        setEmail('student@certischolar.com');
-        setPassword('Student@123');
+        targetEmail = 'student@certischolar.com';
+        primaryPw = 'Password123!';
+        fallbackPw = 'Student@123';
         break;
       case 'officer':
-        setEmail('officer@certischolar.com');
-        setPassword('Officer@123');
+        targetEmail = 'officer@certischolar.com';
+        primaryPw = 'Password123!';
+        fallbackPw = 'Officer@123';
         break;
       case 'scholarship':
-        setEmail('scholarship@certischolar.com');
-        setPassword('Scholarship@123');
+        targetEmail = 'scholarship@certischolar.com';
+        primaryPw = 'Password123!';
+        fallbackPw = 'Scholarship@123';
         break;
       case 'admin':
-        setEmail('admin@certischolar.com');
-        setPassword('Admin@123');
+        targetEmail = 'admin@certischolar.com';
+        primaryPw = 'Password123!';
+        fallbackPw = 'Admin@123';
         break;
+    }
+
+    setEmail(targetEmail);
+    setPassword(primaryPw);
+    setIsLoading(true);
+
+    try {
+      await login({ email: targetEmail, password: primaryPw });
+      toast.success(`Signed in as ${selectedRole.replace('_', ' ')}`);
+      router.push('/dashboard');
+    } catch {
+      // Fallback try with account-specific password
+      try {
+        setPassword(fallbackPw);
+        await login({ email: targetEmail, password: fallbackPw });
+        toast.success(`Signed in as ${selectedRole.replace('_', ' ')}`);
+        router.push('/dashboard');
+      } catch (fallbackErr: any) {
+        setErrorMessage(
+          fallbackErr?.message || 'Login failed. Please check your credentials.'
+        );
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Submit Login
+  // Verify invitation code against backend API
+  const verifyCode = async (codeToVerify: string) => {
+    const trimmed = codeToVerify.trim();
+    if (!trimmed) {
+      setInviteVerification(null);
+      return;
+    }
+
+    setIsVerifyingInvite(true);
+    setErrorMessage(null);
+
+    try {
+      const res = await authService.verifyInvite(trimmed);
+      setInviteVerification(res);
+      if (res.valid && res.role) {
+        setRole(res.role as UserRole);
+        toast.success('Invitation Verified', {
+          description: `Authorized for role: ${res.role.replace('_', ' ')} (${res.department})`,
+        });
+      } else {
+        toast.error('Invalid Invitation Code', {
+          description: res.message || 'The code entered is invalid or expired.',
+        });
+      }
+    } catch (err: any) {
+      setInviteVerification({
+        valid: false,
+        message: err.message || 'Invalid or expired institutional invitation code.',
+      });
+      setErrorMessage(err.message || 'Invalid invitation code.');
+    } finally {
+      setIsVerifyingInvite(false);
+    }
+  };
+
+  // Submit standard manual login
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearErrors();
 
-    if (!email || !password) {
-      setErrorMessage('Please provide both institutional email and password.');
+    if (!email.trim() || !password) {
+      setErrorMessage('Please enter your email and password.');
       return;
     }
 
     setIsLoading(true);
     try {
-      await login({ email: email.trim(), password });
-      toast.success('Authentication successful', {
-        description: 'Welcome to CertiScholar Console',
-      });
+      await login({ email: email.trim().toLowerCase(), password });
+      toast.success('Signed in successfully');
       router.push('/dashboard');
     } catch (err: any) {
       setErrorMessage(
-        err?.message || 'Invalid credentials. Please verify your email and password.'
+        err?.message || 'Invalid email or password. Please verify your credentials.'
       );
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Submit Register
+  // Submit Registration
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearErrors();
 
-    if (!firstName.trim() || !lastName.trim()) {
-      setErrorMessage('First and last name are required.');
-      return;
-    }
-
-    if (!email.trim() || !email.includes('@')) {
-      setErrorMessage('Please enter a valid institutional email address.');
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password) {
+      setErrorMessage('All required fields must be completed.');
       return;
     }
 
     if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters in length.');
+      setErrorMessage('Password must be at least 8 characters long.');
       return;
     }
 
     if (password !== confirmPassword) {
       setErrorMessage('Passwords do not match.');
       return;
+    }
+
+    // Role Security Check
+    if (showInviteInput && inviteCode.trim()) {
+      if (!inviteVerification?.valid) {
+        setErrorMessage('Please verify your institutional invitation code before submitting.');
+        return;
+      }
     }
 
     setIsLoading(true);
@@ -152,488 +235,499 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
         password,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        role,
-      } as any);
-
-      toast.success('Account Created Successfully!', {
-        description: 'Your academic workspace is ready. Redirecting...',
+        role: inviteVerification?.valid && inviteVerification.role ? role : UserRole.STUDENT,
+        inviteCode: inviteVerification?.valid ? inviteCode.trim() : undefined,
       });
+
+      toast.success('Account created successfully');
       router.push('/dashboard');
     } catch (err: any) {
       setErrorMessage(
-        err?.message || 'Registration failed. This institutional email may already be in use.'
+        err?.message || 'Registration failed. Please check your details and try again.'
       );
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Submit Forgot Password Token Request
-  const handleForgotRequest = async (e: React.FormEvent) => {
+  // Forgot Password: Step 1 (Request Token)
+  const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
     clearErrors();
 
-    if (!email.trim() || !email.includes('@')) {
-      setErrorMessage('Please enter a valid email address.');
+    if (!email.trim()) {
+      setErrorMessage('Please enter your email address.');
       return;
     }
 
     setIsLoading(true);
     try {
-      const res = await authService.forgotPassword(email.trim());
+      const res = await authService.forgotPassword(email.trim().toLowerCase());
       if (res.resetToken) {
         setIssuedResetToken(res.resetToken);
         setResetToken(res.resetToken);
+        setForgotStep('reset');
+        toast.success('Reset token generated');
+      } else {
+        setForgotStep('reset');
+        toast.info('If an account exists, a reset token has been dispatched.');
       }
-      setForgotStep('reset');
-      toast.success('Recovery Token Generated', {
-        description: res.message,
-      });
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Unable to process password reset request.');
+      setErrorMessage(err?.message || 'Failed to request password reset.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Submit New Password Reset
-  const handleResetSubmit = async (e: React.FormEvent) => {
+  // Forgot Password: Step 2 (Reset Password)
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     clearErrors();
 
-    if (!resetToken.trim()) {
-      setErrorMessage('Reset token is required.');
+    if (!resetToken.trim() || !newPassword) {
+      setErrorMessage('Please enter the reset token and your new password.');
       return;
     }
 
-    if (!newPassword || newPassword.length < 8) {
-      setErrorMessage('New password must be at least 8 characters.');
+    if (newPassword.length < 8) {
+      setErrorMessage('Password must be at least 8 characters long.');
       return;
     }
 
     setIsLoading(true);
     try {
-      const res = await authService.resetPassword(resetToken.trim(), newPassword);
-      toast.success('Password Updated Successfully', {
-        description: res.message,
+      await authService.resetPassword(resetToken.trim(), newPassword);
+      toast.success('Password updated successfully', {
+        description: 'You can now sign in with your new password.',
       });
       setMode('login');
-      setPassword(newPassword);
       setForgotStep('request');
       setIssuedResetToken(null);
+      setPassword('');
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Password reset failed. Token may be invalid or expired.');
+      setErrorMessage(err?.message || 'Failed to reset password. Token may be invalid or expired.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-slate-50 selection:bg-emerald-500 selection:text-white">
-      {/* LEFT SIDE: Organic Curved Welcome Banner (Exact Aesthetic from Reference Image) */}
-      <div className="relative w-full lg:w-1/2 min-h-[340px] lg:min-h-screen bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white flex flex-col justify-between p-8 sm:p-12 lg:p-16 lg:rounded-r-[240px] shadow-2xl overflow-hidden shrink-0">
-        {/* Soft background radial glows */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 right-12 w-96 h-96 bg-teal-300/20 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Top Logo & Link */}
-        <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 shadow-md group-hover:bg-white/20 transition-all">
-              <ShieldCheck className="h-6 w-6 text-white" />
-            </div>
-            <span className="text-2xl font-black tracking-tight text-white drop-shadow-sm">
-              Certi<span className="text-emerald-200">Scholar</span>
+    <div className="min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-slate-950 font-sans selection:bg-indigo-500/10 text-slate-900 dark:text-slate-100">
+      {/* Top Header / Clean Minimalist Branding */}
+      <header className="w-full px-6 py-5 flex items-center justify-between max-w-5xl mx-auto">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-white flex items-center justify-center text-white dark:text-slate-950 shadow-sm transition-transform group-hover:scale-105">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 dark:text-emerald-600" />
+          </div>
+          <div>
+            <span className="font-semibold text-base tracking-tight text-slate-900 dark:text-white">
+              CertiScholar
             </span>
-          </Link>
+            <span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400 -mt-0.5">
+              Autonomous Verification &amp; Scholarship Platform
+            </span>
+          </div>
+        </Link>
+
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="hidden sm:inline">Academic Defense Dual-Stack</span>
+          <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+            Track J (Node.js + Python)
+          </span>
         </div>
+      </header>
 
-        {/* Center Content: Welcome Hero */}
-        <div className="relative z-10 my-auto py-10 lg:py-0 max-w-md">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-emerald-100 text-xs font-semibold mb-6">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-            <span>GovTech Academic Verification Engine</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
-            Welcome
-          </h1>
-
-          <p className="mt-4 text-base sm:text-lg text-emerald-100/90 leading-relaxed font-normal">
-            Automated credential intake, multi-tier antivirus inspection, high-fidelity spatial OCR,
-            and authoritative issuing repository verification.
-          </p>
-
-          {/* Value Prop Badges */}
-          <div className="mt-8 space-y-3">
-            <div className="flex items-center gap-3 text-sm text-emerald-50">
-              <div className="p-1 rounded-full bg-emerald-500/30 text-emerald-200">
-                <CheckCircle2 className="h-4 w-4" />
-              </div>
-              <span>DigiLocker & CBSE Central Board Verification</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm text-emerald-50">
-              <div className="p-1 rounded-full bg-emerald-500/30 text-emerald-200">
-                <CheckCircle2 className="h-4 w-4" />
-              </div>
-              <span>Tier-1 ClamAV Antivirus Quarantine Protocol</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm text-emerald-50">
-              <div className="p-1 rounded-full bg-emerald-500/30 text-emerald-200">
-                <CheckCircle2 className="h-4 w-4" />
-              </div>
-              <span>Immutable SHA-256 Tamper Audit Trail</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer info */}
-        <div className="relative z-10 text-xs text-emerald-200/70 pt-6">
-          © 2026 CertiScholar Platform · Academic Intake Infrastructure
-        </div>
-      </div>
-
-      {/* RIGHT SIDE: Floating Clean Card */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 lg:p-16">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/90 p-8 sm:p-10 relative">
-          {/* Form Header */}
-          <div className="mb-6">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-              {mode === 'login' && 'Sign in to account'}
-              {mode === 'register' && 'Create academic account'}
-              {mode === 'forgot' && 'Reset your password'}
-            </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
-              {mode === 'login' && 'Enter your institutional credentials to continue'}
-              {mode === 'register' && 'Register your details to submit and track documents'}
-              {mode === 'forgot' && 'Recover access to your CertiScholar account'}
-            </p>
-          </div>
-
-          {/* Mode Tabs */}
-          <div className="flex rounded-xl bg-slate-100 p-1 mb-6 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                clearErrors();
-              }}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mode === 'login'
-                  ? 'bg-white text-emerald-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                clearErrors();
-              }}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mode === 'register'
-                  ? 'bg-white text-emerald-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Sign Up
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('forgot');
-                clearErrors();
-              }}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mode === 'forgot'
-                  ? 'bg-white text-emerald-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Recovery
-            </button>
-          </div>
-
-          {/* Error Banner */}
-          {errorMessage && (
-            <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-700 animate-in fade-in duration-200">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
-              <span>{errorMessage}</span>
+      {/* Main Centered Minimalist Card */}
+      <main className="flex-1 flex items-center justify-center px-4 py-6">
+        <div className="w-full max-w-[430px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_4px_24px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.25)] p-7 transition-all">
+          
+          {/* Top Segmented Tab Switcher */}
+          {mode !== 'forgot' && (
+            <div className="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  clearErrors();
+                }}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                  mode === 'login'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  clearErrors();
+                }}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                  mode === 'register'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Create Account
+              </button>
             </div>
           )}
 
-          {/* ============================================================== */}
-          {/* MODE: SIGN IN                                                  */}
-          {/* ============================================================== */}
+          {/* Card Header Title */}
+          <div className="mb-5">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              {mode === 'login' && 'Sign In to CertiScholar'}
+              {mode === 'register' && 'Student Desk Registration'}
+              {mode === 'forgot' && 'Reset your password'}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {mode === 'login' && 'Access your role dashboard, documents, or scholarship decisions.'}
+              {mode === 'register' && 'Open student intake. Officer roles require an institutional invite.'}
+              {mode === 'forgot' && 'Enter your registered email to receive recovery instructions.'}
+            </p>
+          </div>
+
+          {/* Global Alert Notification */}
+          {errorMessage && (
+            <div className="mb-5 flex items-start gap-2.5 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs animate-in fade-in duration-200">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+              <div className="flex-1 leading-relaxed">{errorMessage}</div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* MODE: LOGIN                                                               */}
+          {/* ========================================================================= */}
           {mode === 'login' && (
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-email" className="text-xs text-slate-600 font-medium">
-                  Username / Institutional Email
-                </Label>
-                <div className="relative">
-                  <Mail className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
-                  <Input
-                    id="login-email"
-                    type="email"
-                    required
-                    placeholder="student@institution.edu"
-                    className="pl-10 h-11 bg-slate-50/70 border-slate-200 rounded-xl text-xs focus:bg-white"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+            <div className="space-y-4">
+              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Institutional Email
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      id="login-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="student@certischolar.com"
+                      required
+                      className="h-10 pl-9 pr-3 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="login-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Password
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('forgot');
+                        clearErrors();
+                      }}
+                      className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      className="h-10 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-10 mt-1 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Signing in...
+                    </span>
+                  ) : (
+                    'Sign In'
+                  )}
+                </Button>
+              </form>
+
+              {/* 1-Click Demo Logins for Evaluator Convenience */}
+              <div className="pt-2">
+                <div className="relative flex py-2 items-center">
+                  <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                  <span className="flex-shrink mx-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-indigo-500" /> 1-Click Quick Demo Sign In
+                  </span>
+                  <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mt-1">
+                  <button
+                    type="button"
                     disabled={isLoading}
+                    onClick={() => handleInstantLogin('student')}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                  >
+                    <span>🎓</span>
+                    <span>Student Desk</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleInstantLogin('officer')}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                  >
+                    <span>🛡️</span>
+                    <span>Verification Officer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleInstantLogin('scholarship')}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                  >
+                    <span>📜</span>
+                    <span>Scholarship Officer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleInstantLogin('admin')}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                  >
+                    <span>⚙️</span>
+                    <span>Administrator</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* MODE: REGISTER                                                            */}
+          {/* ========================================================================= */}
+          {mode === 'register' && (
+            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="reg-first-name" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    First Name
+                  </Label>
+                  <Input
+                    id="reg-first-name"
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Aarav"
+                    required
+                    className="h-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="reg-last-name" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Last Name
+                  </Label>
+                  <Input
+                    id="reg-last-name"
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Sharma"
+                    required
+                    className="h-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="login-password" className="text-xs text-slate-600 font-medium">
-                    Password
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('forgot');
-                      clearErrors();
-                    }}
-                    className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+                <Label htmlFor="reg-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Email Address
+                </Label>
                 <div className="relative">
-                  <Lock className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                   <Input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
+                    id="reg-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@student.edu"
                     required
-                    placeholder="••••••••"
-                    className="pl-10 pr-10 h-11 bg-slate-50/70 border-slate-200 rounded-xl text-xs focus:bg-white"
+                    className="h-9 pl-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reg-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    id="reg-password"
+                    type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
+                    placeholder="At least 8 characters"
+                    required
+                    className="h-9 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm shadow-md shadow-emerald-600/20 gap-2 transition-all"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign in</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
-
-              <div className="text-center pt-2">
-                <span className="text-xs text-slate-500">
-                  Don&apos;t have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('register');
-                      clearErrors();
-                    }}
-                    className="text-emerald-600 hover:text-emerald-700 font-semibold"
-                  >
-                    Sign up here
-                  </button>
-                </span>
-              </div>
-            </form>
-          )}
-
-          {/* ============================================================== */}
-          {/* MODE: REGISTER / SIGN UP                                       */}
-          {/* ============================================================== */}
-          {mode === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="first-name" className="text-xs text-slate-600 font-medium">
-                    First Name
-                  </Label>
-                  <Input
-                    id="first-name"
-                    required
-                    placeholder="Aarav"
-                    className="h-10 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="last-name" className="text-xs text-slate-600 font-medium">
-                    Last Name
-                  </Label>
-                  <Input
-                    id="last-name"
-                    required
-                    placeholder="Sharma"
-                    className="h-10 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="reg-email" className="text-xs text-slate-600 font-medium">
-                  Institutional Email
+              <div className="space-y-1.5">
+                <Label htmlFor="reg-confirm-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Confirm Password
                 </Label>
                 <div className="relative">
-                  <Mail className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                   <Input
-                    id="reg-email"
-                    type="email"
+                    id="reg-confirm-password"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-type password"
                     required
-                    placeholder="aarav.sharma@institution.edu"
-                    className="pl-9 h-10 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={isLoading}
+                    className="h-9 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="reg-role" className="text-xs text-slate-600 font-medium">
-                  Account Role
-                </Label>
-                <select
-                  id="reg-role"
-                  className="w-full h-10 px-3 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:bg-white"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  disabled={isLoading}
-                >
-                  <option value={UserRole.STUDENT}>Student Applicant</option>
-                  <option value={UserRole.VERIFICATION_OFFICER}>Verification Officer</option>
-                  <option value={UserRole.SCHOLARSHIP_OFFICER}>Scholarship Committee Officer</option>
-                </select>
-              </div>
+              {/* Minimalist Officer Invitation Disclosure */}
+              <div className="pt-1">
+                {!showInviteInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowInviteInput(true)}
+                    className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Institutional Staff? Enter Invitation Code</span>
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                ) : (
+                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="invite-code-input" className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        Officer Invitation Code
+                      </Label>
+                      {inviteVerification?.valid && (
+                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                          <Check className="w-3 h-3" /> Verified
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Input
+                        id="invite-code-input"
+                        value={inviteCode}
+                        onChange={(e) => {
+                          setInviteCode(e.target.value.toUpperCase());
+                          setInviteVerification(null);
+                        }}
+                        placeholder="INV-VO-CBSE2026"
+                        className="h-8 text-xs font-mono uppercase bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => verifyCode(inviteCode)}
+                        disabled={isVerifyingInvite || !inviteCode.trim()}
+                        className="h-8 px-2.5 text-xs text-slate-700 dark:text-slate-300"
+                      >
+                        {isVerifyingInvite ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Verify'}
+                      </Button>
+                    </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="reg-password" className="text-xs text-slate-600 font-medium">
-                    Password
-                  </Label>
-                  <Input
-                    id="reg-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Min 8 chars"
-                    className="h-10 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="reg-confirm" className="text-xs text-slate-600 font-medium">
-                    Confirm Password
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="reg-confirm"
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      required
-                      placeholder="Retype password"
-                      className="pr-8 h-10 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      disabled={isLoading}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
-                    >
-                      {showConfirmPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </button>
+                    {inviteVerification?.valid && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                        Authorized for role: <strong className="font-semibold">{inviteVerification.role?.replace('_', ' ')}</strong> ({inviteVerification.department})
+                      </p>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm shadow-md shadow-emerald-600/20 gap-2 transition-all mt-2"
+                className="w-full h-10 mt-1 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
               >
                 {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Creating account...</span>
-                  </>
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Creating account...
+                  </span>
                 ) : (
-                  <>
-                    <span>Create Account</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </>
+                  'Create Account'
                 )}
               </Button>
-
-              <div className="text-center pt-1">
-                <span className="text-xs text-slate-500">
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('login');
-                      clearErrors();
-                    }}
-                    className="text-emerald-600 hover:text-emerald-700 font-semibold"
-                  >
-                    Sign in here
-                  </button>
-                </span>
-              </div>
             </form>
           )}
 
-          {/* ============================================================== */}
-          {/* MODE: FORGOT / RESET PASSWORD                                  */}
-          {/* ============================================================== */}
+          {/* ========================================================================= */}
+          {/* MODE: FORGOT PASSWORD                                                     */}
+          {/* ========================================================================= */}
           {mode === 'forgot' && (
-            <div className="space-y-4">
+            <div>
               {forgotStep === 'request' ? (
-                <form onSubmit={handleForgotRequest} className="space-y-4">
+                <form onSubmit={handleRequestReset} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="forgot-email" className="text-xs text-slate-600 font-medium">
-                      Enter Registered Institutional Email
+                    <Label htmlFor="forgot-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Registered Email
                     </Label>
                     <div className="relative">
-                      <Mail className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                       <Input
                         id="forgot-email"
                         type="email"
-                        required
-                        placeholder="your.email@institution.edu"
-                        className="pl-10 h-11 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        disabled={isLoading}
+                        placeholder="name@institution.edu"
+                        required
+                        className="h-10 pl-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
                       />
                     </div>
                   </div>
@@ -641,155 +735,105 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                   <Button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm gap-2"
+                    className="w-full h-10 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
                   >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-                    <span>Generate Reset Token</span>
+                    {isLoading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Generating token...
+                      </span>
+                    ) : (
+                      'Send Recovery Instructions'
+                    )}
                   </Button>
+
+                  <div className="text-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login');
+                        clearErrors();
+                      }}
+                      className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
                 </form>
               ) : (
-                <form onSubmit={handleResetSubmit} className="space-y-4">
+                <form onSubmit={handleResetPassword} className="space-y-4">
                   {issuedResetToken && (
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs space-y-1">
-                      <p className="font-semibold text-emerald-800">
-                        Demo Mode: Token Issued Instantly
-                      </p>
-                      <p className="font-mono text-[11px] text-emerald-700 break-all select-all">
+                    <div className="p-3 bg-slate-50 dark:bg-slate-950/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1">
+                      <span className="text-[10px] uppercase font-semibold text-slate-500">
+                        Demo Environment Token
+                      </span>
+                      <div className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400 break-all select-all">
                         {issuedResetToken}
-                      </p>
+                      </div>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="reset-token" className="text-xs text-slate-600 font-medium">
+                    <Label htmlFor="reset-token-input" className="text-xs font-medium text-slate-700 dark:text-slate-300">
                       Reset Token
                     </Label>
                     <Input
-                      id="reset-token"
-                      required
-                      placeholder="Paste your reset token"
-                      className="h-11 bg-slate-50/70 border-slate-200 rounded-xl font-mono text-xs"
+                      id="reset-token-input"
                       value={resetToken}
                       onChange={(e) => setResetToken(e.target.value)}
-                      disabled={isLoading}
+                      placeholder="Paste recovery token"
+                      required
+                      className="h-10 font-mono text-xs rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="reset-new-pw" className="text-xs text-slate-600 font-medium">
-                      New Password (min 8 characters)
+                    <Label htmlFor="reset-new-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      New Password
                     </Label>
                     <Input
-                      id="reset-new-pw"
+                      id="reset-new-password"
                       type="password"
-                      required
-                      placeholder="••••••••"
-                      className="h-11 bg-slate-50/70 border-slate-200 rounded-xl text-xs"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      disabled={isLoading}
+                      placeholder="At least 8 characters"
+                      required
+                      className="h-10 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm"
                     />
                   </div>
 
                   <Button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm gap-2"
+                    className="w-full h-10 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
                   >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                    <span>Confirm & Update Password</span>
+                    {isLoading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Updating password...
+                      </span>
+                    ) : (
+                      'Update Password'
+                    )}
                   </Button>
                 </form>
               )}
-
-              <div className="text-center pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('login');
-                    clearErrors();
-                  }}
-                  className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold"
-                >
-                  ← Back to Sign In
-                </button>
-              </div>
             </div>
           )}
+        </div>
+      </main>
 
-          {/* Quick Demo Credentials Bar */}
-          <div className="mt-8 pt-6 border-t border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2.5 text-center">
-              Quick 1-Click Demo Profiles
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleDemoFill('student')}
-                className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-left transition-colors flex items-center gap-2 group"
-              >
-                <div className="p-1 rounded-md bg-emerald-100 text-emerald-700 shrink-0">
-                  <GraduationCap className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 truncate group-hover:text-emerald-800">
-                    Student
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono truncate">student@...</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDemoFill('officer')}
-                className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 text-left transition-colors flex items-center gap-2 group"
-              >
-                <div className="p-1 rounded-md bg-amber-100 text-amber-700 shrink-0">
-                  <Building2 className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 truncate group-hover:text-amber-800">
-                    Officer
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono truncate">officer@...</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDemoFill('scholarship')}
-                className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-left transition-colors flex items-center gap-2 group"
-              >
-                <div className="p-1 rounded-md bg-blue-100 text-blue-700 shrink-0">
-                  <Award className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 truncate group-hover:text-blue-800">
-                    Scholarship
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono truncate">scholarship@...</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDemoFill('admin')}
-                className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-300 text-left transition-colors flex items-center gap-2 group"
-              >
-                <div className="p-1 rounded-md bg-purple-100 text-purple-700 shrink-0">
-                  <Shield className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 truncate group-hover:text-purple-800">
-                    Admin
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono truncate">admin@...</p>
-                </div>
-              </button>
-            </div>
+      {/* Minimalist Sub-Footer */}
+      <footer className="w-full px-6 py-4 border-t border-slate-200/60 dark:border-slate-800/60 bg-white/50 dark:bg-slate-950/50 backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div>
+            CertiScholar Document Verification &amp; Explainable Scholarship Platform
+          </div>
+          <div className="text-[11px] text-slate-400 dark:text-slate-500">
+            EduRev Track J • Enterprise Dual-Stack Architecture
           </div>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

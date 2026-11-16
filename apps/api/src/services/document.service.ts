@@ -11,6 +11,7 @@ import {
   type DocumentUploadInput,
 } from '@certischolar/shared';
 import { DocumentModel, type DocumentDocument, type IDocument } from '../models/document.model.js';
+import { OcrResultModel } from '../models/ocr-result.model.js';
 import type { UserDocument } from '../models/user.model.js';
 import { fileValidationService } from './file-validation.service.js';
 import { storageService } from './storage.service.js';
@@ -336,7 +337,6 @@ export class DocumentService {
 
     if (
       document.status === DocumentStatus.SCAN_INFECTED ||
-      document.status === DocumentStatus.REJECTED ||
       document.status === DocumentStatus.SCAN_FAILED
     ) {
       await auditService.createEntry({
@@ -381,12 +381,26 @@ export class DocumentService {
       correlationId,
     });
 
+    // Determine total pages from document metadata or OCR result for multi-page documents
+    let totalPages = (document as any).totalPages || (document as any).pageCount || 1;
+    if (totalPages === 1) {
+      try {
+        const ocr = await OcrResultModel.findOne({ documentId: document._id }).select('total_pages').lean();
+        if (ocr?.total_pages && ocr.total_pages > 1) {
+          totalPages = ocr.total_pages;
+        }
+      } catch {
+        // Non-critical page count lookup failure
+      }
+    }
+
     return {
       url: signedUrl,
       accessUrl: signedUrl,
       expiresAt,
       documentId: document.publicId,
       accessType,
+      totalPages,
     };
   }
 

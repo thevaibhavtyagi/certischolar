@@ -63,6 +63,7 @@ export function ExtractedFieldsViewer({
   const [zoom, setZoom] = useState<number>(1);
   const [showHighlights, setShowHighlights] = useState<boolean>(true);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [docTotalPages, setDocTotalPages] = useState<number>(1);
 
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -82,8 +83,11 @@ export function ExtractedFieldsViewer({
 
     documentService
       .requestAccess(documentId, 'view')
-      .then((res) => {
-        setDocPreviewUrl(res.url || (res as any).accessUrl || null);
+      .then((res: any) => {
+        setDocPreviewUrl(res.url || res.accessUrl || null);
+        if (res.totalPages && res.totalPages > 1) {
+          setDocTotalPages(res.totalPages);
+        }
       })
       .catch(() => {
         setDocPreviewUrl(null);
@@ -97,6 +101,7 @@ export function ExtractedFieldsViewer({
   useEffect(() => {
     if (isOpen && documentId) {
       setCurrentPage(1);
+      setDocTotalPages(1);
       fetchPreviewUrl();
     } else {
       setDocPreviewUrl(null);
@@ -104,6 +109,7 @@ export function ExtractedFieldsViewer({
       setImageError(false);
       setZoom(1);
       setCurrentPage(1);
+      setDocTotalPages(1);
       setActiveField(null);
     }
   }, [isOpen, documentId]);
@@ -160,17 +166,32 @@ export function ExtractedFieldsViewer({
     return String(value);
   };
 
-  // Total pages from extraction fields or default 1
+  // Total pages from backend document access, OCR, extraction fields or default 1
   const totalPages = Math.max(
-    1,
+    docTotalPages,
     ...(extraction?.fields?.map((f) => f.pageNumber || 1) || [1])
   );
 
-  // Preview URL with &renderImage=true and &page to ensure high-fidelity image rendering across all document formats (including PDFs)
+  // Build preview image URL with token preserved and requested page set
   const previewImgUrl = docPreviewUrl
-    ? docPreviewUrl.includes('?')
-      ? `${docPreviewUrl}&renderImage=true&page=${currentPage}`
-      : `${docPreviewUrl}?renderImage=true&page=${currentPage}`
+    ? (() => {
+        try {
+          const urlObj = new URL(
+            docPreviewUrl,
+            typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+          );
+          urlObj.searchParams.set('renderImage', 'true');
+          urlObj.searchParams.set('page', String(currentPage));
+          return urlObj.toString();
+        } catch {
+          let cleaned = docPreviewUrl
+            .replace(/([?&])renderImage=[^&]*/g, '')
+            .replace(/([?&])page=[^&]*/g, '');
+          cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
+          const sep = cleaned.includes('?') ? '&' : '?';
+          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+        }
+      })()
     : null;
 
   return (

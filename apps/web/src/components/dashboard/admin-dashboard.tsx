@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Server,
@@ -23,6 +23,7 @@ import {
   Sliders,
   History,
   Sparkles,
+  UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentAccess } from '../../hooks/use-documents';
@@ -30,6 +31,8 @@ import { useAudit } from '../../hooks/use-audit';
 import { DocumentStatusBadge } from '../documents/document-status-badge';
 import { ClassificationBadge } from '../documents/classification-badge';
 import { VerificationStatusBadge } from '../verification/verification-status-badge';
+import { AdminStaffManager } from '../admin/admin-staff-manager';
+import { AdminAdapterManager } from '../admin/admin-adapter-manager';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
@@ -68,6 +71,7 @@ export function AdminDashboard({
   onOpenAcademic,
   onOpenVerification,
 }: AdminDashboardProps) {
+  const [adminTab, setAdminTab] = useState<'telemetry' | 'staff' | 'adapters'>('telemetry');
   const accessMutation = useDocumentAccess();
   const { entries: recentAuditEntries, isLoading: isAuditLoading } = useAudit({ limit: 4 });
 
@@ -158,7 +162,54 @@ export function AdminDashboard({
         </div>
       </div>
 
-      {/* Overview Stat Counters */}
+      {/* Admin Module Navigation Tabs */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl w-fit border border-slate-200/80 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setAdminTab('telemetry')}
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            adminTab === 'telemetry'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Activity className="w-3.5 h-3.5 text-purple-600" />
+          <span>Telemetry &amp; Documents</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminTab('staff')}
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            adminTab === 'staff'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <UserCheck className="w-3.5 h-3.5 text-purple-600" />
+          <span>Staff &amp; Officer Onboarding</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminTab('adapters')}
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            adminTab === 'adapters'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5 text-purple-600" />
+          <span>Authority Adapters &amp; Fallback (M7)</span>
+        </button>
+      </div>
+
+      {adminTab === 'staff' && <AdminStaffManager />}
+      {adminTab === 'adapters' && <AdminAdapterManager />}
+
+      {adminTab === 'telemetry' && (
+        <div className="space-y-8 animate-in fade-in duration-200">
+          {/* Overview Stat Counters */}
       {isLoading ? (
         <DashboardMetricSkeleton />
       ) : (
@@ -624,5 +675,7 @@ export function AdminDashboard({
         </Card>
       </div>
     </div>
-  );
+  )}
+</div>
+);
 }

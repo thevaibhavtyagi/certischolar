@@ -6,6 +6,8 @@ export interface RegisterPayload {
   password: string;
   firstName: string;
   lastName: string;
+  role?: string;
+  inviteCode?: string;
 }
 
 export interface LoginPayload {
@@ -74,5 +76,39 @@ export const authService = {
       token,
       newPassword,
     });
+  },
+
+  async verifyInvite(code: string): Promise<{
+    valid: boolean;
+    role?: string;
+    department?: string;
+    email?: string;
+    message?: string;
+  }> {
+    return apiClient.post<{
+      valid: boolean;
+      role?: string;
+      department?: string;
+      email?: string;
+      message?: string;
+    }>('/auth/verify-invite', { code });
+  },
+
+  async listInvitations(): Promise<any[]> {
+    return apiClient.get<any[]>('/auth/invitations');
+  },
+
+  async createInvitation(payload: {
+    role: string;
+    department: string;
+    email?: string;
+    expiresInDays?: number;
+    maxUses?: number;
+  }): Promise<any> {
+    return apiClient.post<any>('/auth/invitations', payload);
+  },
+
+  async revokeInvitation(id: string): Promise<{ message: string }> {
+    return apiClient.delete<{ message: string }>(`/auth/invitations/${id}`);
   },
 };
