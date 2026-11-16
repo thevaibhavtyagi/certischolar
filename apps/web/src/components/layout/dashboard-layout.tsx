@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Badge } from '../ui/badge';
+import { NotificationBell } from '../notifications/notification-bell';
 
 interface NavItem {
   title: string;
@@ -481,6 +482,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             {headerAction}
+
+            {/* Notification Bell (EduRev Section 11) */}
+            <NotificationBell />
 
             {/* User Dropdown */}
             <DropdownMenu>

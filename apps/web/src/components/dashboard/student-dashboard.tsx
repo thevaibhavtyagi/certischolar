@@ -16,11 +16,15 @@ import {
   RotateCcw,
   Upload,
   Building2,
-  Award,
+  CheckCircle2,
+  FileCheck,
+  ChevronRight,
+  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentAccess } from '../../hooks/use-documents';
 import { useResubmitDocument } from '../../hooks/use-review';
+import { useRecommendations } from '../../hooks/use-recommendations';
 import { DocumentStatusBadge } from '../documents/document-status-badge';
 import { ClassificationBadge } from '../documents/classification-badge';
 import { VerificationStatusBadge } from '../verification/verification-status-badge';
@@ -28,6 +32,12 @@ import { EmptyState } from '../documents/empty-state';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
+import { Progress } from '../ui/progress';
+import {
+  DashboardMetricSkeleton,
+  TableSkeleton,
+  CardListSkeleton,
+} from '../common/skeleton-loaders';
 import {
   Dialog,
   DialogContent,
@@ -59,6 +69,7 @@ export function StudentDashboard({
 }: StudentDashboardProps) {
   const accessMutation = useDocumentAccess();
   const resubmitMutation = useResubmitDocument();
+  const { recommendations, isLoading: isRecsLoading } = useRecommendations({ limit: 3 });
 
   const [resubmittingDoc, setResubmittingDoc] = useState<DocumentItem | null>(null);
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
@@ -119,7 +130,9 @@ export function StudentDashboard({
       d.status === DocumentStatus.OCR_COMPLETE ||
       d.status === DocumentStatus.CLASSIFIED ||
       d.status === DocumentStatus.EXTRACTED ||
-      d.status === DocumentStatus.PROCESSING_COMPLETE
+      d.status === DocumentStatus.PROCESSING_COMPLETE ||
+      d.status === DocumentStatus.REVIEWED ||
+      d.status === DocumentStatus.VERIFIED
   ).length;
 
   const inQuarantineCount = documents.filter(
@@ -139,6 +152,32 @@ export function StudentDashboard({
       d.status === DocumentStatus.SCAN_FAILED ||
       d.status === DocumentStatus.REJECTED
   ).length;
+
+  // Document Readiness Checklist Calculation
+  const marksheetDoc = documents.find(
+    (d) => d.detectedCategory === 'academic_marksheet' || d.documentType === 'marksheet'
+  );
+  const incomeDoc = documents.find(
+    (d) => d.detectedCategory === 'income_certificate' || d.documentType === 'income_certificate'
+  );
+  const identityDoc = documents.find(
+    (d) => d.detectedCategory === 'identity_document' || d.documentType === 'identity'
+  );
+
+  const hasMarksheet = Boolean(marksheetDoc);
+  const hasIncomeCert = Boolean(incomeDoc);
+  const hasIdentity = Boolean(identityDoc);
+
+  const checklistCount = (hasMarksheet ? 1 : 0) + (hasIncomeCert ? 1 : 0) + (hasIdentity ? 1 : 0);
+  const readinessPct = Math.round((checklistCount / 3) * 100);
+
+  // Application Pipeline Stepper Stage
+  let activeStep = 1;
+  if (totalCount > 0) activeStep = 2;
+  if (cleanCount > 0) activeStep = 3;
+  if (documents.some((d) => d.verificationStatus === 'VERIFIED' || d.status === DocumentStatus.VERIFIED || d.status === DocumentStatus.REVIEWED)) {
+    activeStep = 4;
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -169,118 +208,328 @@ export function StudentDashboard({
       </div>
 
       {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-slate-200/80 shadow-xs hover:border-indigo-200 transition-colors">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              My Submissions
-            </CardTitle>
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-              <FileText className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{totalCount}</div>
-            <p className="text-xs text-slate-500 mt-1">Total documents uploaded</p>
-          </CardContent>
-        </Card>
+      {isLoading ? (
+        <DashboardMetricSkeleton />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="border-slate-200/80 shadow-xs hover:border-indigo-200 transition-colors">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                My Submissions
+              </CardTitle>
+              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+                <FileText className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-slate-900">{totalCount}</div>
+              <p className="text-xs text-slate-500 mt-1">Total documents uploaded</p>
+            </CardContent>
+          </Card>
 
-        <Card className="border-slate-200/80 shadow-xs hover:border-emerald-200 transition-colors">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Verified Clean
-            </CardTitle>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600">{cleanCount}</div>
-            <p className="text-xs text-slate-500 mt-1">Passed ClamAV antivirus</p>
-          </CardContent>
-        </Card>
+          <Card className="border-slate-200/80 shadow-xs hover:border-emerald-200 transition-colors">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Verified Clean
+              </CardTitle>
+              <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-emerald-600">{cleanCount}</div>
+              <p className="text-xs text-slate-500 mt-1">Passed ClamAV antivirus</p>
+            </CardContent>
+          </Card>
 
-        <Card className="border-slate-200/80 shadow-xs hover:border-blue-200 transition-colors">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              In Processing
-            </CardTitle>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-              <Clock className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{inQuarantineCount}</div>
-            <p className="text-xs text-slate-500 mt-1">OCR, classification & extraction</p>
-          </CardContent>
-        </Card>
+          <Card className="border-slate-200/80 shadow-xs hover:border-blue-200 transition-colors">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                In Processing
+              </CardTitle>
+              <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                <Clock className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-blue-600">{inQuarantineCount}</div>
+              <p className="text-xs text-slate-500 mt-1">OCR, classification & extraction</p>
+            </CardContent>
+          </Card>
 
-        <Card className="border-slate-200/80 shadow-xs hover:border-amber-200 transition-colors">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Under Review
-            </CardTitle>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
-              <AlertTriangle className="h-4 w-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">{reviewOrFlaggedCount}</div>
-            <p className="text-xs text-slate-500 mt-1">Pending officer validation</p>
-          </CardContent>
-        </Card>
-      </div>
+          <Card className="border-slate-200/80 shadow-xs hover:border-amber-200 transition-colors">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Under Review
+              </CardTitle>
+              <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
+                <AlertTriangle className="h-4 w-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-amber-600">{reviewOrFlaggedCount}</div>
+              <p className="text-xs text-slate-500 mt-1">Pending officer validation</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
-      {/* Scholarship Checklist Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 relative overflow-hidden shadow-md">
-        <div className="absolute right-0 top-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Scholarship Preparation Checklist</span>
-            </div>
-            <h2 className="text-xl font-bold tracking-tight">
-              Standard Documents Required for Evaluation
-            </h2>
-            <p className="text-slate-300 text-xs leading-relaxed">
-              Upload your academic marksheet (Class XII / Degree), income certificate (issued by Tahsildar/SDM), and government identity proof (Aadhaar/Voter ID) to enable automated eligibility checking.
+      {/* Application Progress Stepper */}
+      <Card className="border-slate-200 shadow-xs bg-white overflow-hidden">
+        <CardHeader className="py-3.5 px-5 bg-slate-50 border-b border-slate-200 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <GraduationCap className="h-4 w-4 text-indigo-600" />
+              <span>Scholarship Application Pipeline Status</span>
+            </CardTitle>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Live tracking through intake, OCR, consistency check, and rule evaluation
             </p>
-            <div className="pt-2 flex flex-wrap items-center gap-2">
-              <Link href="/recommendations">
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs gap-1.5 shadow-sm font-semibold">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>AI Recommendations (M9)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-              <Link href="/scholarships">
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/50 text-xs gap-1.5 shadow-sm font-semibold"
+          </div>
+          <Link href="/timeline" className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1">
+            <span>Detailed Audit Timeline</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </CardHeader>
+        <CardContent className="p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-center">
+            {[
+              { num: 1, label: 'Document Intake', desc: 'Upload & ClamAV Scan' },
+              { num: 2, label: 'OCR & Extraction', desc: 'Confidence & Bounding Boxes' },
+              { num: 3, label: 'Review & Verify', desc: 'Officer & Authority Check' },
+              { num: 4, label: 'Rule Engine (M8)', desc: 'Condition Evaluation' },
+              { num: 5, label: 'Scholarship Award', desc: 'Disbursal & Grant Decision' },
+            ].map((step) => {
+              const isPast = step.num < activeStep;
+              const isCurrent = step.num === activeStep;
+              return (
+                <div
+                  key={step.num}
+                  className={`p-3 rounded-xl border transition-all ${
+                    isPast
+                      ? 'border-emerald-200 bg-emerald-50/40 text-emerald-900'
+                      : isCurrent
+                      ? 'border-indigo-500 bg-indigo-50/50 text-indigo-950 ring-2 ring-indigo-200'
+                      : 'border-slate-200 bg-slate-50 text-slate-400'
+                  }`}
                 >
-                  <Award className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="text-white font-medium">Scholarship Rules (M8)</span>
-                </Button>
-              </Link>
-            </div>
+                  <div className="flex items-center justify-center mb-1.5">
+                    <span
+                      className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        isPast
+                          ? 'bg-emerald-600 text-white'
+                          : isCurrent
+                          ? 'bg-indigo-600 text-white animate-pulse'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {isPast ? <CheckCircle2 className="h-4 w-4" /> : step.num}
+                    </span>
+                  </div>
+                  <span className="font-bold text-xs block">{step.label}</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">{step.desc}</span>
+                </div>
+              );
+            })}
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
-            <div className="p-3 bg-white/10 rounded-xl backdrop-blur-xs border border-white/10 text-center">
-              <span className="text-xs font-semibold text-indigo-200 block">1. Marksheet</span>
-              <span className="text-[11px] text-slate-300">Marks & Percentage</span>
-            </div>
-            <div className="p-3 bg-white/10 rounded-xl backdrop-blur-xs border border-white/10 text-center">
-              <span className="text-xs font-semibold text-indigo-200 block">2. Income Cert</span>
-              <span className="text-[11px] text-slate-300">Annual Family Income</span>
-            </div>
-            <div className="p-3 bg-white/10 rounded-xl backdrop-blur-xs border border-white/10 text-center">
-              <span className="text-xs font-semibold text-indigo-200 block">3. Identity</span>
-              <span className="text-[11px] text-slate-300">Aadhaar / Photo ID</span>
-            </div>
-          </div>
+      {/* Two Column Layout: Document Intake Checklist & Top Recommendations Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Column: Intake Checklist */}
+        <div className="lg:col-span-6 space-y-4">
+          <Card className="border-slate-200 shadow-xs h-full flex flex-col justify-between">
+            <CardHeader className="pb-3 border-b border-slate-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <FileCheck className="h-4 w-4 text-emerald-600" />
+                    <span>Intake Readiness Checklist</span>
+                  </CardTitle>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Essential documents required to qualify for scholarship matching
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={`text-xs font-semibold ${
+                    readinessPct === 100
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-amber-50 text-amber-700 border-amber-300'
+                  }`}
+                >
+                  {readinessPct}% Complete
+                </Badge>
+              </div>
+              <Progress value={readinessPct} className="h-2 mt-2 bg-slate-100" />
+            </CardHeader>
+
+            <CardContent className="pt-4 divide-y divide-slate-100 flex-1">
+              {/* 1. Academic Marksheet */}
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      hasMarksheet ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    {hasMarksheet ? <CheckCircle2 className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block truncate">1. Academic Marksheet</span>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {marksheetDoc ? marksheetDoc.originalFilename : 'Class XII or Higher Education Marks'}
+                    </span>
+                  </div>
+                </div>
+                {hasMarksheet ? (
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+                    Extracted
+                  </Badge>
+                ) : (
+                  <Link href="/documents/upload">
+                    <Button size="sm" variant="outline" className="h-7 text-xs border-indigo-200 text-indigo-700">
+                      Upload
+                    </Button>
+                  </Link>
+                )}
+              </div>
+
+              {/* 2. Income Certificate */}
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      hasIncomeCert ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    {hasIncomeCert ? <CheckCircle2 className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block truncate">2. Income Certificate</span>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {incomeDoc ? incomeDoc.originalFilename : 'Revenue Department / Tahsildar Proof'}
+                    </span>
+                  </div>
+                </div>
+                {hasIncomeCert ? (
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+                    Extracted
+                  </Badge>
+                ) : (
+                  <Link href="/documents/upload">
+                    <Button size="sm" variant="outline" className="h-7 text-xs border-indigo-200 text-indigo-700">
+                      Upload
+                    </Button>
+                  </Link>
+                )}
+              </div>
+
+              {/* 3. Government Identity */}
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      hasIdentity ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                    }`}
+                  >
+                    {hasIdentity ? <CheckCircle2 className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block truncate">3. Identity Document</span>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      {identityDoc ? identityDoc.originalFilename : 'Aadhaar / Voter ID / Passport'}
+                    </span>
+                  </div>
+                </div>
+                {hasIdentity ? (
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+                    Extracted
+                  </Badge>
+                ) : (
+                  <Link href="/documents/upload">
+                    <Button size="sm" variant="outline" className="h-7 text-xs border-indigo-200 text-indigo-700">
+                      Upload
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Scholarship Recommendations Preview */}
+        <div className="lg:col-span-6 space-y-4">
+          <Card className="border-slate-200 shadow-xs h-full flex flex-col justify-between">
+            <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-purple-600" />
+                  <span>Explainable Scholarship Matches (M9)</span>
+                </CardTitle>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Automated rule evaluation against your verified academic dossier
+                </p>
+              </div>
+              <Link href="/recommendations" className="text-xs text-purple-600 hover:text-purple-800 font-semibold flex items-center gap-1">
+                <span>View All</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </CardHeader>
+
+            <CardContent className="pt-4 flex-1">
+              {isRecsLoading ? (
+                <CardListSkeleton count={2} />
+              ) : recommendations.length === 0 ? (
+                <div className="py-8 text-center space-y-2">
+                  <Sparkles className="h-8 w-8 text-purple-300 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">No active scholarship matches yet</p>
+                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                    Complete your marksheet and income certificate upload to trigger automated matching.
+                  </p>
+                  <Link href="/scholarships">
+                    <Button size="sm" variant="outline" className="text-xs h-7 mt-2">
+                      Browse All Schemes
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {recommendations.slice(0, 2).map((rec) => (
+                    <div
+                      key={rec.scholarshipId}
+                      className="p-3.5 rounded-xl border border-purple-100 bg-purple-50/30 flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs text-slate-900 truncate">
+                            {rec.scholarshipName}
+                          </span>
+                          <Badge className="bg-purple-600 text-white text-[10px]">
+                            {rec.recommendationCategory.replace('_', ' ')}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          Benefit: <strong>₹{(rec.grantAmount || 50000).toLocaleString('en-IN')}</strong> / year
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          Code: {rec.scholarshipCode} · Confidence: {Math.round((rec.compositeScore || 0.95) * 100)}%
+                        </p>
+                      </div>
+
+                      <Link href="/recommendations">
+                        <Button size="sm" className="h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1 shrink-0">
+                          <span>Review</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Button>
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 
@@ -343,7 +592,7 @@ export function StudentDashboard({
 
         <Card className="border-slate-200/80 shadow-xs overflow-hidden">
           {isLoading ? (
-            <div className="p-8 text-center text-xs text-slate-400">Loading documents...</div>
+            <TableSkeleton rows={4} columns={4} />
           ) : documents.length === 0 ? (
             <EmptyState
               icon={FileText}
@@ -396,7 +645,7 @@ export function StudentDashboard({
                     )}
                   </div>
 
-                  {/* Right: Clean, Uncluttered Student Actions */}
+                  {/* Right: Clean, Functional Student Actions */}
                   <div className="flex items-center gap-2 shrink-0 self-start md:self-center">
                     <Button
                       variant="ghost"
@@ -420,31 +669,22 @@ export function StudentDashboard({
                       <span className="hidden sm:inline">Download</span>
                     </Button>
 
+                    {/* Extracted Fields Dossier */}
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => onOpenFields(doc)}
-                      className="h-8 px-3 text-xs text-indigo-700 border-indigo-200 hover:bg-indigo-50 font-medium rounded-lg"
-                      title="View Extracted Application Details"
+                      className="h-8 px-3 text-xs bg-slate-50 hover:bg-indigo-50 text-indigo-700 border-indigo-200 gap-1 rounded-lg"
+                      title="View Extracted Fields with Bounding Boxes"
                     >
-                      <span>View Details</span>
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Extracted Data</span>
                     </Button>
 
-                    {(doc.status === DocumentStatus.RETURNED_FOR_CORRECTION || (doc as any).status === 'returned_for_correction') && (
+                    {/* External Verification Modal Trigger */}
+                    {onOpenVerification && (
                       <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => setResubmittingDoc(doc)}
-                        className="h-8 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1.5 rounded-lg shadow-xs"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Resubmit</span>
-                      </Button>
-                    )}
-
-                    {onOpenVerification && doc.verificationStatus && (
-                      <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         onClick={() => onOpenVerification(doc)}
                         className="h-8 px-2 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"

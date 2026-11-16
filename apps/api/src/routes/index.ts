@@ -10,6 +10,7 @@ import recommendationRoutes from './recommendation.routes.js';
 import { timelineRoutes } from './timeline.routes.js';
 import { auditRoutes } from './audit.routes.js';
 import { reportingRoutes } from './reporting.routes.js';
+import { notificationRoutes } from './notification.routes.js';
 
 const apiRouter = Router();
 
@@ -24,5 +25,6 @@ apiRouter.use('/recommendations', recommendationRoutes);
 apiRouter.use('/timeline', timelineRoutes);
 apiRouter.use('/audit', auditRoutes);
 apiRouter.use('/reports', reportingRoutes);
+apiRouter.use('/notifications', notificationRoutes);
 
 export { apiRouter };

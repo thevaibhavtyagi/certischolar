@@ -3,6 +3,8 @@ import {
   UserRole,
   DocumentStatus,
   AuditAction,
+  NotificationType,
+  NotificationPriority,
   type FieldCorrectionInput,
   type ReviewDecisionInput,
   type ReviewDossierResponse,
@@ -17,6 +19,7 @@ import { ReviewRecordModel } from '../models/review-record.model.js';
 import { User, type UserDocument } from '../models/user.model.js';
 import { storageService } from './storage.service.js';
 import { auditService } from './audit.service.js';
+import { notificationService } from './notification.service.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 import { scanDocumentProducer } from '../queues/scan-document.producer.js';
@@ -481,6 +484,49 @@ export class ReviewService {
     logger.info(
       `Document ${document.publicId} review decision submitted: ${input.decision} by officer ${officerId}`
     );
+
+    // Dispatch real-time notification to document owner
+    const notifConfig = {
+      approved: {
+        type: NotificationType.DOCUMENT_APPROVED,
+        title: 'Document Approved',
+        message: `Your document "${document.originalFilename}" has been verified and approved by a verification officer.`,
+        priority: NotificationPriority.MEDIUM,
+      },
+      rejected: {
+        type: NotificationType.DOCUMENT_REJECTED,
+        title: 'Document Rejected',
+        message: `Your document "${document.originalFilename}" was rejected. Reason: ${input.rejectionReason || input.remarks || 'Verification criteria not met'}.`,
+        priority: NotificationPriority.HIGH,
+      },
+      returned_for_correction: {
+        type: NotificationType.DOCUMENT_RETURNED,
+        title: 'Document Returned for Correction',
+        message: `Action Required: Your document "${document.originalFilename}" needs replacement upload. Instructions: ${input.returnInstructions || 'Please re-upload a clear copy'}.`,
+        priority: NotificationPriority.URGENT,
+      },
+    }[input.decision];
+
+    if (notifConfig && document.owner) {
+      await notificationService
+        .createNotification({
+          recipientId: document.owner,
+          actorId: officerId,
+          type: notifConfig.type,
+          title: notifConfig.title,
+          message: notifConfig.message,
+          link: input.decision === 'returned_for_correction' ? '/dashboard' : '/documents',
+          priority: notifConfig.priority,
+          metadata: {
+            documentId: document.publicId,
+            filename: document.originalFilename,
+            decision: input.decision,
+          },
+        })
+        .catch((notifErr) => {
+          logger.warn('Failed to send review decision notification:', { error: notifErr.message });
+        });
+    }
 
     return {
       success: true,

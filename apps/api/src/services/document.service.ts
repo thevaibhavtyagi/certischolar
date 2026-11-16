@@ -1,6 +1,8 @@
 import {
   AuditAction,
   DocumentStatus,
+  NotificationType,
+  NotificationPriority,
   UserRole,
   type DocumentAccessResponse,
   type DocumentListResponse,
@@ -13,6 +15,7 @@ import type { UserDocument } from '../models/user.model.js';
 import { fileValidationService } from './file-validation.service.js';
 import { storageService } from './storage.service.js';
 import { auditService } from './audit.service.js';
+import { notificationService } from './notification.service.js';
 import { scanDocumentProducer } from '../queues/scan-document.producer.js';
 import { computeChecksum, generatePublicId, sanitizeFilename } from '../utils/crypto.js';
 import { AppError } from '../utils/app-error.js';
@@ -207,7 +210,22 @@ export class DocumentService {
       correlationId,
     });
 
-    // 9. Return document response
+    // 9. Dispatch notification to student recipient
+    await notificationService
+      .createNotification({
+        recipientId: user._id,
+        type: NotificationType.DOCUMENT_RECEIVED,
+        title: 'Document Received & Staged',
+        message: `Your document "${file.originalname}" has been securely received into quarantine and dispatched for ClamAV screening.`,
+        link: '/documents',
+        priority: NotificationPriority.MEDIUM,
+        metadata: { documentId: publicId, filename: file.originalname },
+      })
+      .catch((notifErr) => {
+        logger.warn('Failed to send upload notification:', { error: notifErr.message });
+      });
+
+    // 10. Return document response
     return mapToDocumentResponse(document as unknown as IDocument & { _id: unknown });
   }
 

@@ -6,6 +6,10 @@ import {
   ClassificationReviewReason,
   AuditAction,
   ScanResult,
+  NotificationType,
+  NotificationPriority,
+  type NotificationItem,
+  type NotificationListResponse,
   type ApiResponse,
 } from '@certischolar/shared';
 
@@ -17,6 +21,10 @@ export {
   ClassificationReviewReason,
   AuditAction,
   ScanResult,
+  NotificationType,
+  NotificationPriority,
+  type NotificationItem,
+  type NotificationListResponse,
   type ApiResponse,
 };
 

@@ -941,3 +941,51 @@ export interface ScholarshipCapacityMetrics {
     utilizationPercentage: number;
   }>;
 }
+
+// ============================================================================
+// Section 11: Notifications & Communication Types
+// ============================================================================
+
+export enum NotificationType {
+  DOCUMENT_RECEIVED = 'document.received',
+  PROCESSING_COMPLETE = 'document.processing_complete',
+  REVIEW_REQUIRED = 'document.review_required',
+  ADDITIONAL_DOCUMENT_NEEDED = 'document.additional_needed',
+  DOCUMENT_RETURNED = 'document.returned',
+  DOCUMENT_APPROVED = 'document.approved',
+  DOCUMENT_REJECTED = 'document.rejected',
+  VERIFICATION_OUTCOME = 'verification.outcome',
+  RECOMMENDATION_ISSUED = 'recommendation.issued',
+  AWARD_DECISION = 'scholarship.award_decision',
+  SYSTEM_ALERT = 'system.alert',
+}
+
+export enum NotificationPriority {
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high',
+  URGENT = 'urgent',
+}
+
+export interface NotificationItem {
+  id: string;
+  recipientId: string;
+  actorId?: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  link?: string;
+  priority: NotificationPriority;
+  isRead: boolean;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  readAt?: string;
+}
+
+export interface NotificationListResponse {
+  notifications: NotificationItem[];
+  unreadCount: number;
+  total: number;
+  page: number;
+  limit: number;
+}

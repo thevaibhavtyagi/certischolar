@@ -24,6 +24,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/", summary="Root status and documentation entry point")
+def root():
+    return {
+        "service": "CertiScholar OCR Microservice",
+        "status": "operational",
+        "version": "1.0.0",
+        "active_provider": settings.OCR_PROVIDER,
+        "docs_url": "http://localhost:8000/docs",
+        "redoc_url": "http://localhost:8000/redoc",
+        "health_url": "http://localhost:8000/health",
+        "description": "Dedicated Track J Python OCR & spatial text extraction service for CertiScholar"
+    }
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    from fastapi.responses import Response
+    return Response(status_code=204)
+
 @app.get("/health")
 def health_check():
     return {

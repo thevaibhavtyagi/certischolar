@@ -22,6 +22,10 @@ import {
   XCircle,
   HelpCircle,
   ShieldAlert as ShieldIcon,
+  ShieldCheck,
+  Cpu,
+  Layers,
+  ServerOff,
 } from 'lucide-react';
 import {
   useVerificationStatus,
@@ -276,9 +280,9 @@ export function VerificationDetailModal({
               </Card>
             )}
 
-            {/* Main Tabs: Claims Comparison & Audit History */}
+            {/* Main Tabs: Claims Comparison, Audit History & Defense Architecture */}
             <Tabs defaultValue="claims" className="w-full">
-              <TabsList className="grid grid-cols-2 max-w-sm">
+              <TabsList className="grid grid-cols-3 max-w-lg">
                 <TabsTrigger value="claims" className="text-xs gap-1.5">
                   <FileCheck2 className="h-3.5 w-3.5" />
                   <span>Authority Claims ({result?.claims?.length || 0})</span>
@@ -286,6 +290,10 @@ export function VerificationDetailModal({
                 <TabsTrigger value="history" className="text-xs gap-1.5">
                   <History className="h-3.5 w-3.5" />
                   <span>Audit History</span>
+                </TabsTrigger>
+                <TabsTrigger value="defense" className="text-xs gap-1.5 font-semibold text-indigo-700">
+                  <Cpu className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Defense & Demo</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -425,6 +433,169 @@ export function VerificationDetailModal({
                     No prior verification dispatch history recorded for this document.
                   </div>
                 )}
+              </TabsContent>
+
+              {/* Defense & Architecture Demonstration Tab (EduRev Section 12) */}
+              <TabsContent value="defense" className="mt-4 space-y-4">
+                {/* Academic Mandate Banner */}
+                <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/60 text-slate-800 space-y-2">
+                  <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs uppercase tracking-wider">
+                    <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                    <span>Academic Project Defense Architecture (EduRev Specification P12)</span>
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    <strong>Core Architectural Mandate:</strong> OCR and internal consistency checks do <em>not</em> prove authenticity. Authenticity can only originate from an authorized issuing authority or trusted credential source. The system presents its output as <em>extraction and consistency assessment</em>, never as verified genuine, unless an authorized provider has responded.
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Because academic projects lack official API keys for CBSE, DigiLocker, or State Revenue Portals, CertiScholar implements an enterprise <strong>Provider-Adapter Pattern</strong> (<code>IVerificationAdapter</code>) with transparent simulation labelling, outage handling, and manual officer fallback.
+                  </p>
+                </div>
+
+                {/* Interactive Evaluation Scenarios */}
+                <div className="border border-slate-200 rounded-xl p-4 bg-white shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                        Live Defense Demonstration Scenarios
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Click below to simulate real-world authority responses live for your presentation committee.
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600">
+                      Non-Production Sandbox
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                    {/* Scenario 1: Authentic Match */}
+                    <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30 flex flex-col justify-between space-y-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <span>Scenario 1: Registry Match</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                          Simulates an issuing authority confirming that student marks and name match official records.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="w-full text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                        disabled={triggerMutation.isPending}
+                        onClick={() =>
+                          triggerMutation.mutate({
+                            documentId,
+                            input: {
+                              adapterIdentifier: 'SIMULATED_PROVIDER',
+                              identityPayloadOverrides: {
+                                rollNumber: 'CBSE-2026-AUTHENTIC-PASS',
+                              },
+                              forceResubmit: true,
+                            },
+                          })
+                        }
+                      >
+                        <RotateCcw className={`h-3 w-3 ${triggerMutation.isPending ? 'animate-spin' : ''}`} />
+                        <span>Run Match Demo</span>
+                      </Button>
+                    </div>
+
+                    {/* Scenario 2: Tampered Marksheet Discrepancy */}
+                    <div className="p-3 rounded-lg border border-rose-200 bg-rose-50/30 flex flex-col justify-between space-y-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800">
+                          <XCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                          <span>Scenario 2: Registry Discrepancy</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                          Simulates a student altering marks (400 submitted vs 350 on registry), triggering <code>VERIFICATION_MISMATCH</code>.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="w-full text-xs h-7 bg-rose-600 hover:bg-rose-700 text-white gap-1"
+                        disabled={triggerMutation.isPending}
+                        onClick={() =>
+                          triggerMutation.mutate({
+                            documentId,
+                            input: {
+                              adapterIdentifier: 'SIMULATED_PROVIDER',
+                              identityPayloadOverrides: {
+                                rollNumber: 'DISCREPANCY-TAMPERED-SAMPLE',
+                              },
+                              forceResubmit: true,
+                            },
+                          })
+                        }
+                      >
+                        <RotateCcw className={`h-3 w-3 ${triggerMutation.isPending ? 'animate-spin' : ''}`} />
+                        <span>Run Mismatch Demo</span>
+                      </Button>
+                    </div>
+
+                    {/* Scenario 3: Authority Outage & Fallback */}
+                    <div className="p-3 rounded-lg border border-amber-200 bg-amber-50/30 flex flex-col justify-between space-y-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                          <ServerOff className="h-4 w-4 text-amber-600 shrink-0" />
+                          <span>Scenario 3: Gateway Outage</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-1 leading-normal">
+                          Dispatches to CBSE adapter without credentials. Returns <code>UNAVAILABLE</code> and unlocks manual fallback desk.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="w-full text-xs h-7 bg-amber-600 hover:bg-amber-700 text-white gap-1"
+                        disabled={triggerMutation.isPending}
+                        onClick={() =>
+                          triggerMutation.mutate({
+                            documentId,
+                            input: {
+                              adapterIdentifier: 'CENTRAL_BOARD_CBSE',
+                              forceResubmit: true,
+                            },
+                          })
+                        }
+                      >
+                        <RotateCcw className={`h-3 w-3 ${triggerMutation.isPending ? 'animate-spin' : ''}`} />
+                        <span>Run Outage Demo</span>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Architecture Flow Explanation Card */}
+                <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/60 space-y-3 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-800 uppercase tracking-wider text-[11px]">
+                    <Layers className="h-4 w-4 text-indigo-600" />
+                    <span>Technical Architecture & Production Guardrails</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-center text-slate-700">
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                      <span className="font-bold block text-slate-900">1. Intake & OCR</span>
+                      <span className="text-[10px] text-slate-500">M1-M4 Pipeline</span>
+                      <p className="text-[10px] text-slate-600 mt-1">Extracts text and marks with bounding-box coordinates.</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                      <span className="font-bold block text-slate-900">2. Adapter Dispatch</span>
+                      <span className="text-[10px] text-slate-500">M7 Adapter Interface</span>
+                      <p className="text-[10px] text-slate-600 mt-1">Standardized contract routes payload to target authority.</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                      <span className="font-bold block text-slate-900">3. Fatal Guardrail</span>
+                      <span className="text-[10px] text-slate-500">Production Defense</span>
+                      <p className="text-[10px] text-slate-600 mt-1">Halts system if simulated adapter is active in production.</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                      <span className="font-bold block text-slate-900">4. Manual Fallback</span>
+                      <span className="text-[10px] text-slate-500">Officer Attestation</span>
+                      <p className="text-[10px] text-slate-600 mt-1">Logged with officer signature and ledger proof reference.</p>
+                    </div>
+                  </div>
+                </div>
               </TabsContent>
             </Tabs>
           </div>

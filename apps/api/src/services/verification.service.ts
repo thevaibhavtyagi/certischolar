@@ -5,6 +5,8 @@ import {
   DocumentStatus,
   VerificationStatus,
   AuditAction,
+  NotificationType,
+  NotificationPriority,
   type VerificationAdapterResult,
   type VerificationRequestItem,
   type VerificationDispatchResponse,
@@ -25,6 +27,7 @@ import {
 import { verificationAdapterRegistry } from '../adapters/verification/index.js';
 import type { VerificationIdentityPayload } from '../adapters/verification/verification-adapter.interface.js';
 import { auditService } from './audit.service.js';
+import { notificationService } from './notification.service.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 
@@ -258,6 +261,32 @@ export class VerificationService {
           mismatchedClaims: adapterResult.claims.filter((c) => !c.isMatched).length,
         },
       });
+
+      // 11. Dispatch Notification to Document Owner
+      if (document.owner) {
+        await notificationService
+          .createNotification({
+            recipientId: document.owner,
+            actorId: userId,
+            type: NotificationType.VERIFICATION_OUTCOME,
+            title: adapterResult.authenticityConfirmed
+              ? 'Authority Verification Confirmed'
+              : 'Authority Verification Completed',
+            message: adapterResult.authenticityConfirmed
+              ? `External registry verification for "${document.originalFilename}" completed successfully with confirmed authenticity.`
+              : `External registry verification for "${document.originalFilename}" returned status: ${adapterResult.status}.`,
+            link: '/documents',
+            priority: adapterResult.authenticityConfirmed ? NotificationPriority.MEDIUM : NotificationPriority.HIGH,
+            metadata: {
+              documentId: document.publicId,
+              adapter: adapter.getName(),
+              status: adapterResult.status,
+            },
+          })
+          .catch((notifErr) => {
+            logger.warn('Failed to send verification notification:', { error: notifErr.message });
+          });
+      }
 
       return {
         requestId: verificationRequest._id.toString(),
