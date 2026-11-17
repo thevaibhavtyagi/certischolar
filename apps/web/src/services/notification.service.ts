@@ -24,19 +24,19 @@ export const notificationService = {
   },
 
   async getUnreadCount(): Promise<number> {
-    const res = await apiClient.get<{ count: number }>('/notifications/unread-count');
-    return res.count ?? 0;
+    const res = await apiClient.get<any>('/notifications/unread-count');
+    return res?.unreadCount ?? res?.count ?? 0;
   },
 
   async markAsRead(notificationId: string): Promise<NotificationItem> {
-    const res = await apiClient.patch<{ notification: NotificationItem }>(
+    const res = await apiClient.patch<any>(
       `/notifications/${notificationId}/read`
     );
-    return res.notification;
+    return res?.notification || res;
   },
 
   async markAllAsRead(): Promise<number> {
-    const res = await apiClient.post<{ markedCount: number }>('/notifications/read-all');
-    return res.markedCount ?? 0;
+    const res = await apiClient.post<any>('/notifications/read-all');
+    return res?.markedCount ?? res?.count ?? 0;
   },
 };
