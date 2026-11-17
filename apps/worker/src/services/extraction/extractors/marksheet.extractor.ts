@@ -78,19 +78,27 @@ export class MarksheetExtractor implements ICategoryExtractor {
         const line = lines[i];
         if (!line) continue;
         if (/(?:candidate(?:'s)?\s*name|student(?:\s*name)?|name\s*of\s*(?:candidate|student|examinee))/i.test(line)) {
-          // Same line: "Name of Candidate: ARPIT KUMAR"
-          const m = line.match(/(?:candidate(?:'s)?\s*name|student(?:\s*name)?|name\s*of\s*(?:candidate|student|examinee))\s*[:\-]?\s*([A-Za-z\s\.]{3,40})/i);
+          // Same line: "Student Name : Vaibhav Tyagi" or "Name of Candidate: ARPIT KUMAR"
+          const m = line.match(/(?:candidate(?:'s)?\s*name|student(?:\s*name)?|name\s*of\s*(?:candidate|student|examinee))\s*[：:\-]?\s*([A-Za-z\s\.]{3,40})/i);
           if (m && m[1] && this.isValidPersonName(m[1].trim())) {
             candName = m[1].trim().toUpperCase();
             nameHint = line;
             break;
           }
-          // Next line: "Name of Candidate \n ARPIT KUMAR"
+          // Check line before or line after
+          if (i > 0) {
+            const prev = lines[i - 1]?.replace(/^[：:\s\-]+/, '').trim();
+            if (prev && this.isValidPersonName(prev)) {
+              candName = prev.toUpperCase();
+              nameHint = lines[i - 1]!;
+              break;
+            }
+          }
           if (i + 1 < lines.length) {
-            const next = lines[i + 1];
+            const next = lines[i + 1]?.replace(/^[：:\s\-]+/, '').trim();
             if (next && this.isValidPersonName(next)) {
               candName = next.toUpperCase();
-              nameHint = next;
+              nameHint = lines[i + 1]!;
               break;
             }
           }
@@ -105,7 +113,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
         if (!line) continue;
         if (/^(?:NAME|CANDIDATE\s*NAME|STUDENT\s*NAME)$/i.test(line)) {
           if (i > 0) {
-            const prev = lines[i - 1];
+            const prev = lines[i - 1]?.replace(/^[：:\s\-]+/, '').trim();
             if (prev && this.isValidPersonName(prev)) {
               candName = prev.toUpperCase();
               nameHint = prev;
@@ -124,7 +132,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
         if (/This\s+is\s+to\s+certify|certify\s+that|प्रमाणित\s*किया\s*जाता/i.test(line)) {
           // Line before
           if (i > 0) {
-            const prev = lines[i - 1];
+            const prev = lines[i - 1]?.replace(/^[：:\s\-]+/, '').trim();
             if (prev && this.isValidPersonName(prev)) {
               candName = prev.toUpperCase();
               nameHint = prev;
@@ -133,7 +141,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
           }
           // Line after
           if (i + 1 < lines.length) {
-            const next = lines[i + 1];
+            const next = lines[i + 1]?.replace(/^[：:\s\-]+/, '').trim();
             if (next && this.isValidPersonName(next)) {
               candName = next.toUpperCase();
               nameHint = next;
@@ -141,7 +149,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
             }
           }
           // Same line
-          const m = line.match(/(?:This\s+is\s+to\s+certify(?:\s+that)?|certify\s+that)\s*[:\-]?\s*([A-Za-z\s\.]{3,40})/i);
+          const m = line.match(/(?:This\s+is\s+to\s+certify(?:\s+that)?|certify\s+that)\s*[：:\-]?\s*([A-Za-z\s\.]{3,40})/i);
           if (m && m[1] && this.isValidPersonName(m[1].trim())) {
             candName = m[1].trim().toUpperCase();
             nameHint = line;
@@ -158,7 +166,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
         if (!line) continue;
         if (/(?:father(?:'s)?|husband(?:'s)?|mother(?:'s)?)/i.test(line)) {
           if (i > 0) {
-            const prev = lines[i - 1];
+            const prev = lines[i - 1]?.replace(/^[：:\s\-]+/, '').trim();
             if (prev && this.isValidPersonName(prev)) {
               candName = prev.toUpperCase();
               nameHint = prev;
@@ -172,7 +180,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // Pattern F: Explicit Name: regex match
     if (!candName) {
       const nameMatch = fullText.match(
-        /(?:candidate(?:'s)?\s*name|student(?:\s*name)?|name\s*of\s*(?:candidate|student|examinee)|(?<!(?:father|mother|guardian)[\s\'s]*)\bname)\s*[:\-][^\S\r\n]*([A-Za-z0-9\.\,\'\-]+(?:[^\S\r\n]+[A-Za-z0-9\.\,\'\-]+)*)/i
+        /(?:candidate(?:'s)?\s*name|student(?:\s*name)?|name\s*of\s*(?:candidate|student|examinee)|(?<!(?:father|mother|guardian)[\s\'s]*)\bname)\s*[：:\-][^\S\r\n]*([A-Za-z0-9\.\,\'\-]+(?:[^\S\r\n]+[A-Za-z0-9\.\,\'\-]+)*)/i
       );
       if (nameMatch && nameMatch[1] && this.isValidPersonName(nameMatch[1].trim())) {
         candName = nameMatch[1].trim().toUpperCase();
@@ -189,77 +197,105 @@ export class MarksheetExtractor implements ICategoryExtractor {
     }
 
     // ==========================================
-    // 2. ROLL NUMBER
+    // 2. ROLL NUMBER / REGISTRATION NO
     // ==========================================
     let rollVal: string | null = null;
     let rollHint: string = '';
 
-    // Strategy A: Spatial lookup for table layouts (MP Board, etc.)
-    // If there is a ROLLNUMBER / ROLL NO line, find the number directly below it with matching X coordinate
+    // Strategy A: Spatial lookup (Table headers & horizontal row alignments)
     if (ocrLines && ocrLines.length > 5) {
-      const rollHeaderLine = ocrLines.find((l) => l && l.text && /^(?:ROLL\s*NO\.?|ROLL\s*NUMBER|ROLLNO|अनुक्रमांक)$/i.test(l.text.trim()));
-      if (rollHeaderLine && rollHeaderLine.bbox) {
-        const headerBbox = rollHeaderLine.bbox;
-        const candidatesBelow = ocrLines.filter((l) => {
-          if (!l || !l.bbox || !l.text) return false;
-          const isBelow = l.bbox.y > headerBbox.y && l.bbox.y < headerBbox.y + 0.15;
-          const isAligned = Math.abs(l.bbox.x - headerBbox.x) < 0.12;
-          const isDigits = /^\d{6,14}$/.test(l.text.trim());
-          return isBelow && isAligned && isDigits;
-        });
+      for (const labelLine of ocrLines) {
+        if (!labelLine || !labelLine.text || !labelLine.bbox) continue;
+        const text = labelLine.text.trim();
+        const isHeader = /^(?:registration\s*no\.?|reg(?:n)?\.?\s*no\.?|roll\s*no\.?|roll\s*number|rollno|enrollment\s*no\.?|enrolment\s*no\.?|prn|seat\s*no\.?|usn|अनुक्रमांक)$/i.test(text);
 
-        if (candidatesBelow.length > 0) {
-          candidatesBelow.sort((a, b) => a.bbox.y - b.bbox.y);
-          const firstBelow = candidatesBelow[0];
-          if (firstBelow && firstBelow.text) {
-            rollVal = firstBelow.text.trim();
-            rollHint = firstBelow.text.trim();
+        if (isHeader) {
+          const lBox = labelLine.bbox;
+
+          // 1. Look horizontally to the right on the same row: abs(y - label.y) < 0.02 and x >= label.x
+          const rightTokens = ocrLines.filter((l) => {
+            if (!l || !l.bbox || !l.text) return false;
+            const isSameRow = Math.abs(l.bbox.y - lBox.y) < 0.022;
+            const isRight = l.bbox.x >= lBox.x;
+            const cleanDigits = l.text.replace(/^[：:\s\-]+/, '').trim();
+            return isSameRow && isRight && /^[A-Za-z0-9\-\/]{6,16}$/.test(cleanDigits);
+          });
+
+          if (rightTokens.length > 0) {
+            rightTokens.sort((a, b) => a.bbox.x - b.bbox.x);
+            const first = rightTokens[0];
+            if (first) {
+              rollVal = first.text.replace(/^[：:\s\-]+/, '').trim();
+              rollHint = first.text.trim();
+              break;
+            }
+          }
+
+          // 2. Look vertically below: y > label.y and close x (MP Board column layout)
+          const belowTokens = ocrLines.filter((l) => {
+            if (!l || !l.bbox || !l.text) return false;
+            const isBelow = l.bbox.y > lBox.y && l.bbox.y < lBox.y + 0.15;
+            const isAligned = Math.abs(l.bbox.x - lBox.x) < 0.12;
+            const cleanDigits = l.text.replace(/^[：:\s\-]+/, '').trim();
+            return isBelow && isAligned && /^[A-Za-z0-9\-\/]{6,16}$/.test(cleanDigits);
+          });
+
+          if (belowTokens.length > 0) {
+            belowTokens.sort((a, b) => a.bbox.y - b.bbox.y);
+            const firstBelow = belowTokens[0];
+            if (firstBelow) {
+              rollVal = firstBelow.text.replace(/^[：:\s\-]+/, '').trim();
+              rollHint = firstBelow.text.trim();
+              break;
+            }
           }
         }
       }
     }
 
-    // Strategy B: Explicit Roll Number in text (e.g. "ROLLNO.6231413" or "Roll No: 25181418")
+    // Strategy B: Explicit Roll / Registration Number in text (colon, full-width colon, hyphen)
     if (!rollVal) {
-      const explicitRoll = fullText.match(/(?:roll\s*no\.?|roll\s*num(?:ber)?|rollno\.?|r[o0i!|l]{2,4}\.?\s*no\.?|अनुक्रमांक)\s*[:\.\-]?\s*(\d{6,14})/i);
-      if (explicitRoll && explicitRoll[1]) {
+      const explicitRoll = fullText.match(
+        /(?:registration\s*no\.?|reg(?:n)?\.?\s*no\.?|roll\s*no\.?|roll\s*num(?:ber)?|rollno\.?|r[o0i!|l]{2,4}\.?\s*no\.?|अनुक्रमांक|enrollment\s*no\.?|enrolment\s*no\.?|seat\s*no\.?|usn|prn)\s*[：:\.\-]?\s*([A-Za-z0-9\-\/]{6,16})/i
+      );
+      if (explicitRoll && explicitRoll[1] && /\d/.test(explicitRoll[1])) {
         rollVal = explicitRoll[1].trim();
         rollHint = explicitRoll[0].trim();
       }
     }
 
-    // Strategy C: Roll label on adjacent lines
+    // Strategy C: Roll / Registration label on adjacent lines
     if (!rollVal) {
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (!line) continue;
-        const isRollLabel = /(?:roll\s*(?:no\.?|num(?:ber)?)|r[o0i!|l]{2,4}\.?|अनुक्रमांक|rollno)/i.test(line);
+        const isRollLabel = /(?:registration\s*no\.?|reg(?:n)?\.?\s*no\.?|roll\s*(?:no\.?|num(?:ber)?)|r[o0i!|l]{2,4}\.?|अनुक्रमांक|rollno|enrollment\s*no\.?|enrolment\s*no\.?|seat\s*no\.?|usn|prn)/i.test(line);
 
         if (isRollLabel) {
-          // Previous line: "25181418 \n Roi! \n No."
+          // Line before: e.g. "：12400485 \n Registration No." or "25181418 \n Roll No."
           if (i > 0) {
-            const prev = lines[i - 1];
-            if (prev && /^\d{6,14}$/.test(prev)) {
+            const prev = lines[i - 1]?.replace(/^[：:\s\-]+/, '').trim();
+            if (prev && /^[A-Za-z0-9\-\/]{6,16}$/.test(prev) && /\d/.test(prev)) {
               rollVal = prev;
-              rollHint = prev;
+              rollHint = lines[i - 1]!;
               break;
             }
           }
-          // Next line: "RollNo. \n 7605424"
+          // Line after: e.g. "Registration No. \n 12400485" or "RollNo. \n 7605424"
           if (i + 1 < lines.length) {
-            const next = lines[i + 1];
-            if (next && /^\d{6,14}$/.test(next)) {
+            const next = lines[i + 1]?.replace(/^[：:\s\-]+/, '').trim();
+            if (next && /^[A-Za-z0-9\-\/]{6,16}$/.test(next) && /\d/.test(next)) {
               rollVal = next;
-              rollHint = next;
+              rollHint = lines[i + 1]!;
               break;
             }
           }
           if (i + 2 < lines.length) {
             const next1 = lines[i + 1];
-            const next2 = lines[i + 2];
-            if (next1 && next2 && /^\d{6,14}$/.test(next2) && /^(?:no\.?|num(?:ber)?)$/i.test(next1)) {
+            const next2 = lines[i + 2]?.replace(/^[：:\s\-]+/, '').trim();
+            if (next1 && next2 && /^[A-Za-z0-9\-\/]{6,16}$/.test(next2) && /^(?:no\.?|num(?:ber)?)$/i.test(next1)) {
               rollVal = next2;
-              rollHint = next2;
+              rollHint = lines[i + 2]!;
               break;
             }
           }
@@ -267,10 +303,10 @@ export class MarksheetExtractor implements ICategoryExtractor {
       }
     }
 
-    // Strategy D: Fallback to Registration / PRN / Seat No
+    // Strategy D: Fallback to standalone PRN / Seat No / Enrollment
     if (!rollVal) {
-      const regMatch = fullText.match(/(?:reg(?:istration)?\s*(?:no\.?|num(?:ber)?)|enrollment\s*no\.?|seat\s*no\.?)\s*[:\-]?\s*([A-Za-z0-9\-\/]{6,15})/i);
-      if (regMatch && regMatch[1]) {
+      const regMatch = fullText.match(/(?:reg(?:istration)?\s*(?:no\.?|num(?:ber)?)|enrollment\s*no\.?|enrolment\s*no\.?|seat\s*no\.?)\s*[：:\-]?\s*([A-Za-z0-9\-\/]{6,16})/i);
+      if (regMatch && regMatch[1] && /\d/.test(regMatch[1])) {
         rollVal = regMatch[1].trim();
         rollHint = regMatch[0].trim();
       }
@@ -285,14 +321,23 @@ export class MarksheetExtractor implements ICategoryExtractor {
     }
 
     // ==========================================
-    // 3. INSTITUTION / BOARD NAME
+    // 3. INSTITUTION / UNIVERSITY / BOARD NAME
     // ==========================================
     let boardVal: string | null = null;
     let boardHint: string = '';
 
     const textCleanNoSpaces = fullText.replace(/[\s\-\,\.]+/g, '').toLowerCase();
 
-    if (textCleanNoSpaces.includes('boardofsecondaryeducationmadhyapradesh') || /madhya\s*pradesh[\s\S]{0,30}?board/i.test(fullText)) {
+    // 1. Lovely Professional University / LPU
+    if (
+      textCleanNoSpaces.includes('lovelyprofessionaluniversity') ||
+      textCleanNoSpaces.includes('ovelyrofessionalniversity') ||
+      textCleanNoSpaces.includes('ovelyprofessionaluniversity') ||
+      /lovely\s*professional\s*university|ovely\s*rofessional\s*niversity|\blpu\b/i.test(fullText)
+    ) {
+      boardVal = 'LOVELY PROFESSIONAL UNIVERSITY';
+      boardHint = 'LOVELY PROFESSIONAL UNIVERSITY';
+    } else if (textCleanNoSpaces.includes('boardofsecondaryeducationmadhyapradesh') || /madhya\s*pradesh[\s\S]{0,30}?board/i.test(fullText)) {
       boardVal = 'BOARD OF SECONDARY EDUCATION, MADHYA PRADESH';
       boardHint = 'BOARD OF SECONDARY EDUCATION';
     } else if (textCleanNoSpaces.includes('centralboardofsecondaryeducation') || /cbse/i.test(fullText)) {
@@ -302,19 +347,49 @@ export class MarksheetExtractor implements ICategoryExtractor {
       boardVal = 'COUNCIL FOR THE INDIAN SCHOOL CERTIFICATE EXAMINATIONS';
       boardHint = 'COUNCIL FOR THE INDIAN SCHOOL CERTIFICATE';
     } else {
-      const stateMatch = fullText.match(/(?:up|uttar\s*pradesh|bihar|rajasthan|maharashtra|karnataka|punjab|haryana|gujarat)\s*(?:state)?\s*board(?:\s*of\s*secondary\s*education)?/i);
-      const univMatch = fullText.match(/(?:university\s*of\s*[A-Za-z\s]+|[A-Za-z\s]+university|institute\s*of\s*[A-Za-z\s]+)/i);
-      const schoolMatch = fullText.match(/(?:school|college|vidyalaya|academy|institute|university)\s+(?:name\s*[:\-]?\s*)?([A-Za-z0-9\s\,\.\-]{4,})(?=\n|\r|$)/i);
+      // Known Universities & Institutes
+      const knownUnivs = [
+        { pattern: /delhi\s*university|university\s*of\s*delhi|\bdu\b/i, name: 'UNIVERSITY OF DELHI' },
+        { pattern: /mumbai\s*university|university\s*of\s*mumbai/i, name: 'UNIVERSITY OF MUMBAI' },
+        { pattern: /anna\s*university/i, name: 'ANNA UNIVERSITY' },
+        { pattern: /dr\.?\s*a\.?p\.?j\.?\s*abdul\s*kalam|aktu|uptu/i, name: 'DR. A.P.J. ABDUL KALAM TECHNICAL UNIVERSITY' },
+        { pattern: /visvesvaraya\s*technological\s*university|\bvtu\b/i, name: 'VISVESVARAYA TECHNOLOGICAL UNIVERSITY' },
+        { pattern: /jawaharlal\s*nehru\s*technological\s*university|\bjntu\b/i, name: 'JAWAHARLAL NEHRU TECHNOLOGICAL UNIVERSITY' },
+        { pattern: /amity\s*university/i, name: 'AMITY UNIVERSITY' },
+        { pattern: /chandigarh\s*university|\bcu\b/i, name: 'CHANDIGARH UNIVERSITY' },
+        { pattern: /manipal\s*academy|manipal\s*university|\bmahe\b/i, name: 'MANIPAL ACADEMY OF HIGHER EDUCATION' },
+        { pattern: /vellore\s*institute\s*of\s*technology|\bvit\b/i, name: 'VELLORE INSTITUTE OF TECHNOLOGY' },
+        { pattern: /birla\s*institute\s*of\s*technology|\bbits\s*pilani\b/i, name: 'BITS PILANI' },
+        { pattern: /srm\s*institute|srm\s*university/i, name: 'SRM INSTITUTE OF SCIENCE AND TECHNOLOGY' },
+        { pattern: /thapar\s*institute|thapar\s*university/i, name: 'THAPAR INSTITUTE OF ENGINEERING AND TECHNOLOGY' },
+        { pattern: /calcutta\s*university|university\s*of\s*calcutta/i, name: 'UNIVERSITY OF CALCUTTA' },
+        { pattern: /panjab\s*university/i, name: 'PANJAB UNIVERSITY' },
+        { pattern: /pune\s*university|savitribai\s*phule/i, name: 'SAVITRIBAI PHULE PUNE UNIVERSITY' },
+      ];
 
-      if (stateMatch) {
-        boardVal = stateMatch[0].trim();
-        boardHint = stateMatch[0].trim();
-      } else if (univMatch) {
-        boardVal = univMatch[0].trim();
-        boardHint = univMatch[0].trim();
-      } else if (schoolMatch && schoolMatch[1]) {
-        boardVal = schoolMatch[1].trim();
-        boardHint = schoolMatch[0].trim();
+      for (const ku of knownUnivs) {
+        if (ku.pattern.test(fullText)) {
+          boardVal = ku.name;
+          boardHint = ku.name;
+          break;
+        }
+      }
+
+      if (!boardVal) {
+        const stateMatch = fullText.match(/(?:up|uttar\s*pradesh|bihar|rajasthan|maharashtra|karnataka|punjab|haryana|gujarat)\s*(?:state)?\s*board(?:\s*of\s*secondary\s*education)?/i);
+        const univMatch = fullText.match(/(?:university\s*of\s*[A-Za-z\s]+|[A-Za-z\s]+(?:university|deemed\s*university|institute\s*of\s*technology)|institute\s*of\s*[A-Za-z\s]+)/i);
+        const schoolMatch = fullText.match(/(?:school|college|vidyalaya|academy|institute|university)\s+(?:name\s*[：:\-]?\s*)?([A-Za-z0-9\s\,\.\-]{4,})(?=\n|\r|$)/i);
+
+        if (stateMatch) {
+          boardVal = stateMatch[0].trim();
+          boardHint = stateMatch[0].trim();
+        } else if (univMatch) {
+          boardVal = univMatch[0].trim();
+          boardHint = univMatch[0].trim();
+        } else if (schoolMatch && schoolMatch[1]) {
+          boardVal = schoolMatch[1].trim();
+          boardHint = schoolMatch[0].trim();
+        }
       }
     }
 
@@ -330,7 +405,8 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // 4. EXAMINATION YEAR
     // ==========================================
     const yearMatch =
-      fullText.match(/(?:year\s*of\s*passing|passing\s*year|examination\s*year|exam\s*year|session)\s*[:\-]?\s*(\d{4}(?:\s*-\s*\d{2,4})?)/i) ||
+      fullText.match(/(?:year\s*of\s*passing|passing\s*year|examination\s*year|exam\s*year|session)\s*[：:\-]?\s*(\d{4}(?:\s*-\s*\d{2,4})?)/i) ||
+      fullText.match(/(?:date\s*of\s*initial\s*registration\s*[：:\-]?\s*[A-Za-z]+,?\s*(\d{4}))/i) ||
       fullText.match(/(?:examination|exam)\s*(?:held\s*in|of)?\s*,?\s*(\d{4})/i) ||
       fullText.match(/\b(20[0-2][0-9]|19[8-9][0-9])\b/);
 
@@ -351,7 +427,6 @@ export class MarksheetExtractor implements ICategoryExtractor {
     let marksHint: string = '';
 
     // Approach 1: State Board Grand Total row (MP Board, UP Board, etc.)
-    // Lines around "GRAND TOTAL" / "ORDTOTAL" / "TOTAL" with max and obtained marks (e.g. 500 and 338)
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (!line) continue;
@@ -384,7 +459,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // Approach 2: Strict ratio match "Total Marks: 450 / 500" or "Grand Total: 450 out of 500"
     if (obtainedMarks === null || maximumMarks === null) {
       const strictRatioMatch = fullText.match(
-        /(?:total(?:\s*marks)?(?:\s*obtained)?|grand\s*total|aggregate(?:\s*marks)?|marks\s*obtained)\s*[:\-]?\s*(\d{2,4})\s*(?:\/|\s*out\s*of\s*)\s*(\d{2,4})/i
+        /(?:total(?:\s*marks)?(?:\s*obtained)?|grand\s*total|aggregate(?:\s*marks)?|marks\s*obtained)\s*[：:\-]?\s*(\d{2,4})\s*(?:\/|\s*out\s*of\s*)\s*(\d{2,4})/i
       );
       if (strictRatioMatch && strictRatioMatch[1] && strictRatioMatch[2]) {
         const o = parseInt(strictRatioMatch[1], 10);
@@ -400,10 +475,10 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // Approach 3: Separate Total and Max fields
     if (obtainedMarks === null || maximumMarks === null) {
       const explicitObtained = fullText.match(
-        /(?:total\s*(?:marks)?\s*obtained|grand\s*total|marks\s*obtained|total\s*marks(?!\s*in\s*words))\s*[:\-]?\s*(\d{2,4})/i
+        /(?:total\s*(?:marks)?\s*obtained|grand\s*total|marks\s*obtained|total\s*marks(?!\s*in\s*words))\s*[：:\-]?\s*(\d{2,4})/i
       );
       const explicitMax = fullText.match(
-        /(?:maximum\s*marks|max(?:\.|\s*marks)?|total\s*max\s*marks)\s*[:\-]?\s*(\d{2,4})/i
+        /(?:maximum\s*marks|max(?:\.|\s*marks)?|total\s*max\s*marks)\s*[：:\-]?\s*(\d{2,4})/i
       );
       if (explicitObtained && explicitObtained[1] && explicitMax && explicitMax[1]) {
         const o = parseInt(explicitObtained[1], 10);
@@ -426,16 +501,48 @@ export class MarksheetExtractor implements ICategoryExtractor {
       }
     }
 
-    // Approach 5: University CGPA / SGPA conversion
+    // Approach 5: University TGPA / SGPA / CGPA / OGPA conversion
+    let extractedGpa: number | null = null;
+    let gpaHint: string = '';
+    const gpaMatch = fullText.match(
+      /\b(TGPA|SGPA|CGPA|OGPA|GPA|YGPA)\s*[：:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)\b/i
+    );
+    if (gpaMatch && gpaMatch[2]) {
+      const val = parseFloat(gpaMatch[2]);
+      if (val >= 0 && val <= 10) {
+        extractedGpa = val;
+        gpaHint = gpaMatch[0].trim();
+      }
+    }
+
+    // Approach 6: Explicit Equivalent Percentage / Percentage
+    let extractedPct: number | null = null;
+    let pctHint: string = '';
+    const percentageMatch =
+      fullText.match(/(?:equivalent\s*percentage|percentage|percent|aggregate\s*\%|marks\s*\%)\s*[：:\-]?\s*(\d{1,3}(?:\.\d{1,2})?)\s*\%?/i) ||
+      fullText.match(/\b(\d{1,3}(?:\.\d{1,2})?)\s*%/);
+
+    if (percentageMatch && percentageMatch[1]) {
+      const p = parseFloat(percentageMatch[1]);
+      if (p >= 0 && p <= 100) {
+        extractedPct = p;
+        pctHint = percentageMatch[0].trim();
+      }
+    }
+
+    // Reconcile University Marks for GPA & Percentage-based Transcripts:
+    // If raw marks out of 500 are not printed, but Percentage or GPA is present:
+    // Derive a normalized 100-point scale: e.g. 90.00% -> 90 / 100 (or 9.00 GPA -> 90 / 100)
     if (obtainedMarks === null || maximumMarks === null) {
-      const cgpaMatch = fullText.match(/(?:cgpa|sgpa|ogpa|cumulative\s*grade\s*point\s*average)\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)/i);
-      if (cgpaMatch && cgpaMatch[1]) {
-        const cgpa = parseFloat(cgpaMatch[1]);
-        if (cgpa > 0 && cgpa <= 10) {
-          obtainedMarks = Math.round(cgpa * 100);
-          maximumMarks = 1000;
-          marksHint = cgpaMatch[0].trim();
-        }
+      if (extractedPct !== null) {
+        obtainedMarks = Math.round(extractedPct);
+        maximumMarks = 100;
+        marksHint = pctHint || `${extractedPct}%`;
+      } else if (extractedGpa !== null) {
+        extractedPct = Math.round(extractedGpa * 10 * 100) / 100;
+        obtainedMarks = Math.round(extractedGpa * 10);
+        maximumMarks = 100;
+        marksHint = gpaHint || `${extractedGpa} GPA`;
       }
     }
 
@@ -455,15 +562,11 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // ==========================================
     // 6. PERCENTAGE
     // ==========================================
-    const percentageMatch =
-      fullText.match(/(?:percentage|percent|aggregate\s*\%|marks\s*\%)\s*[:\-]?\s*(\d{1,3}(?:\.\d{1,2})?)\s*\%?/i) ||
-      fullText.match(/\b(\d{1,3}(?:\.\d{1,2})?)\s*%/);
-
-    if (percentageMatch && percentageMatch[1]) {
+    if (extractedPct !== null) {
       candidates.push({
         fieldName: 'percentage',
-        rawValue: percentageMatch[1].trim(),
-        contextHint: percentageMatch[0].trim(),
+        rawValue: extractedPct.toFixed(2),
+        contextHint: pctHint || marksHint || `${extractedPct}%`,
       });
     } else if (obtainedMarks !== null && maximumMarks !== null && maximumMarks > 0) {
       const computedPct = ((obtainedMarks / maximumMarks) * 100).toFixed(2);
@@ -480,22 +583,48 @@ export class MarksheetExtractor implements ICategoryExtractor {
     let divVal: string | null = null;
     let divHint: string = '';
 
-    // A. Check for "PASS IN FIRST DIVISION" / "PASSINFIRSTDIVISION" / "FIRST DIVISION"
-    const firstDivMatch = fullText.match(/\b(?:PASS\s*IN\s*FIRST\s*DIV(?:ISION)?|PASSINFIRSTDIVISION|FIRST\s*DIV(?:ISION)?|FIRSTDIVISION)\b/i);
-    if (firstDivMatch) {
-      divVal = 'PASS IN FIRST DIVISION';
-      divHint = firstDivMatch[0];
+    // A. Check explicit text: "PASS IN FIRST DIVISION" / "FIRST DIVISION WITH DISTINCTION" / "DISTINCTION"
+    const explicitDivMatch = fullText.match(
+      /\b(?:FIRST\s*DIV(?:ISION)?\s*WITH\s*DISTINCTION|PASS\s*IN\s*FIRST\s*DIV(?:ISION)?|PASSINFIRSTDIVISION|FIRST\s*DIV(?:ISION)?|FIRSTDIVISION|DISTINCTION|SECOND\s*DIV(?:ISION)?|SECONDDIVISION|THIRD\s*DIV(?:ISION)?)\b/i
+    );
+    if (explicitDivMatch) {
+      const raw = explicitDivMatch[0].toUpperCase();
+      if (/DISTINCTION/i.test(raw) && /FIRST/i.test(raw)) {
+        divVal = 'FIRST DIVISION WITH DISTINCTION';
+      } else if (/FIRST/i.test(raw)) {
+        divVal = 'PASS IN FIRST DIVISION';
+      } else if (/SECOND/i.test(raw)) {
+        divVal = 'SECOND DIVISION';
+      } else if (/DISTINCTION/i.test(raw)) {
+        divVal = 'FIRST DIVISION WITH DISTINCTION';
+      }
+      divHint = explicitDivMatch[0];
     }
 
-    // B. Check for Result: PASS / FAIL / DISTINCTION
+    // B. Check for Result: PASS / FAIL / COMPARTMENT
     if (!divVal) {
-      const resMatch = fullText.match(/(?:result|परिणाम)[\s\S]{0,35}?\b(PASS|FAIL|COMPARTMENT|DISTINCTION)\b/i) ||
-        fullText.match(/\b(PASS|FIRST\s*DIVISION|SECOND\s*DIVISION|THIRD\s*DIVISION|DISTINCTION)\b/i);
+      const resMatch =
+        fullText.match(/(?:result|परिणाम)[\s\S]{0,35}?\b(PASS|FAIL|COMPARTMENT)\b/i) ||
+        fullText.match(/\b(PASS|FAIL|COMPARTMENT)\b/i);
       if (resMatch && (resMatch[1] || resMatch[0])) {
         const matchedStr = (resMatch[1] || resMatch[0])!;
         divVal = matchedStr.trim().toUpperCase();
         divHint = resMatch[0]!.trim();
       }
+    }
+
+    // C. Deducing division for university transcript when percentage/GPA is present
+    if (!divVal && extractedPct !== null) {
+      if (extractedPct >= 75) {
+        divVal = 'FIRST DIVISION WITH DISTINCTION';
+      } else if (extractedPct >= 60) {
+        divVal = 'FIRST DIVISION';
+      } else if (extractedPct >= 50) {
+        divVal = 'SECOND DIVISION';
+      } else if (extractedPct >= 33) {
+        divVal = 'PASS';
+      }
+      divHint = pctHint || gpaHint || 'PASS';
     }
 
     if (divVal) {
@@ -516,7 +645,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
     if (!str || str.length < 3 || str.length > 45) return false;
     // Exclude administrative/header keywords
     if (
-      /(?:EXAMINATION|BOARD|CERTIFICATE|STATEMENT|SECONDARY|MARKS|MINISTRY|GOVERNMENT|DELHI|CENTRAL|BHOPAL|MADHYA|PRADESH|COUNCIL|RESULT|PASSED|SCHOOL|COLLEGE|ROLL|SHRI|SUSHRI|KUMARI|DATE|PUPIL|CANDIDATE|CENTRE|REGULAR|PRIVATE|ENROLMENT|NUMBER|SUBJECT|THEORY|GRADE)/i.test(
+      /(?:EXAMINATION|BOARD|CERTIFICATE|STATEMENT|SECONDARY|MARKS|MINISTRY|GOVERNMENT|DELHI|CENTRAL|BHOPAL|MADHYA|PRADESH|COUNCIL|RESULT|PASSED|SCHOOL|COLLEGE|ROLL|SHRI|SUSHRI|KUMARI|DATE|PUPIL|CANDIDATE|CENTRE|REGULAR|PRIVATE|ENROLMENT|NUMBER|SUBJECT|THEORY|GRADE|PROGRAMME|BACHELOR|TECHNOLOGY|ENGINEERING|INITIAL|REGISTRATION|PROVISIONAL|ACADEMIC|TRANSCRIPT)/i.test(
         str
       )
     ) {

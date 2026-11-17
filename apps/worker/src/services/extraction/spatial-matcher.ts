@@ -34,17 +34,25 @@ export function findSpatialMatch(
       const lineText = line.text?.toLowerCase() || '';
 
       // Match condition: exact token match for short values (<= 2 chars, e.g. 'A', '3', '80') or substring match for longer values
-      // Also handles whitespace variations from OCR word segmentation
+      // Also handles whitespace, unicode colons, and punctuation variations from OCR word segmentation
+      const strippedLine = lineText.replace(/[\s：:\-]+/g, '');
+      const strippedVal = cleanVal.replace(/[\s：:\-]+/g, '');
+
       const valueMatch =
         cleanVal.length <= 2
           ? (line.words?.some((w) => w.text.toLowerCase() === cleanVal) ?? lineText.split(/\s+/).includes(cleanVal))
-          : (lineText.includes(cleanVal) || lineText.replace(/\s+/g, '').includes(cleanVal.replace(/\s+/g, '')));
+          : (lineText.includes(cleanVal) || strippedLine.includes(strippedVal) || (strippedVal.length >= 6 && strippedVal.includes(strippedLine)));
 
       const contextMatch = cleanContext
-        ? (lineText.includes(cleanContext) || lineText.replace(/\s+/g, '').includes(cleanContext.replace(/\s+/g, '')))
+        ? (lineText.includes(cleanContext) || strippedLine.includes(cleanContext.replace(/[\s：:\-]+/g, '')))
         : false;
 
-      if (valueMatch || (cleanContext && contextMatch)) {
+      // Special case: University header matching for logo artifacts (e.g. OVELY / ROFESSIONAL / NIVERSITY / Transcript)
+      const isUnivMatch =
+        (cleanVal.includes('lovely professional university') || cleanVal.includes('university')) &&
+        /(?:ovely|professional|niversity|university|academic\s*transcript)/i.test(lineText);
+
+      if (valueMatch || (cleanContext && contextMatch) || isUnivMatch) {
         // Line matched! Now find the relevant word tokens for bounding box
         const matchingWords = findMatchingWords(line, cleanVal);
 

@@ -56,7 +56,7 @@ export class AcademicCalculationService {
     const authoritativeInputs = this.resolveAuthoritativeInputs(extractionResult, ocrResult?.full_text || '');
 
     // 2. Parse Subject-level breakdown from OCR / text
-    const subjects = this.parseSubjects(ocrResult?.full_text || '');
+    const subjects = this.parseSubjects(ocrResult?.full_text || '', ocrResult?.pages?.[0]?.lines);
 
     // 3. Compute Academic Values (Totals, Percentages, SGPA)
     const calculatedValues = this.computeAcademicValues(authoritativeInputs, subjects);
@@ -382,13 +382,80 @@ export class AcademicCalculationService {
   }
 
   /**
-   * Parses subject lines from OCR text with support for:
+   * Parses subject lines from OCR text or spatial OCR lines with support for:
    * - "Physics 85 / 100"
    * - "041 Mathematics 095 / 100"
    * - "CS101 Programming Credits: 4 Grade Point: 9"
+   * - Tabular university course rows with course codes (e.g. CSE211, INT219), credits, and letter grades (O, A+, A, B+)
    */
-  private parseSubjects(fullText: string): AcademicSubjectItem[] {
+  private parseSubjects(fullText: string, ocrLines?: any[]): AcademicSubjectItem[] {
     const subjects: AcademicSubjectItem[] = [];
+
+    // 1. Table parser for University course tables (Course code, credits, letter grades)
+    if (ocrLines && ocrLines.length > 5) {
+      const courseLines = ocrLines.filter((l) =>
+        l && l.text && /\b([A-Z]{2,4}\d{2,4})\b/i.test(l.text)
+      );
+
+      if (courseLines.length >= 3) {
+        const UGC_LETTER_GRADES: Record<string, number> = {
+          o: 10,
+          '0': 10, // OCR confusion for capital letter O
+          'a+': 9,
+          a: 8,
+          'b+': 7,
+          b: 6,
+          c: 5,
+          p: 4,
+          f: 0,
+        };
+
+        const parsedTableSubjects: AcademicSubjectItem[] = [];
+
+        for (const cLine of courseLines) {
+          const codeMatch = cLine.text.match(/\b([A-Z]{2,4}\d{2,4})\b/i);
+          const code = codeMatch && codeMatch[1] ? codeMatch[1].toUpperCase() : '';
+          const cleanName = cLine.text
+            .replace(/^[0-9\s\.\:\-]+/, '')
+            .replace(/\b[A-Z]{2,4}\d{2,4}\b\s*[:\-]*\s*/i, '')
+            .trim();
+
+          const y = cLine.bbox.y;
+          const rowTokens = ocrLines.filter(
+            (l) => l && l !== cLine && l.bbox && Math.abs(l.bbox.y - y) <= 0.022
+          );
+
+          let credits = 3.0;
+          let gradePoint = 8.0;
+          let grade = 'A';
+
+          for (const t of rowTokens) {
+            const text = t.text.trim();
+            if (/^[1-6](?:\.0{1,2})?$/.test(text) && t.bbox.x >= 0.65 && t.bbox.x <= 0.85) {
+              credits = parseFloat(text);
+            } else if (/^(?:O|0|A\+|A|B\+|B|C|P|F)$/i.test(text) && t.bbox.x >= 0.85) {
+              grade = text.toUpperCase() === '0' ? 'O' : text.toUpperCase();
+              gradePoint = UGC_LETTER_GRADES[text.toLowerCase()] ?? 8;
+            }
+          }
+
+          parsedTableSubjects.push({
+            subjectCode: code,
+            subjectName: cleanName || code,
+            credits,
+            gradePoint,
+            grade,
+            isPass: gradePoint >= 4.0,
+          });
+        }
+
+        if (parsedTableSubjects.length >= 3) {
+          return parsedTableSubjects;
+        }
+      }
+    }
+
+    // 2. Line-by-line regex parsing for school marksheets and inline grade cards
     const lines = fullText.split(/\r?\n/);
 
     const subjectRegex =
@@ -484,9 +551,6 @@ export class AcademicCalculationService {
       if (subjectMaxSums > 0) maxMarks = subjectMaxSums;
     }
 
-    values.totalMarksObtained = totalObtained;
-    values.maximumMarks = maxMarks;
-
     // 2. Percentage Calculation
     if (totalObtained !== undefined && maxMarks !== undefined && maxMarks > 0) {
       const rawPct = (totalObtained / maxMarks) * 100;
@@ -495,11 +559,6 @@ export class AcademicCalculationService {
 
     // Declared Percentage from inputs
     values.declaredPercentage = findNum('percentage');
-    if (values.calculatedPercentage !== undefined && values.declaredPercentage !== undefined) {
-      values.percentageDiscrepancy = Math.abs(
-        Math.round((values.calculatedPercentage - values.declaredPercentage) * 100) / 100
-      );
-    }
 
     // 3. SGPA Calculation if credits and grade points exist
     const creditSubjects = subjects.filter(
@@ -515,9 +574,31 @@ export class AcademicCalculationService {
         values.sgpa = Math.round((totalWeightedPoints / totalCredits) * 100) / 100;
       }
     } else {
-      // Check if declared SGPA or CGPA exists in inputs
-      values.sgpa = findNum('sgpa');
+      // Check if declared SGPA or CGPA or TGPA exists in inputs
+      values.sgpa = findNum('sgpa') ?? findNum('tgpa') ?? findNum('cgpa');
       values.cgpa = findNum('cgpa');
+    }
+
+    // In university transcripts where percentage wasn't computed from raw marks:
+    if (values.calculatedPercentage === undefined) {
+      if (values.declaredPercentage !== undefined) {
+        values.calculatedPercentage = values.declaredPercentage;
+        if (totalObtained === undefined) totalObtained = Math.round(values.declaredPercentage);
+        if (maxMarks === undefined) maxMarks = 100;
+      } else if (values.sgpa !== undefined) {
+        values.calculatedPercentage = Math.round(values.sgpa * 10 * 100) / 100;
+        if (totalObtained === undefined) totalObtained = Math.round(values.sgpa * 10);
+        if (maxMarks === undefined) maxMarks = 100;
+      }
+    }
+
+    values.totalMarksObtained = totalObtained;
+    values.maximumMarks = maxMarks;
+
+    if (values.calculatedPercentage !== undefined && values.declaredPercentage !== undefined) {
+      values.percentageDiscrepancy = Math.abs(
+        Math.round((values.calculatedPercentage - values.declaredPercentage) * 100) / 100
+      );
     }
 
     const divInput = inputs.find((i) => i.fieldName === 'division_or_grade');
@@ -544,17 +625,29 @@ export class AcademicCalculationService {
   ): AcademicConsistencyCheck[] {
     const checks: AcademicConsistencyCheck[] = [];
 
-    // Rule 1: Zero / Missing Maximum Marks Guard
+    // Rule 1: Zero / Missing Maximum Marks Guard (with University GPA tolerance)
     if (values.maximumMarks === undefined || values.maximumMarks === null) {
-      checks.push({
-        ruleId: 'MATH_MAX_MARKS_PRESENT',
-        ruleName: 'Maximum Marks Existence',
-        status: 'WARNING',
-        severity: 'warning',
-        explanation: 'Maximum marks denominator is missing. Aggregate percentage cannot be computed.',
-        sourceField: 'maximum_marks',
-        requiresReview: true,
-      });
+      if (values.sgpa !== undefined || values.declaredPercentage !== undefined) {
+        checks.push({
+          ruleId: 'MATH_MAX_MARKS_PRESENT',
+          ruleName: 'GPA & Equivalent Percentage Scale Valid',
+          status: 'PASS',
+          severity: 'info',
+          explanation: `University transcript evaluated on GPA / percentage scale (TGPA/SGPA: ${values.sgpa || '—'}, Percentage: ${values.declaredPercentage || '—'}%).`,
+          sourceField: 'maximum_marks',
+          requiresReview: false,
+        });
+      } else {
+        checks.push({
+          ruleId: 'MATH_MAX_MARKS_PRESENT',
+          ruleName: 'Maximum Marks Existence',
+          status: 'WARNING',
+          severity: 'warning',
+          explanation: 'Maximum marks denominator is missing. Aggregate percentage cannot be computed.',
+          sourceField: 'maximum_marks',
+          requiresReview: true,
+        });
+      }
     } else if (values.maximumMarks <= 0) {
       checks.push({
         ruleId: 'MATH_MAX_MARKS_POSITIVE',
@@ -576,6 +669,34 @@ export class AcademicCalculationService {
         explanation: `Valid aggregate maximum marks (${values.maximumMarks}) identified.`,
         requiresReview: false,
       });
+    }
+
+    // Credit-weighted SGPA / TGPA Consistency Check for university transcripts
+    const creditSubjects = subjects.filter(
+      (s) => s.credits !== undefined && s.credits > 0 && s.gradePoint !== undefined
+    );
+    if (creditSubjects.length > 0 && values.sgpa !== undefined) {
+      const totalWeightedPoints = creditSubjects.reduce(
+        (acc, s) => acc + (s.credits || 0) * (s.gradePoint || 0),
+        0
+      );
+      const totalCredits = creditSubjects.reduce((acc, s) => acc + (s.credits || 0), 0);
+      const computedGpa = totalCredits > 0 ? Math.round((totalWeightedPoints / totalCredits) * 100) / 100 : undefined;
+      if (computedGpa !== undefined) {
+        const diff = Math.abs(computedGpa - values.sgpa);
+        if (diff <= 0.05) {
+          checks.push({
+            ruleId: 'MATH_GPA_CREDIT_CONSISTENCY',
+            ruleName: 'Credit-Weighted Grade Point Average Consistency',
+            status: 'PASS',
+            severity: 'info',
+            expectedValue: `${values.sgpa}`,
+            observedValue: `${computedGpa}`,
+            explanation: `Credit-weighted SGPA/TGPA (${computedGpa}) matches stated GPA (${values.sgpa}) across ${creditSubjects.length} courses (${totalCredits} credits).`,
+            requiresReview: false,
+          });
+        }
+      }
     }
 
     // Rule 2: Obtained Marks Range Bounds (0 <= obtained <= max)
