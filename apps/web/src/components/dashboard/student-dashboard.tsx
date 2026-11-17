@@ -20,11 +20,13 @@ import {
   FileCheck,
   ChevronRight,
   ExternalLink,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentAccess } from '../../hooks/use-documents';
 import { useResubmitDocument } from '../../hooks/use-review';
 import { useRecommendations } from '../../hooks/use-recommendations';
+import { useApplications } from '../../hooks/use-applications';
 import { DocumentStatusBadge } from '../documents/document-status-badge';
 import { ClassificationBadge } from '../documents/classification-badge';
 import { VerificationStatusBadge } from '../verification/verification-status-badge';
@@ -70,6 +72,8 @@ export function StudentDashboard({
   const accessMutation = useDocumentAccess();
   const resubmitMutation = useResubmitDocument();
   const { recommendations, isLoading: isRecsLoading } = useRecommendations({ limit: 3 });
+  const { data: appsData } = useApplications();
+  const applications = appsData?.applications || [];
 
   const [resubmittingDoc, setResubmittingDoc] = useState<DocumentItem | null>(null);
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
@@ -334,6 +338,84 @@ export function StudentDashboard({
           </div>
         </CardContent>
       </Card>
+
+      {/* Applied Scholarships Status Alert Card */}
+      {applications.length > 0 && (
+        <Card className="border-slate-200/90 shadow-xs bg-gradient-to-r from-slate-900 to-indigo-950 text-white overflow-hidden rounded-2xl">
+          <CardHeader className="py-3.5 px-5 border-b border-slate-800 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-amber-400/20 text-amber-300">
+                <Award className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>My Scholarship Applications</span>
+                  <Badge className="bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 text-[10px] font-semibold">
+                    {applications.length} Active
+                  </Badge>
+                </CardTitle>
+              </div>
+            </div>
+            <Link
+              href="/applications"
+              className="text-xs text-indigo-300 hover:text-white font-semibold flex items-center gap-1 transition-colors"
+            >
+              <span>View Application Status Desk</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {applications.slice(0, 2).map((app: any) => {
+                const isAwarded = app.status === 'AWARDED';
+                const grantVal = app.awardedAmount || app.grantAmount || app.scholarshipId?.grantAmount || 0;
+                return (
+                  <div
+                    key={app.id || app._id}
+                    className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between gap-3 hover:border-slate-600 transition-colors"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] font-bold text-indigo-300 bg-indigo-950/80 border border-indigo-700/60 px-1.5 py-0.5 rounded">
+                          {app.applicationNumber}
+                        </span>
+                        <Badge
+                          className={`text-[10px] font-bold ${
+                            isAwarded
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-amber-600 text-white'
+                          }`}
+                        >
+                          {isAwarded ? 'Awarded' : 'Under Review'}
+                        </Badge>
+                      </div>
+                      <h4 className="text-xs font-bold text-white truncate">
+                        {app.scholarshipName || app.scholarshipId?.name || 'Scholarship Scheme'}
+                      </h4>
+                      <p className="text-[11px] text-slate-300">
+                        Benefit:{' '}
+                        <span className="font-bold font-mono text-emerald-400">
+                          ₹{grantVal.toLocaleString('en-IN')}
+                        </span>
+                      </p>
+                    </div>
+
+                    <Link href="/applications">
+                      <Button
+                        size="sm"
+                        className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold gap-1 shrink-0"
+                      >
+                        <span>Status</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Button>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Two Column Layout: Document Intake Checklist & Top Recommendations Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

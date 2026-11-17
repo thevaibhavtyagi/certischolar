@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useScholarships } from '../../hooks/use-scholarships';
 import { useSubmitApplication, usePreCheckEligibility, useApplications } from '../../hooks/use-applications';
@@ -16,7 +17,7 @@ import {
   Building,
   Sparkles,
   Users,
-  Check,
+  ArrowRight,
 } from 'lucide-react';
 import type { ScholarshipItem, EvaluationResultItem } from '@certischolar/shared';
 
@@ -222,14 +223,17 @@ export function ScholarshipCatalog() {
                   </Button>
 
                   {isAlreadyApplied ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 text-xs border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold cursor-default"
-                      disabled
-                    >
-                      <Check className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Already Applied
-                    </Button>
+                    <Link href="/applications" className="flex-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full text-xs border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-semibold flex items-center justify-center gap-1 shadow-2xs"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Applied • View Status</span>
+                        <ArrowRight className="w-3 h-3 ml-0.5 text-emerald-600" />
+                      </Button>
+                    </Link>
                   ) : (
                     <Button
                       size="sm"

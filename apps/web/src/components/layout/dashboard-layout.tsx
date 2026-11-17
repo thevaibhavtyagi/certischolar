@@ -23,6 +23,7 @@ import {
   Sparkles,
   History,
   BarChart3,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
@@ -64,6 +65,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       title: 'Intake Dashboard',
       href: '/dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      title: 'My Applications',
+      href: '/applications',
+      icon: ClipboardList,
+      badge: 'Status',
     },
     {
       title: 'Timeline & Status',

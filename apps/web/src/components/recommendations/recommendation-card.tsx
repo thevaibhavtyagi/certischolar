@@ -257,7 +257,15 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
           </button>
 
           {/* Primary Action Button */}
-          {safeNextAction.actionType === 'APPLY_NOW' ? (
+          {recommendationCategory === 'ALREADY_APPLIED' ? (
+            <a
+              href="/applications"
+              className="flex-1 rounded-lg bg-emerald-50 border border-emerald-200 py-2 px-3 text-center text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 flex items-center justify-center gap-1 shadow-2xs"
+            >
+              <span>Track Application Status</span>
+              <span>&rarr;</span>
+            </a>
+          ) : safeNextAction.actionType === 'APPLY_NOW' ? (
             <button
               type="button"
               onClick={() => onApply?.(scholarshipCode)}
