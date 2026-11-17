@@ -34,14 +34,17 @@ export function findSpatialMatch(
       const lineText = line.text?.toLowerCase() || '';
 
       // Match condition: exact token match for short values (<= 2 chars, e.g. 'A', '3', '80') or substring match for longer values
+      // Also handles whitespace variations from OCR word segmentation
       const valueMatch =
         cleanVal.length <= 2
           ? (line.words?.some((w) => w.text.toLowerCase() === cleanVal) ?? lineText.split(/\s+/).includes(cleanVal))
-          : lineText.includes(cleanVal);
+          : (lineText.includes(cleanVal) || lineText.replace(/\s+/g, '').includes(cleanVal.replace(/\s+/g, '')));
 
-      const contextMatch = cleanContext ? lineText.includes(cleanContext) : false;
+      const contextMatch = cleanContext
+        ? (lineText.includes(cleanContext) || lineText.replace(/\s+/g, '').includes(cleanContext.replace(/\s+/g, '')))
+        : false;
 
-      if (valueMatch || (cleanContext && contextMatch && (cleanVal.length <= 2 ? lineText.split(/\s+/).includes(cleanVal) : lineText.includes(cleanVal)))) {
+      if (valueMatch || (cleanContext && contextMatch)) {
         // Line matched! Now find the relevant word tokens for bounding box
         const matchingWords = findMatchingWords(line, cleanVal);
 

@@ -204,6 +204,111 @@ describe('Module M4: FieldExtractorService', () => {
     expect(rollField?.validationStatus).toBe('invalid');
   });
 
+  it('should cleanly extract real CBSE Class 10 marksheet with subject table and OCR variations', () => {
+    const fullText = `
+      036645
+      CENTRAL BOARD OF SECONDARYEDUCATION
+      MARKS STATEMENT CUM CERTIFICATE
+      SECONDARYSCHOOL EXAMINATION, 2022
+      VAIBHAV TYAGI
+      This is to certify that
+      25181418
+      Roi! No.
+      SUDHA TYAGI
+      Mother's Name
+      RAJNESH TYAGI
+      Father's Name
+      MARKS OBTAINED
+      SUB. SUBJECT THEORY IA/T.PR. TOTAL TOTAL(INWORDS) GRADE
+      184 ENGLISHLNG & LIT. 053 018 071 SEVENTY ONE C1
+      002 HINDICOURSE-A 063 017 080 EIGHTY B2
+      041 MATHEMATICS STANDARD 027 019 046 FORTY SIX D1
+      086 SCIENCE 034 018 052 FIFTY TWO C2
+      087 SOCIAL SCIENCE 062 018 080 EIGHTY B2
+      402 INFORMATION TECHNOLOGY 023 048 071 SEVENTY ONE C1
+      Result PASS
+    `;
+
+    const pages = [
+      {
+        page_number: 1,
+        width: 1000,
+        height: 1400,
+        text: fullText,
+        lines: [
+          { text: 'CENTRAL BOARD OF SECONDARYEDUCATION', confidence: 0.99, bbox: { x: 0.21, y: 0.16, width: 0.55, height: 0.02 } },
+          { text: 'SECONDARYSCHOOL EXAMINATION, 2022', confidence: 0.99, bbox: { x: 0.28, y: 0.24, width: 0.41, height: 0.02 } },
+          { text: 'VAIBHAV TYAGI', confidence: 0.99, bbox: { x: 0.24, y: 0.28, width: 0.12, height: 0.015 } },
+          { text: 'This is to certify that', confidence: 0.99, bbox: { x: 0.06, y: 0.29, width: 0.11, height: 0.012 } },
+          { text: '25181418', confidence: 0.99, bbox: { x: 0.15, y: 0.32, width: 0.06, height: 0.012 } },
+          { text: 'Roi! No.', confidence: 0.99, bbox: { x: 0.07, y: 0.32, width: 0.04, height: 0.012 } },
+          { text: 'TOTALTOTAL', confidence: 0.99, bbox: { x: 0.61, y: 0.55, width: 0.10, height: 0.015 } },
+          // Subject lines with spatial total marks at x=0.628
+          { text: '184', bbox: { x: 0.09, y: 0.58, width: 0.02, height: 0.01 } },
+          { text: '053', bbox: { x: 0.48, y: 0.58, width: 0.02, height: 0.01 } },
+          { text: '018', bbox: { x: 0.55, y: 0.58, width: 0.02, height: 0.01 } },
+          { text: '071', bbox: { x: 0.628, y: 0.58, width: 0.02, height: 0.01 } },
+          { text: '002', bbox: { x: 0.09, y: 0.60, width: 0.02, height: 0.01 } },
+          { text: '063', bbox: { x: 0.48, y: 0.60, width: 0.02, height: 0.01 } },
+          { text: '017', bbox: { x: 0.55, y: 0.60, width: 0.02, height: 0.01 } },
+          { text: '080', bbox: { x: 0.628, y: 0.60, width: 0.02, height: 0.01 } },
+          { text: '041', bbox: { x: 0.09, y: 0.62, width: 0.02, height: 0.01 } },
+          { text: '027', bbox: { x: 0.48, y: 0.62, width: 0.02, height: 0.01 } },
+          { text: '019', bbox: { x: 0.55, y: 0.62, width: 0.02, height: 0.01 } },
+          { text: '046', bbox: { x: 0.628, y: 0.62, width: 0.02, height: 0.01 } },
+          { text: '086', bbox: { x: 0.09, y: 0.64, width: 0.02, height: 0.01 } },
+          { text: '034', bbox: { x: 0.48, y: 0.64, width: 0.02, height: 0.01 } },
+          { text: '018', bbox: { x: 0.55, y: 0.64, width: 0.02, height: 0.01 } },
+          { text: '052', bbox: { x: 0.628, y: 0.64, width: 0.02, height: 0.01 } },
+          { text: '087', bbox: { x: 0.09, y: 0.67, width: 0.02, height: 0.01 } },
+          { text: '062', bbox: { x: 0.48, y: 0.67, width: 0.02, height: 0.01 } },
+          { text: '018', bbox: { x: 0.55, y: 0.67, width: 0.02, height: 0.01 } },
+          { text: '080', bbox: { x: 0.628, y: 0.67, width: 0.02, height: 0.01 } },
+          { text: '402', bbox: { x: 0.08, y: 0.73, width: 0.02, height: 0.01 } },
+          { text: '023', bbox: { x: 0.48, y: 0.73, width: 0.02, height: 0.01 } },
+          { text: '048', bbox: { x: 0.55, y: 0.73, width: 0.02, height: 0.01 } },
+          { text: '071', bbox: { x: 0.628, y: 0.73, width: 0.02, height: 0.01 } },
+          { text: 'Result PASS', confidence: 0.99, bbox: { x: 0.55, y: 0.80, width: 0.15, height: 0.02 } },
+        ],
+      },
+    ];
+
+    const outcome = fieldExtractorService.extract({
+      fullText,
+      pages: pages as any,
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+    });
+
+    expect(outcome.detectedCategory).toBe(DocumentCategory.ACADEMIC_MARKSHEET);
+    expect(outcome.missingRequiredCount).toBe(0);
+    expect(outcome.validationWarnings).toHaveLength(0);
+
+    const nameField = outcome.fields.find((f) => f.fieldName === 'candidate_name');
+    expect(nameField?.value).toBe('VAIBHAV TYAGI');
+    expect(nameField?.confidence).toBeGreaterThanOrEqual(0.85);
+
+    const rollField = outcome.fields.find((f) => f.fieldName === 'roll_number');
+    expect(rollField?.value).toBe('25181418');
+
+    const boardField = outcome.fields.find((f) => f.fieldName === 'institution_name');
+    expect(boardField?.value).toBe('CENTRAL BOARD OF SECONDARY EDUCATION');
+
+    const yearField = outcome.fields.find((f) => f.fieldName === 'examination_year');
+    expect(yearField?.value).toBe(2022);
+
+    const totalField = outcome.fields.find((f) => f.fieldName === 'total_marks_obtained');
+    expect(totalField?.value).toBe(400);
+
+    const maxField = outcome.fields.find((f) => f.fieldName === 'maximum_marks');
+    expect(maxField?.value).toBe(600);
+
+    const pctField = outcome.fields.find((f) => f.fieldName === 'percentage');
+    expect(pctField?.value).toBe(66.67);
+
+    const gradeField = outcome.fields.find((f) => f.fieldName === 'division_or_grade');
+    expect(gradeField?.value).toBe('PASS');
+  });
+
   it('should route unknown/unsupported documents immediately to review', () => {
     const fullText = 'Random unstructured text with no recognizable document headers.';
     const outcome = fieldExtractorService.extract({
