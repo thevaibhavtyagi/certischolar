@@ -16,16 +16,29 @@ export function useTimeline(initialParams?: QueryTimelineInput) {
   // Active filter category
   const [activeCategory, setActiveCategory] = useState<string>(initialParams?.category || 'all');
 
+  // Stabilize primitive filter dependencies to prevent infinite re-render loops
+  const paramStudentId = initialParams?.studentId;
+  const paramApplicationId = initialParams?.applicationId;
+  const paramDocumentId = initialParams?.documentId;
+  const paramLimit = initialParams?.limit;
+
   const fetchTimeline = useCallback(
     async (params?: QueryTimelineInput) => {
       setIsLoading(true);
       setError(null);
       try {
+        const targetCategory =
+          params?.category ?? (activeCategory !== 'all' ? activeCategory : undefined);
+
         const mergedParams: QueryTimelineInput = {
-          ...initialParams,
+          studentId: paramStudentId,
+          applicationId: paramApplicationId,
+          documentId: paramDocumentId,
+          limit: paramLimit,
           ...params,
-          category: (params?.category || activeCategory) as any,
+          category: targetCategory as any,
         };
+
         const data = await timelineService.getTimeline(mergedParams);
         setEvents(data.events || []);
         setTotal(data.total || 0);
@@ -36,7 +49,7 @@ export function useTimeline(initialParams?: QueryTimelineInput) {
         setIsLoading(false);
       }
     },
-    [initialParams, activeCategory]
+    [paramStudentId, paramApplicationId, paramDocumentId, paramLimit, activeCategory]
   );
 
   useEffect(() => {
@@ -45,7 +58,6 @@ export function useTimeline(initialParams?: QueryTimelineInput) {
 
   const handleCategoryChange = (category: string) => {
     setActiveCategory(category);
-    fetchTimeline({ category: category as any });
   };
 
   return {

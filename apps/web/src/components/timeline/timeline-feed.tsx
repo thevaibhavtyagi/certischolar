@@ -29,6 +29,15 @@ export function TimelineFeed({
   documentId,
   showStagesSummary = true,
 }: TimelineFeedProps) {
+  const timelineParams = React.useMemo(
+    () => ({
+      studentId,
+      applicationId,
+      documentId,
+    }),
+    [studentId, applicationId, documentId]
+  );
+
   const {
     events,
     total,
@@ -38,11 +47,7 @@ export function TimelineFeed({
     activeCategory,
     handleCategoryChange,
     refetch,
-  } = useTimeline({
-    studentId,
-    applicationId,
-    documentId,
-  });
+  } = useTimeline(timelineParams);
 
   const categories = [
     { id: 'all', label: 'All Activity', icon: Layers },
