@@ -15,6 +15,12 @@ import {
   ChevronRight,
   UserCheck,
   Sparkles,
+  Building2,
+  Award,
+  GraduationCap,
+  Cpu,
+  Database,
+  Server,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../hooks/use-auth';
@@ -22,6 +28,7 @@ import { authService } from '../../services/auth.service';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Badge } from '../ui/badge';
 import { UserRole } from '../../types';
 
 interface AuthContainerProps {
@@ -68,7 +75,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Sync mode and invite query params
+  // Pre-fill demo role if supplied in URL query (e.g., /login?role=officer)
   useEffect(() => {
     const qMode = searchParams.get('mode');
     if (qMode === 'register' || qMode === 'login' || qMode === 'forgot') {
@@ -79,6 +86,23 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
       setInviteCode(qInvite);
       setShowInviteInput(true);
       verifyCode(qInvite);
+    }
+
+    const qRole = searchParams.get('role');
+    if (qRole) {
+      if (qRole === 'student') {
+        setEmail('student@certischolar.com');
+        setPassword('Password123!');
+      } else if (qRole === 'officer') {
+        setEmail('officer@certischolar.com');
+        setPassword('Password123!');
+      } else if (qRole === 'scholarship') {
+        setEmail('scholarship@certischolar.com');
+        setPassword('Password123!');
+      } else if (qRole === 'admin') {
+        setEmail('admin@certischolar.com');
+        setPassword('Password123!');
+      }
     }
   }, [searchParams]);
 
@@ -312,45 +336,45 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-slate-950 font-sans selection:bg-indigo-500/10 text-slate-900 dark:text-slate-100">
-      {/* Top Header / Clean Minimalist Branding */}
-      <header className="w-full px-6 py-5 flex items-center justify-between max-w-5xl mx-auto">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-white flex items-center justify-center text-white dark:text-slate-950 shadow-sm transition-transform group-hover:scale-105">
-            <ShieldCheck className="w-5 h-5 text-emerald-400 dark:text-emerald-600" />
-          </div>
-          <div>
-            <span className="font-semibold text-base tracking-tight text-slate-900 dark:text-white">
-              CertiScholar
-            </span>
-            <span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400 -mt-0.5">
-              Autonomous Verification &amp; Scholarship Platform
-            </span>
-          </div>
-        </Link>
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-50 dark:bg-slate-950 font-sans selection:bg-emerald-500 selection:text-white">
+      {/* ===================================================================== */}
+      {/* LEFT PANE: HIGH-ASSURANCE AUTHENTICATION CONSOLE (5 COLS)             */}
+      {/* ===================================================================== */}
+      <div className="lg:col-span-5 xl:col-span-5 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between p-6 sm:p-10 lg:p-12 z-10 shadow-sm">
+        {/* Brand & GovTech Badge */}
+        <div>
+          <div className="flex items-center justify-between mb-8">
+            <Link href="/" className="flex items-center gap-3 group">
+              <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-700 text-white rounded-xl shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">
+                  Certi<span className="text-emerald-600">Scholar</span>
+                </span>
+                <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Verification Console
+                </span>
+              </div>
+            </Link>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span className="hidden sm:inline">Academic Defense Dual-Stack</span>
-          <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-            Track J (Node.js + Python)
-          </span>
-        </div>
-      </header>
+            <Link href="/">
+              <Button variant="ghost" size="sm" className="text-xs text-slate-500 hover:text-slate-900 font-semibold">
+                Back to Home
+              </Button>
+            </Link>
+          </div>
 
-      {/* Main Centered Minimalist Card */}
-      <main className="flex-1 flex items-center justify-center px-4 py-6">
-        <div className="w-full max-w-[430px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_4px_24px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.25)] p-7 transition-all">
-          
-          {/* Top Segmented Tab Switcher */}
+          {/* Mode Switcher Segmented Control */}
           {mode !== 'forgot' && (
-            <div className="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-6">
+            <div className="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-6 border border-slate-200/80 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   clearErrors();
                 }}
-                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
                   mode === 'login'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
@@ -364,7 +388,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                   setMode('register');
                   clearErrors();
                 }}
-                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
                   mode === 'register'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
@@ -375,40 +399,40 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
             </div>
           )}
 
-          {/* Card Header Title */}
-          <div className="mb-5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              {mode === 'login' && 'Sign In to CertiScholar'}
-              {mode === 'register' && 'Student Desk Registration'}
-              {mode === 'forgot' && 'Reset your password'}
+          {/* Form Header */}
+          <div className="mb-6">
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+              {mode === 'login' && 'Sign In to Workspace'}
+              {mode === 'register' && 'Student Intake Registration'}
+              {mode === 'forgot' && 'Account Recovery'}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {mode === 'login' && 'Access your role dashboard, documents, or scholarship decisions.'}
-              {mode === 'register' && 'Open student intake. Officer roles require an institutional invite.'}
-              {mode === 'forgot' && 'Enter your registered email to receive recovery instructions.'}
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              {mode === 'login' && 'Access student intake, verification audit queue, or scholarship adjudication.'}
+              {mode === 'register' && 'Register your student applicant profile. Institutional staff require an invite code.'}
+              {mode === 'forgot' && 'Enter your institutional email to dispatch a secure recovery token.'}
             </p>
           </div>
 
-          {/* Global Alert Notification */}
+          {/* Error Message Notification */}
           {errorMessage && (
-            <div className="mb-5 flex items-start gap-2.5 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs animate-in fade-in duration-200">
+            <div className="mb-6 flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs animate-in fade-in duration-200">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-              <div className="flex-1 leading-relaxed">{errorMessage}</div>
+              <div className="flex-1 leading-relaxed font-medium">{errorMessage}</div>
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* MODE: LOGIN                                                               */}
-          {/* ========================================================================= */}
+          {/* ================================================================= */}
+          {/* MODE: LOGIN                                                       */}
+          {/* ================================================================= */}
           {mode === 'login' && (
-            <div className="space-y-4">
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+            <div className="space-y-5">
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <Label htmlFor="login-email" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Institutional Email
                   </Label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                     <Input
                       id="login-email"
                       type="email"
@@ -416,14 +440,14 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@certischolar.com"
                       required
-                      className="h-10 pl-9 pr-3 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                      className="h-11 pl-10 pr-3 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="login-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="login-password" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Password
                     </Label>
                     <button
@@ -432,13 +456,13 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                         setMode('forgot');
                         clearErrors();
                       }}
-                      className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 transition-colors"
                     >
                       Forgot password?
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                     <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
@@ -446,12 +470,12 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       required
-                      className="h-10 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                      className="h-11 pl-10 pr-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -461,82 +485,134 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-10 mt-1 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
+                  className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/20"
                 >
                   {isLoading ? (
                     <span className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Signing in...
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Authenticating...
                     </span>
                   ) : (
-                    'Sign In'
+                    'Sign In to Console'
                   )}
                 </Button>
               </form>
 
-              {/* 1-Click Demo Logins for Evaluator Convenience */}
+              {/* Elevated 1-Click Role Workspace Login Cards */}
               <div className="pt-2">
                 <div className="relative flex py-2 items-center">
                   <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-                  <span className="flex-shrink mx-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-indigo-500" /> 1-Click Quick Demo Sign In
+                  <span className="flex-shrink mx-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> 1-Click Role Test Accounts
                   </span>
                   <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 mt-1">
+                <div className="grid grid-cols-2 gap-2.5 mt-2">
+                  {/* Student */}
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={() => handleInstantLogin('student')}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                    className="p-3 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-emerald-50/60 hover:border-emerald-300 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-all group"
                   >
-                    <span>🎓</span>
-                    <span>Student Desk</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-800">
+                        <GraduationCap className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                        Applicant
+                      </span>
+                    </div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">
+                      Student Desk
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      Uploads &amp; Track Status
+                    </div>
                   </button>
 
+                  {/* Officer */}
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={() => handleInstantLogin('officer')}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                    className="p-3 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-amber-50/60 hover:border-amber-300 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-all group"
                   >
-                    <span>🛡️</span>
-                    <span>Verification Officer</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="p-1.5 rounded-lg bg-amber-100 text-amber-800">
+                        <UserCheck className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                        Reviewer
+                      </span>
+                    </div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">
+                      Verification Officer
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      OCR Audit &amp; Correction
+                    </div>
                   </button>
 
+                  {/* Scholarship */}
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={() => handleInstantLogin('scholarship')}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                    className="p-3 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-blue-50/60 hover:border-blue-300 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-all group"
                   >
-                    <span>📜</span>
-                    <span>Scholarship Officer</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="p-1.5 rounded-lg bg-blue-100 text-blue-800">
+                        <Award className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                        Committee
+                      </span>
+                    </div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">
+                      Scholarship Officer
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      Award &amp; Eligibility
+                    </div>
                   </button>
 
+                  {/* Admin */}
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={() => handleInstantLogin('admin')}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all hover:border-slate-300 active:scale-[0.98]"
+                    className="p-3 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 hover:bg-purple-50/60 hover:border-purple-300 dark:bg-slate-800/60 dark:hover:bg-slate-800 transition-all group"
                   >
-                    <span>⚙️</span>
-                    <span>Administrator</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="p-1.5 rounded-lg bg-purple-100 text-purple-800">
+                        <Cpu className="w-4 h-4" />
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                        Root Ops
+                      </span>
+                    </div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">
+                      Administrator
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      Queues &amp; System Health
+                    </div>
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* MODE: REGISTER                                                            */}
-          {/* ========================================================================= */}
+          {/* ================================================================= */}
+          {/* MODE: REGISTER                                                    */}
+          {/* ================================================================= */}
           {mode === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+            <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-first-name" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <Label htmlFor="reg-first-name" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     First Name
                   </Label>
                   <Input
@@ -544,13 +620,13 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Aarav"
+                    placeholder="Vaibhav"
                     required
-                    className="h-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className="h-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-last-name" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <Label htmlFor="reg-last-name" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     Last Name
                   </Label>
                   <Input
@@ -558,37 +634,37 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Sharma"
+                    placeholder="Tyagi"
                     required
-                    className="h-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className="h-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="reg-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <Label htmlFor="reg-email" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Email Address
                 </Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                   <Input
                     id="reg-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@student.edu"
+                    placeholder="student@university.edu"
                     required
-                    className="h-9 pl-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className="h-10 pl-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="reg-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <Label htmlFor="reg-password" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Password
                 </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                   <Input
                     id="reg-password"
                     type={showPassword ? 'text' : 'password'}
@@ -596,12 +672,12 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 8 characters"
                     required
-                    className="h-9 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className="h-10 pl-10 pr-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -609,11 +685,11 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="reg-confirm-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <Label htmlFor="reg-confirm-password" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   Confirm Password
                 </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                   <Input
                     id="reg-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
@@ -621,38 +697,38 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-type password"
                     required
-                    className="h-9 pl-9 pr-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                    className="h-10 pl-10 pr-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
-              {/* Minimalist Officer Invitation Disclosure */}
+              {/* Officer Invitation Code Drawer */}
               <div className="pt-1">
                 {!showInviteInput ? (
                   <button
                     type="button"
                     onClick={() => setShowInviteInput(true)}
-                    className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition-colors"
+                    className="text-xs font-semibold text-slate-600 hover:text-emerald-700 dark:text-slate-400 flex items-center gap-1.5 transition-colors"
                   >
-                    <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
+                    <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Institutional Staff? Enter Invitation Code</span>
-                    <ChevronRight className="w-3 h-3" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-2">
+                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="invite-code-input" className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        Officer Invitation Code
+                      <Label htmlFor="invite-code-input" className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        Staff Invitation Code
                       </Label>
                       {inviteVerification?.valid && (
-                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                           <Check className="w-3 h-3" /> Verified
                         </span>
                       )}
@@ -667,7 +743,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                           setInviteVerification(null);
                         }}
                         placeholder="INV-VO-CBSE2026"
-                        className="h-8 text-xs font-mono uppercase bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                        className="h-9 text-xs font-mono uppercase bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-800"
                       />
                       <Button
                         type="button"
@@ -675,15 +751,15 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                         variant="outline"
                         onClick={() => verifyCode(inviteCode)}
                         disabled={isVerifyingInvite || !inviteCode.trim()}
-                        className="h-8 px-2.5 text-xs text-slate-700 dark:text-slate-300"
+                        className="h-9 px-3 text-xs font-bold text-slate-700 dark:text-slate-300"
                       >
-                        {isVerifyingInvite ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Verify'}
+                        {isVerifyingInvite ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Verify'}
                       </Button>
                     </div>
 
                     {inviteVerification?.valid && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                        Authorized for role: <strong className="font-semibold">{inviteVerification.role?.replace('_', ' ')}</strong> ({inviteVerification.department})
+                      <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                        Authorized role: <strong className="font-bold">{inviteVerification.role?.replace('_', ' ')}</strong> ({inviteVerification.department})
                       </p>
                     )}
                   </div>
@@ -693,33 +769,33 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-10 mt-1 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
+                className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/20"
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     Creating account...
                   </span>
                 ) : (
-                  'Create Account'
+                  'Create Student Profile'
                 )}
               </Button>
             </form>
           )}
 
-          {/* ========================================================================= */}
-          {/* MODE: FORGOT PASSWORD                                                     */}
-          {/* ========================================================================= */}
+          {/* ================================================================= */}
+          {/* MODE: FORGOT PASSWORD                                             */}
+          {/* ================================================================= */}
           {mode === 'forgot' && (
             <div>
               {forgotStep === 'request' ? (
                 <form onSubmit={handleRequestReset} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="forgot-email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="forgot-email" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Registered Email
                     </Label>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                       <Input
                         id="forgot-email"
                         type="email"
@@ -727,7 +803,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="name@institution.edu"
                         required
-                        className="h-10 pl-9 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm focus-visible:ring-1 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+                        className="h-11 pl-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                       />
                     </div>
                   </div>
@@ -735,11 +811,11 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                   <Button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-10 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
+                    className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/20"
                   >
                     {isLoading ? (
                       <span className="flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                         Generating token...
                       </span>
                     ) : (
@@ -754,7 +830,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                         setMode('login');
                         clearErrors();
                       }}
-                      className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
                     >
                       Back to Sign In
                     </button>
@@ -763,18 +839,18 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
               ) : (
                 <form onSubmit={handleResetPassword} className="space-y-4">
                   {issuedResetToken && (
-                    <div className="p-3 bg-slate-50 dark:bg-slate-950/50 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1">
-                      <span className="text-[10px] uppercase font-semibold text-slate-500">
-                        Demo Environment Token
+                    <div className="p-3.5 bg-slate-100 dark:bg-slate-950/70 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                      <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                        Demo Environment Reset Token
                       </span>
-                      <div className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400 break-all select-all">
+                      <div className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 break-all select-all">
                         {issuedResetToken}
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="reset-token-input" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="reset-token-input" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Reset Token
                     </Label>
                     <Input
@@ -783,12 +859,12 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                       onChange={(e) => setResetToken(e.target.value)}
                       placeholder="Paste recovery token"
                       required
-                      className="h-10 font-mono text-xs rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40"
+                      className="h-10 font-mono text-xs rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="reset-new-password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="reset-new-password" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       New Password
                     </Label>
                     <Input
@@ -798,18 +874,18 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 8 characters"
                       required
-                      className="h-10 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-sm"
+                      className="h-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                     />
                   </div>
 
                   <Button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-10 rounded-lg bg-slate-900 hover:bg-black text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-medium text-xs transition-all shadow-sm"
+                    className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md shadow-emerald-600/20"
                   >
                     {isLoading ? (
                       <span className="flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                         Updating password...
                       </span>
                     ) : (
@@ -821,19 +897,132 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
             </div>
           )}
         </div>
-      </main>
 
-      {/* Minimalist Sub-Footer */}
-      <footer className="w-full px-6 py-4 border-t border-slate-200/60 dark:border-slate-800/60 bg-white/50 dark:bg-slate-950/50 backdrop-blur-sm">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <div>
-            CertiScholar Document Verification &amp; Explainable Scholarship Platform
+        {/* Console Security Sub-Footer */}
+        <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+          <span className="flex items-center gap-1 font-mono">
+            <Lock className="w-3.5 h-3.5 text-slate-400" /> AES-256 GCM Rest Encryption
+          </span>
+          <span className="font-mono text-emerald-600 font-bold">SHA-256 Ledger</span>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* RIGHT PANE: DEFENSE TELEMETRY & INSTITUTIONAL SOVEREIGNTY (7 COLS)    */}
+      {/* ===================================================================== */}
+      <div className="lg:col-span-7 xl:col-span-7 hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-gradient-to-br from-slate-950 via-[#0a1120] to-[#040813] text-white relative overflow-hidden">
+        {/* Soft Background Grid Glow */}
+        <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-emerald-500/10 blur-[120px] rounded-full pointer-events-none" />
+
+        {/* Top: Live Microservice Telemetry Strip */}
+        <div className="space-y-3 z-10">
+          <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-4">
+            <div className="flex items-center gap-2">
+              <Server className="w-4 h-4 text-emerald-400" />
+              <span className="font-bold text-slate-300 uppercase tracking-widest text-[11px]">
+                Live Platform Gateway Telemetry
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-400 font-mono text-[10px] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Cluster Status: Normal
+            </span>
           </div>
-          <div className="text-[11px] text-slate-400 dark:text-slate-500">
-            EduRev Track J • Enterprise Dual-Stack Architecture
+
+          <div className="grid grid-cols-4 gap-2.5 pt-1">
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div className="text-[10px] text-slate-400 font-mono">Core API :4000</div>
+              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ONLINE
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div className="text-[10px] text-slate-400 font-mono">Python OCR :8000</div>
+              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ONLINE
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div className="text-[10px] text-slate-400 font-mono">BullMQ Worker :6379</div>
+              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ACTIVE
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div className="text-[10px] text-slate-400 font-mono">ClamAV Quarantine</div>
+              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ENFORCED
+              </div>
+            </div>
           </div>
         </div>
-      </footer>
+
+        {/* Center: Mission & Live Inspection Snapshot */}
+        <div className="my-10 space-y-6 z-10 max-w-xl">
+          <div>
+            <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-3 py-1 mb-4">
+              National Credential Infrastructure
+            </Badge>
+            <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white leading-tight">
+              Anti-Fraud Academic Verification at National Scale
+            </h2>
+            <p className="mt-3 text-slate-400 text-sm leading-relaxed">
+              Every submitted marksheet, provisional transcript, and income certificate passes through spatial bounding-box OCR, mathematical marks recomputation, and issuing repository verification.
+            </p>
+          </div>
+
+          {/* Terminal Box: Live Verification Pipeline Events */}
+          <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 font-mono text-xs shadow-2xl space-y-2.5">
+            <div className="flex items-center justify-between text-[11px] text-slate-400 pb-2 border-b border-slate-800">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                Live Verification Pipeline Stream
+              </span>
+              <span className="text-slate-500">M1 to M7 Orchestration</span>
+            </div>
+
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-start gap-2 text-slate-300">
+                <span className="text-emerald-400 font-bold">M2/M6:</span>
+                <span>CBSE XII Marks Audit (Roll 25181418) → Aggregate 435/500 (87.00%) recomputed with 0.00% variance.</span>
+              </div>
+              <div className="flex items-start gap-2 text-slate-300">
+                <span className="text-teal-400 font-bold">M7:</span>
+                <span>LPU Transcript Reg #12400485 → TGPA 9.00 reconciled against National Academic Depository (NAD).</span>
+              </div>
+              <div className="flex items-start gap-2 text-slate-300">
+                <span className="text-indigo-400 font-bold">M3/M8:</span>
+                <span>Revenue Dept EWS Certificate → Verified official Tehsildar seal, income ₹1,80,000 matches bounds.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom: Institutional Interoperability & Trust Seals */}
+        <div className="pt-6 border-t border-slate-800/80 z-10 space-y-3">
+          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Interoperable National Standards
+          </div>
+          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-300 font-semibold">
+            <div className="flex items-center gap-1.5">
+              <Building2 className="w-4 h-4 text-emerald-400" />
+              <span>DigiLocker NAD</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-teal-400" />
+              <span>CBSE Examination Board</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Database className="w-4 h-4 text-indigo-400" />
+              <span>AES-256 REST Storage</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Lock className="w-4 h-4 text-emerald-500" />
+              <span>ClamAV Zero-Bypass Enclave</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

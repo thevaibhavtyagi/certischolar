@@ -16,58 +16,70 @@ import {
   UserCheck,
   Cpu,
   Database,
+  Activity,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { HeroCredentialSimulator } from '../components/home/hero-credential-simulator';
 
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white">
       {/* ================================================================= */}
-      {/* 1. ENTERPRISE NAVBAR                                              */}
+      {/* 1. ENTERPRISE NAVBAR WITH LIVE TELEMETRY STATUS PILL              */}
       {/* ================================================================= */}
-      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-50">
+      <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          {/* Brand Logo */}
+          {/* Brand Logo & Authority Label */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-600 text-white rounded-xl shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform">
+            <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-700 text-white rounded-xl shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-900">
-                Certi<span className="text-emerald-600">Scholar</span>
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-xl tracking-tight text-slate-900">
+                  Certi<span className="text-emerald-600">Scholar</span>
+                </span>
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                  GovTech 2.0
+                </span>
+              </div>
               <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Credential Verification Platform
+                Autonomous Credential &amp; Anti-Fraud Infrastructure
               </span>
             </div>
           </Link>
 
-          {/* Nav Links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-            <a href="#features" className="hover:text-emerald-600 transition-colors">
-              Platform Features
+          {/* Navigation Links */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
+            <a href="#simulator" className="hover:text-emerald-700 transition-colors flex items-center gap-1.5">
+              <span>Interactive Audit</span>
             </a>
-            <a href="#pipeline" className="hover:text-emerald-600 transition-colors">
-              Verification Pipeline
+            <a href="#pipeline" className="hover:text-emerald-700 transition-colors">
+              Pipeline Stages
             </a>
-            <a href="#roles" className="hover:text-emerald-600 transition-colors">
+            <a href="#roles" className="hover:text-emerald-700 transition-colors">
               Role Workspaces
             </a>
-            <a href="#security" className="hover:text-emerald-600 transition-colors">
-              Security & Compliance
+            <a href="#security" className="hover:text-emerald-700 transition-colors">
+              Defense Protocol
             </a>
           </nav>
 
-          {/* Action CTAs */}
+          {/* Live Node Status Pill & CTAs */}
           <div className="flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-2 px-3 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full text-xs font-mono font-semibold text-emerald-800">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>All Verification Nodes Online</span>
+            </div>
+
             <Link href="/login">
               <Button variant="ghost" size="sm" className="text-slate-700 hover:text-emerald-700 font-semibold text-xs sm:text-sm">
                 Sign In
               </Button>
             </Link>
             <Link href="/login">
-              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-600/20 gap-1.5 rounded-xl">
+              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-600/25 gap-1.5 rounded-xl">
                 <span>Access Console</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
@@ -77,73 +89,130 @@ export default function HomePage() {
       </header>
 
       {/* ================================================================= */}
-      {/* 2. HERO SECTION                                                   */}
+      {/* 2. HERO SECTION WITH EMBEDDED CREDENTIAL VERIFICATION SIMULATOR   */}
       {/* ================================================================= */}
-      <section className="relative pt-20 pb-24 lg:pt-28 lg:pb-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center overflow-hidden">
-        {/* Soft Background Radial Lighting */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[400px] bg-gradient-to-tr from-emerald-200/40 via-teal-100/30 to-indigo-100/40 blur-3xl rounded-full -z-10 pointer-events-none" />
+      <section className="relative pt-16 pb-20 lg:pt-24 lg:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center overflow-hidden">
+        {/* Subtle Architectural Grid & Soft Ambient Glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[850px] h-[500px] bg-gradient-to-tr from-emerald-100/50 via-teal-50/40 to-indigo-100/40 blur-3xl rounded-full -z-10 pointer-events-none" />
 
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold mb-8 shadow-xs animate-in fade-in duration-300">
+        {/* National Standards Pill */}
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-slate-200 text-slate-800 text-xs font-semibold mb-6 shadow-xs">
           <Sparkles className="h-4 w-4 text-emerald-600" />
-          <span>Next-Gen Academic Verification & Anti-Fraud Infrastructure</span>
+          <span>Automated Credential Intake • Spatial OCR • Multi-Term Fraud Defense</span>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-slate-900 leading-[1.1] max-w-5xl mx-auto">
-          Intelligent Document Verification for{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700">
-            Higher Education & Scholarships
+        {/* Hero Title */}
+        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-slate-900 leading-[1.08] max-w-5xl mx-auto">
+          High-Assurance Credential Verification for{' '}
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-800">
+            Higher Education &amp; Scholarships
           </span>
         </h1>
 
-        <p className="mt-6 text-base sm:text-xl text-slate-600 max-w-3xl mx-auto leading-relaxed">
-          Automate credential intake, spatial OCR extraction, mathematical marks audits, and
-          authoritative repository cross-checking with military-grade antivirus quarantine.
+        {/* Hero Subtitle */}
+        <p className="mt-6 text-base sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed">
+          CertiScholar unifies ClamAV stream antivirus scanning, OpenCV spatial document extraction,
+          zero-discrepancy arithmetic reconciliation, and DigiLocker / CBSE registry cross-referencing into one auditable national platform.
         </p>
 
         {/* Hero CTAs */}
-        <div className="mt-10 flex flex-wrap gap-4 justify-center items-center">
+        <div className="mt-8 flex flex-wrap gap-3.5 justify-center items-center">
           <Link href="/login">
-            <Button size="lg" className="h-12 px-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/25 gap-2 text-base">
+            <Button size="lg" className="h-12 px-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/25 gap-2 text-sm sm:text-base">
               <span>Launch Intake Workspace</span>
-              <ArrowRight className="h-5 w-5" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
-          <a href="#pipeline">
-            <Button variant="outline" size="lg" className="h-12 px-6 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold text-base shadow-xs">
-              Explore Live Pipeline
+          <a href="#simulator">
+            <Button variant="outline" size="lg" className="h-12 px-6 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-xl font-semibold text-sm sm:text-base shadow-xs">
+              Test Interactive Audit Simulator
             </Button>
           </a>
         </div>
 
         {/* Performance Metric Callouts */}
-        <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto text-left">
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600">99.8%</div>
-            <div className="text-xs text-slate-500 font-medium mt-1">Spatial OCR Precision</div>
+        <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-3.5 max-w-4xl mx-auto text-left">
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600">99.8%</span>
+              <Activity className="w-4 h-4 text-emerald-500" />
+            </div>
+            <div className="text-xs text-slate-500 font-semibold mt-1">Spatial OCR Precision</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-            <div className="text-2xl sm:text-3xl font-extrabold text-teal-600">&lt; 2.5s</div>
-            <div className="text-xs text-slate-500 font-medium mt-1">Full Ingestion Latency</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl sm:text-3xl font-extrabold text-teal-600">&lt; 2.5s</span>
+              <Cpu className="w-4 h-4 text-teal-500" />
+            </div>
+            <div className="text-xs text-slate-500 font-semibold mt-1">Full Ingestion Latency</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-            <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600">8 Categories</div>
-            <div className="text-xs text-slate-500 font-medium mt-1">Auto-Taxonomy Routing</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl sm:text-3xl font-extrabold text-indigo-600">8 Categories</span>
+              <Layers className="w-4 h-4 text-indigo-500" />
+            </div>
+            <div className="text-xs text-slate-500 font-semibold mt-1">Automated Taxonomy</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
-            <div className="text-2xl sm:text-3xl font-extrabold text-slate-900">100%</div>
-            <div className="text-xs text-slate-500 font-medium mt-1">Tamper-Proof Audit Trail</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">100%</span>
+              <Database className="w-4 h-4 text-slate-500" />
+            </div>
+            <div className="text-xs text-slate-500 font-semibold mt-1">Immutable Audit Trail</div>
+          </div>
+        </div>
+
+        {/* Live Interactive Credential Verification Simulator */}
+        <div id="simulator">
+          <HeroCredentialSimulator />
+        </div>
+      </section>
+
+      {/* ================================================================= */}
+      {/* 3. INSTITUTIONAL REGISTRY TRUST MARQUEE                           */}
+      {/* ================================================================= */}
+      <section className="py-8 bg-slate-100/90 border-y border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="text-center md:text-left">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest block">
+                Interoperability &amp; Authority Standards
+              </span>
+              <span className="text-xs font-semibold text-slate-700">
+                Direct compatibility with Indian national academic and governance registries
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
+              <div className="flex items-center gap-2 text-slate-700 font-bold text-xs sm:text-sm">
+                <Building2 className="w-4 h-4 text-emerald-600" />
+                <span>DigiLocker NAD</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-700 font-bold text-xs sm:text-sm">
+                <Award className="w-4 h-4 text-teal-600" />
+                <span>CBSE Examination Board</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-700 font-bold text-xs sm:text-sm">
+                <FileCheck2 className="w-4 h-4 text-indigo-600" />
+                <span>UGC Academic Framework</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-700 font-bold text-xs sm:text-sm">
+                <Lock className="w-4 h-4 text-emerald-700" />
+                <span>ClamAV Antivirus Quarantine</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ================================================================= */}
-      {/* 3. INTERACTIVE VERIFICATION PIPELINE WALKTHROUGH                  */}
+      {/* 4. INTERACTIVE VERIFICATION PIPELINE WALKTHROUGH                  */}
       {/* ================================================================= */}
-      <section id="pipeline" className="py-20 bg-white border-y border-slate-200/80">
+      <section id="pipeline" className="py-20 bg-white border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200 uppercase tracking-wider text-[11px] font-bold px-3 py-1 mb-3">
-              Automated Lifecycle
+            <Badge variant="outline" className="text-emerald-800 bg-emerald-50 border-emerald-300 uppercase tracking-wider text-[11px] font-bold px-3 py-1 mb-3">
+              Automated 5-Stage Verification Lifecycle
             </Badge>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
               From File Upload to Authoritative Award
@@ -155,51 +224,51 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative">
-            {/* Step 1 */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition-all shadow-xs flex flex-col justify-between">
+            {/* Stage 1 */}
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-400 transition-all shadow-xs flex flex-col justify-between group">
               <div>
                 <span className="text-[10px] font-black font-mono text-emerald-600 uppercase tracking-widest">
                   Stage 01
                 </span>
-                <div className="p-2.5 rounded-xl bg-emerald-100/70 text-emerald-700 w-fit my-3">
+                <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-800 w-fit my-3 group-hover:scale-105 transition-transform">
                   <Lock className="h-5 w-5" />
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm mb-1.5">Quarantine & Antivirus</h3>
+                <h3 className="font-bold text-slate-900 text-sm mb-1.5">Quarantine &amp; Antivirus</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   ClamAV stream inspection, magic byte verification, and SHA-256 deduplication.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-emerald-700">
+              <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] font-semibold text-emerald-700 font-mono">
                 M1 Intake Protocol
               </div>
             </div>
 
-            {/* Step 2 */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-300 transition-all shadow-xs flex flex-col justify-between">
+            {/* Stage 2 */}
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-400 transition-all shadow-xs flex flex-col justify-between group">
               <div>
                 <span className="text-[10px] font-black font-mono text-teal-600 uppercase tracking-widest">
                   Stage 02
                 </span>
-                <div className="p-2.5 rounded-xl bg-teal-100/70 text-teal-700 w-fit my-3">
+                <div className="p-2.5 rounded-xl bg-teal-100 text-teal-800 w-fit my-3 group-hover:scale-105 transition-transform">
                   <ScanLine className="h-5 w-5" />
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm mb-1.5">Spatial OCR & Geometry</h3>
+                <h3 className="font-bold text-slate-900 text-sm mb-1.5">Spatial OCR &amp; Geometry</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   OpenCV deskewing and multi-engine word bounding-box coordinates for accurate spatial layout.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-teal-700">
+              <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] font-semibold text-teal-700 font-mono">
                 M2 OCR Engine
               </div>
             </div>
 
-            {/* Step 3 */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition-all shadow-xs flex flex-col justify-between">
+            {/* Stage 3 */}
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-indigo-400 transition-all shadow-xs flex flex-col justify-between group">
               <div>
                 <span className="text-[10px] font-black font-mono text-indigo-600 uppercase tracking-widest">
                   Stage 03
                 </span>
-                <div className="p-2.5 rounded-xl bg-indigo-100/70 text-indigo-700 w-fit my-3">
+                <div className="p-2.5 rounded-xl bg-indigo-100 text-indigo-800 w-fit my-3 group-hover:scale-105 transition-transform">
                   <Layers className="h-5 w-5" />
                 </div>
                 <h3 className="font-bold text-slate-900 text-sm mb-1.5">Taxonomy Classification</h3>
@@ -207,18 +276,18 @@ export default function HomePage() {
                   8-category academic taxonomy matching marksheet, identity, and income proofs with confidence scores.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-indigo-700">
+              <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] font-semibold text-indigo-700 font-mono">
                 M3 Classifier
               </div>
             </div>
 
-            {/* Step 4 */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-300 transition-all shadow-xs flex flex-col justify-between">
+            {/* Stage 4 */}
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-400 transition-all shadow-xs flex flex-col justify-between group">
               <div>
                 <span className="text-[10px] font-black font-mono text-purple-600 uppercase tracking-widest">
                   Stage 04
                 </span>
-                <div className="p-2.5 rounded-xl bg-purple-100/70 text-purple-700 w-fit my-3">
+                <div className="p-2.5 rounded-xl bg-purple-100 text-purple-800 w-fit my-3 group-hover:scale-105 transition-transform">
                   <Calculator className="h-5 w-5" />
                 </div>
                 <h3 className="font-bold text-slate-900 text-sm mb-1.5">Mathematical Audit</h3>
@@ -226,18 +295,18 @@ export default function HomePage() {
                   Recomputes marks ratios, percentages, and credit SGPA to catch printed tampering.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-purple-700">
+              <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] font-semibold text-purple-700 font-mono">
                 M6 Consistency Checks
               </div>
             </div>
 
-            {/* Step 5 */}
-            <div className="p-5 rounded-2xl bg-emerald-50/50 border border-emerald-300 hover:border-emerald-400 transition-all shadow-xs flex flex-col justify-between">
+            {/* Stage 5 */}
+            <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-300 hover:border-emerald-400 transition-all shadow-xs flex flex-col justify-between group">
               <div>
                 <span className="text-[10px] font-black font-mono text-emerald-700 uppercase tracking-widest">
                   Stage 05
                 </span>
-                <div className="p-2.5 rounded-xl bg-emerald-600 text-white w-fit my-3">
+                <div className="p-2.5 rounded-xl bg-emerald-600 text-white w-fit my-3 group-hover:scale-105 transition-transform shadow-sm">
                   <Building2 className="h-5 w-5" />
                 </div>
                 <h3 className="font-bold text-slate-900 text-sm mb-1.5">Authority Verification</h3>
@@ -245,7 +314,7 @@ export default function HomePage() {
                   Direct claims matching against DigiLocker NAD, CBSE Central Board, and State Revenue registries.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-emerald-200 text-[11px] font-semibold text-emerald-800">
+              <div className="mt-4 pt-3 border-t border-emerald-200 text-[11px] font-semibold text-emerald-800 font-mono">
                 M7 Verified Authority
               </div>
             </div>
@@ -254,11 +323,11 @@ export default function HomePage() {
       </section>
 
       {/* ================================================================= */}
-      {/* 4. DEDICATED ROLE WORKSPACES                                      */}
+      {/* 5. DEDICATED ROLE WORKSPACES (WITH 1-CLICK ROLE ACCESS)            */}
       {/* ================================================================= */}
       <section id="roles" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <Badge variant="outline" className="text-indigo-700 bg-indigo-50 border-indigo-200 uppercase tracking-wider text-[11px] font-bold px-3 py-1 mb-3">
+          <Badge variant="outline" className="text-indigo-800 bg-indigo-50 border-indigo-300 uppercase tracking-wider text-[11px] font-bold px-3 py-1 mb-3">
             Role-Based Workspaces
           </Badge>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -270,7 +339,7 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Student */}
+          {/* Student Applicant */}
           <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <div className="p-3 rounded-xl bg-emerald-100 text-emerald-700 w-fit mb-4">
@@ -284,7 +353,7 @@ export default function HomePage() {
               <ul className="text-xs text-slate-600 space-y-2 mb-6">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>One-click Drag & Drop Uploads</span>
+                  <span>One-click Drag &amp; Drop Uploads</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -296,9 +365,9 @@ export default function HomePage() {
                 </li>
               </ul>
             </div>
-            <Link href="/login">
+            <Link href="/login?role=student">
               <Button variant="outline" size="sm" className="w-full text-xs font-semibold border-slate-200 hover:bg-emerald-50 hover:text-emerald-700">
-                Open Student Desk
+                Launch Student Desk
               </Button>
             </Link>
           </div>
@@ -329,14 +398,14 @@ export default function HomePage() {
                 </li>
               </ul>
             </div>
-            <Link href="/login">
+            <Link href="/login?role=officer">
               <Button variant="outline" size="sm" className="w-full text-xs font-semibold border-slate-200 hover:bg-amber-50 hover:text-amber-700">
-                Open Review Desk
+                Launch Review Desk
               </Button>
             </Link>
           </div>
 
-          {/* Scholarship Officer */}
+          {/* Scholarship Committee */}
           <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <div className="p-3 rounded-xl bg-blue-100 text-blue-700 w-fit mb-4">
@@ -362,14 +431,14 @@ export default function HomePage() {
                 </li>
               </ul>
             </div>
-            <Link href="/login">
+            <Link href="/login?role=scholarship">
               <Button variant="outline" size="sm" className="w-full text-xs font-semibold border-slate-200 hover:bg-blue-50 hover:text-blue-700">
-                Open Evaluator Hub
+                Launch Evaluator Hub
               </Button>
             </Link>
           </div>
 
-          {/* Administrator */}
+          {/* System Administrator */}
           <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <div className="p-3 rounded-xl bg-purple-100 text-purple-700 w-fit mb-4">
@@ -395,9 +464,9 @@ export default function HomePage() {
                 </li>
               </ul>
             </div>
-            <Link href="/login">
+            <Link href="/login?role=admin">
               <Button variant="outline" size="sm" className="w-full text-xs font-semibold border-slate-200 hover:bg-purple-50 hover:text-purple-700">
-                Open Admin Hub
+                Launch Admin Hub
               </Button>
             </Link>
           </div>
@@ -405,7 +474,7 @@ export default function HomePage() {
       </section>
 
       {/* ================================================================= */}
-      {/* 5. SECURITY & INSTITUTIONAL COMPLIANCE                            */}
+      {/* 6. SECURITY & INSTITUTIONAL COMPLIANCE PROTOCOL                   */}
       {/* ================================================================= */}
       <section id="security" className="py-20 bg-slate-900 text-white relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -414,10 +483,10 @@ export default function HomePage() {
               Institutional Security Standards
             </Badge>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Built for Government & University Grade Trust
+              Built for Government &amp; University Grade Trust
             </h2>
             <p className="mt-4 text-slate-400 text-base leading-relaxed">
-              Academic credentials carry strict privacy and fraud requirements. CertiScholar enforces defense-in-depth
+              Academic credentials carry strict privacy and anti-fraud requirements. CertiScholar enforces defense-in-depth
               security from ingress to long-term audit storage.
             </p>
           </div>
@@ -437,7 +506,7 @@ export default function HomePage() {
               <div className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400 w-fit mb-4">
                 <Database className="h-5 w-5" />
               </div>
-              <h3 className="font-bold text-white text-base mb-2">AES-256 & Expiring Signed URLs</h3>
+              <h3 className="font-bold text-white text-base mb-2">AES-256 &amp; Expiring Signed URLs</h3>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Original documents reside in isolated private buckets, accessible strictly via time-limited, role-authorized presigned access URLs.
               </p>
@@ -457,7 +526,7 @@ export default function HomePage() {
       </section>
 
       {/* ================================================================= */}
-      {/* 6. FOOTER                                                         */}
+      {/* 7. FOOTER                                                         */}
       {/* ================================================================= */}
       <footer className="border-t border-slate-200 bg-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
@@ -466,10 +535,10 @@ export default function HomePage() {
               <ShieldCheck className="h-4 w-4" />
             </div>
             <span className="font-bold text-slate-800 text-sm">CertiScholar</span>
-            <span>— Intelligent Academic Verification Platform</span>
+            <span>— Intelligent Academic Verification &amp; Scholarship Platform</span>
           </div>
           <div>
-            © 2026 CertiScholar Platform. Developed for National Scholarship & University Workflows.
+            © 2026 CertiScholar. Architecture adhering to Indian National Educational &amp; Verification Standards.
           </div>
         </div>
       </footer>
