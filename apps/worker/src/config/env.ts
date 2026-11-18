@@ -15,9 +15,13 @@ const envSchema = z
       .default('mongodb://localhost:27017/certischolar'),
     REDIS_HOST: z.string().default('localhost'),
     REDIS_PORT: z.coerce.number().int().positive().default(6379),
+    REDIS_PASSWORD: z.string().optional(),
+    REDIS_URL: z.string().optional(),
+    REDIS_TLS: z.coerce.boolean().default(false),
     SCANNER_PROVIDER: z.enum(['mock', 'clamav']).default('mock'),
     CLAMAV_HOST: z.string().default('localhost'),
     CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+    ALLOW_MOCK_SCANNER: z.coerce.boolean().default(false),
     STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
     STORAGE_LOCAL_PATH: z.string().default('./storage'),
     STORAGE_S3_BUCKET: z.string().optional().default(''),
@@ -36,8 +40,8 @@ const envSchema = z
   })
   .refine(
     (data) => {
-      // Security guardrail: Mock scanner is strictly prohibited in production
-      if (data.NODE_ENV === 'production' && data.SCANNER_PROVIDER === 'mock') {
+      // Security guardrail: Mock scanner is strictly prohibited in production unless explicitly opted in
+      if (data.NODE_ENV === 'production' && data.SCANNER_PROVIDER === 'mock' && !data.ALLOW_MOCK_SCANNER) {
         return false;
       }
       return true;

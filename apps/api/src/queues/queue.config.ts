@@ -5,11 +5,15 @@ export const QUEUE_NAMES = {
   DOCUMENT_SCAN: 'document-scan',
 } as const;
 
-export const redisConnectionOptions: ConnectionOptions = {
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
-  maxRetriesPerRequest: null,
-};
+export const redisConnectionOptions: ConnectionOptions = env.REDIS_URL
+  ? { url: env.REDIS_URL, maxRetriesPerRequest: null }
+  : {
+      host: env.REDIS_HOST,
+      port: env.REDIS_PORT,
+      password: env.REDIS_PASSWORD || undefined,
+      tls: env.REDIS_TLS ? {} : undefined,
+      maxRetriesPerRequest: null,
+    };
 
 export const defaultJobOptions: JobsOptions = {
   attempts: 3,

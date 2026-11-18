@@ -6,21 +6,35 @@ let redisClient: Redis | null = null;
 
 export function getRedisClient(): Redis {
   if (!redisClient) {
-    redisClient = new Redis({
-      host: env.REDIS_HOST,
-      port: env.REDIS_PORT,
+    const redisOptions = {
       lazyConnect: true,
       maxRetriesPerRequest: null,
       enableReadyCheck: true,
-      retryStrategy(times) {
+      retryStrategy(times: number) {
         const delay = Math.min(times * 200, 3000);
         logger.warn(`Worker Redis reconnecting in ${delay}ms (attempt: ${times})...`);
         return delay;
       },
-    });
+    };
+
+    if (env.REDIS_URL) {
+      redisClient = new Redis(env.REDIS_URL, redisOptions);
+    } else {
+      redisClient = new Redis({
+        ...redisOptions,
+        host: env.REDIS_HOST,
+        port: env.REDIS_PORT,
+        password: env.REDIS_PASSWORD || undefined,
+        tls: env.REDIS_TLS ? {} : undefined,
+      });
+    }
 
     redisClient.on('connect', () => {
-      logger.info(`Worker Redis client connecting to ${env.REDIS_HOST}:${env.REDIS_PORT}...`);
+      logger.info(
+        env.REDIS_URL
+          ? 'Worker Redis client connecting via connection URL...'
+          : `Worker Redis client connecting to ${env.REDIS_HOST}:${env.REDIS_PORT}...`
+      );
     });
 
     redisClient.on('ready', () => {
