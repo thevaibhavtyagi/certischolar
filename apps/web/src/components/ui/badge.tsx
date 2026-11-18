@@ -3,23 +3,36 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium transition-colors select-none',
   {
     variants: {
       variant: {
         default:
-          'border-transparent bg-indigo-600 text-white shadow hover:bg-indigo-700',
-        secondary:
-          'border-transparent bg-slate-100 text-slate-800 hover:bg-slate-200/80',
-        destructive:
-          'border-transparent bg-red-100 text-red-700 border-red-200 hover:bg-red-200/80',
-        success:
-          'border-transparent bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200/80',
-        warning:
-          'border-transparent bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200/80',
+          'bg-lens-100 text-lens-700 border-lens-200/80',
+        read:
+          'bg-lens-100 text-lens-700 border-lens-300/60 font-mono',
         info:
-          'border-transparent bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-200/80',
-        outline: 'text-slate-700 border-slate-300',
+          'bg-lens-100 text-lens-700 border-lens-300/60',
+        checked:
+          'bg-indigo-100 text-indigo-700 border-indigo-300/60 font-mono',
+        confirmed:
+          'bg-seal-100 text-seal-700 border-seal-500/40 font-semibold',
+        success:
+          'bg-seal-100 text-seal-700 border-seal-500/40',
+        warning:
+          'bg-amber-100 text-amber-700 border-amber-300/60',
+        danger:
+          'bg-crimson-100 text-crimson-700 border-crimson-300/60',
+        destructive:
+          'bg-crimson-100 text-crimson-700 border-crimson-300/60',
+        simulated:
+          'bg-amber-100 text-amber-700 border-dashed border-amber-500/80 uppercase font-mono tracking-wider',
+        neutral:
+          'bg-slate-100 text-slate-700 border-slate-200',
+        secondary:
+          'bg-slate-100 text-slate-700 border-slate-200',
+        outline:
+          'bg-transparent text-slate-700 border-slate-300',
       },
     },
     defaultVariants: {

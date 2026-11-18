@@ -15,11 +15,19 @@ export class LocalStorageAdapter implements IStorageProvider {
     if (!fs.existsSync(this.basePath)) {
       fs.mkdirSync(this.basePath, { recursive: true });
     }
+
+    const quarantineDir = path.join(this.basePath, 'quarantine');
+    const documentsDir = path.join(this.basePath, 'documents');
+    if (!fs.existsSync(quarantineDir)) fs.mkdirSync(quarantineDir, { recursive: true });
+    if (!fs.existsSync(documentsDir)) fs.mkdirSync(documentsDir, { recursive: true });
   }
 
   private resolvePath(key: string): string {
-    const sanitizedKey = key.replace(/^[/\\]+/, '');
-    return path.join(this.basePath, sanitizedKey);
+    const resolved = path.resolve(this.basePath, key);
+    if (!resolved.startsWith(this.basePath)) {
+      throw new Error(`Path traversal attempt detected: ${key}`);
+    }
+    return resolved;
   }
 
   async upload(key: string, buffer: Buffer, _mimeType?: string): Promise<void> {
@@ -78,7 +86,6 @@ export class LocalStorageAdapter implements IStorageProvider {
       .createHmac('sha256', this.secret)
       .update(`${key}:${expiresAt}`)
       .digest('hex');
-    return `/documents/file?key=${encodeURIComponent(key)}&token=${token}&expires=${expiresAt}`;
+    return `/api/v1/storage/signed?key=${encodeURIComponent(key)}&token=${token}&signature=${token}&expires=${expiresAt}`;
   }
 }
-

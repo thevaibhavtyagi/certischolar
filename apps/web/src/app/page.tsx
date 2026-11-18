@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  ShieldCheck,
   FileCheck2,
   ScanLine,
   ArrowRight,
@@ -20,68 +19,36 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { Logo } from '../components/brand';
 import { HeroCredentialSimulator } from '../components/home/hero-credential-simulator';
 
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-500 selection:text-white">
       {/* ================================================================= */}
-      {/* 1. ENTERPRISE NAVBAR WITH LIVE TELEMETRY STATUS PILL              */}
+      {/* 1. HOMEPAGE NAVIGATION (Strictly Blueprint Chapter 4, Page 38)     */}
       {/* ================================================================= */}
       <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
-          {/* Brand Logo & Authority Label */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-700 text-white rounded-xl shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-xl tracking-tight text-slate-900">
-                  Certi<span className="text-emerald-600">Scholar</span>
-                </span>
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                  GovTech 2.0
-                </span>
-              </div>
-              <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Autonomous Credential &amp; Anti-Fraud Infrastructure
-              </span>
-            </div>
-          </Link>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          {/* Brand Lockup */}
+          <div className="flex items-center">
+            <Logo size="md" variant="dark" href="/" />
+          </div>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
-            <a href="#simulator" className="hover:text-emerald-700 transition-colors flex items-center gap-1.5">
-              <span>Interactive Audit</span>
-            </a>
-            <a href="#pipeline" className="hover:text-emerald-700 transition-colors">
-              Pipeline Stages
-            </a>
-            <a href="#roles" className="hover:text-emerald-700 transition-colors">
-              Role Workspaces
-            </a>
-            <a href="#security" className="hover:text-emerald-700 transition-colors">
-              Defense Protocol
-            </a>
-          </nav>
-
-          {/* Live Node Status Pill & CTAs */}
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-2 px-3 py-1 bg-emerald-50 border border-emerald-200/80 rounded-full text-xs font-mono font-semibold text-emerald-800">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>All Verification Nodes Online</span>
-            </div>
+          {/* Clean Navigation Links & CTA */}
+          <div className="flex items-center gap-6 sm:gap-8">
+            <nav className="flex items-center gap-6 text-sm font-medium text-slate-600">
+              <a href="#pipeline" className="hover:text-lens-700 transition-colors">
+                How it works
+              </a>
+              <a href="#security" className="hover:text-lens-700 transition-colors">
+                Trust
+              </a>
+            </nav>
 
             <Link href="/login">
-              <Button variant="ghost" size="sm" className="text-slate-700 hover:text-emerald-700 font-semibold text-xs sm:text-sm">
-                Sign In
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-emerald-600/25 gap-1.5 rounded-xl">
-                <span>Access Console</span>
-                <ArrowRight className="h-4 w-4" />
+              <Button size="sm" className="bg-lens-600 hover:bg-lens-700 text-white font-medium text-xs sm:text-sm px-4 py-2 rounded-lg shadow-xs">
+                Sign in
               </Button>
             </Link>
           </div>
@@ -530,12 +497,9 @@ export default function HomePage() {
       {/* ================================================================= */}
       <footer className="border-t border-slate-200 bg-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-emerald-600 text-white rounded-lg">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span className="font-bold text-slate-800 text-sm">CertiScholar</span>
-            <span>— Intelligent Academic Verification &amp; Scholarship Platform</span>
+          <div className="flex items-center gap-3">
+            <Logo size="sm" variant="dark" href="/" />
+            <span className="text-slate-500">— Evidence-Based Academic Verification &amp; Scholarship Platform</span>
           </div>
           <div>
             © 2026 CertiScholar. Architecture adhering to Indian National Educational &amp; Verification Standards.

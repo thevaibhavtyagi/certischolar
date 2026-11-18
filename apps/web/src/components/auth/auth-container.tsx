@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ShieldCheck,
   Lock,
   Mail,
   Eye,
@@ -15,12 +14,9 @@ import {
   ChevronRight,
   UserCheck,
   Sparkles,
-  Building2,
   Award,
   GraduationCap,
   Cpu,
-  Database,
-  Server,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../hooks/use-auth';
@@ -28,7 +24,7 @@ import { authService } from '../../services/auth.service';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Badge } from '../ui/badge';
+import { Logo } from '../brand';
 import { UserRole } from '../../types';
 
 interface AuthContainerProps {
@@ -341,22 +337,10 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
       {/* LEFT PANE: HIGH-ASSURANCE AUTHENTICATION CONSOLE (5 COLS)             */}
       {/* ===================================================================== */}
       <div className="lg:col-span-5 xl:col-span-5 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between p-6 sm:p-10 lg:p-12 z-10 shadow-sm">
-        {/* Brand & GovTech Badge */}
+        {/* Brand & Clean Clear Space Header */}
         <div>
           <div className="flex items-center justify-between mb-8">
-            <Link href="/" className="flex items-center gap-3 group">
-              <div className="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-700 text-white rounded-xl shadow-md shadow-emerald-700/20 group-hover:scale-105 transition-transform">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <span className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">
-                  Certi<span className="text-emerald-600">Scholar</span>
-                </span>
-                <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Verification Console
-                </span>
-              </div>
-            </Link>
+            <Logo size="md" variant="auto" href="/" />
 
             <Link href="/">
               <Button variant="ghost" size="sm" className="text-xs text-slate-500 hover:text-slate-900 font-semibold">
@@ -908,119 +892,39 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
       </div>
 
       {/* ===================================================================== */}
-      {/* RIGHT PANE: DEFENSE TELEMETRY & INSTITUTIONAL SOVEREIGNTY (7 COLS)    */}
+      {/* RIGHT PANE: BLUEPRINT INK BRAND PANEL (7 COLS)                        */}
+      {/* Strictly derived from Blueprint Chapter 4, Page 38                    */}
       {/* ===================================================================== */}
-      <div className="lg:col-span-7 xl:col-span-7 hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-gradient-to-br from-slate-950 via-[#0a1120] to-[#040813] text-white relative overflow-hidden">
-        {/* Soft Background Grid Glow */}
-        <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-emerald-500/10 blur-[120px] rounded-full pointer-events-none" />
+      <div className="lg:col-span-7 xl:col-span-7 hidden lg:flex flex-col justify-between p-12 xl:p-16 bg-ink-900 text-white relative overflow-hidden border-l border-ink-800">
+        {/* Subtle Architectural Lens Ambient Glow */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-lens-600/10 blur-[100px] rounded-full pointer-events-none" />
 
-        {/* Top: Live Microservice Telemetry Strip */}
-        <div className="space-y-3 z-10">
-          <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-4">
-            <div className="flex items-center gap-2">
-              <Server className="w-4 h-4 text-emerald-400" />
-              <span className="font-bold text-slate-300 uppercase tracking-widest text-[11px]">
-                Live Platform Gateway Telemetry
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950 border border-emerald-700/60 text-emerald-400 font-mono text-[10px] font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Cluster Status: Normal
-            </span>
-          </div>
-
-          <div className="grid grid-cols-4 gap-2.5 pt-1">
-            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-              <div className="text-[10px] text-slate-400 font-mono">Core API :4000</div>
-              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ONLINE
-              </div>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-              <div className="text-[10px] text-slate-400 font-mono">Python OCR :8000</div>
-              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ONLINE
-              </div>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-              <div className="text-[10px] text-slate-400 font-mono">BullMQ Worker :6379</div>
-              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ACTIVE
-              </div>
-            </div>
-            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-              <div className="text-[10px] text-slate-400 font-mono">ClamAV Quarantine</div>
-              <div className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ENFORCED
-              </div>
-            </div>
-          </div>
+        {/* Top: Brand Lockup in White */}
+        <div className="z-10">
+          <Logo size="md" variant="light" href="/" />
         </div>
 
-        {/* Center: Mission & Live Inspection Snapshot */}
-        <div className="my-10 space-y-6 z-10 max-w-xl">
-          <div>
-            <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-3 py-1 mb-4">
-              National Credential Infrastructure
-            </Badge>
-            <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight text-white leading-tight">
-              Anti-Fraud Academic Verification at National Scale
-            </h2>
-            <p className="mt-3 text-slate-400 text-sm leading-relaxed">
-              Every submitted marksheet, provisional transcript, and income certificate passes through spatial bounding-box OCR, mathematical marks recomputation, and issuing repository verification.
-            </p>
-          </div>
-
-          {/* Terminal Box: Live Verification Pipeline Events */}
-          <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 font-mono text-xs shadow-2xl space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] text-slate-400 pb-2 border-b border-slate-800">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                Live Verification Pipeline Stream
-              </span>
-              <span className="text-slate-500">M1 to M7 Orchestration</span>
-            </div>
-
-            <div className="space-y-1.5 text-[11px]">
-              <div className="flex items-start gap-2 text-slate-300">
-                <span className="text-emerald-400 font-bold">M2/M6:</span>
-                <span>CBSE XII Marks Audit (Roll 25181418) → Aggregate 435/500 (87.00%) recomputed with 0.00% variance.</span>
-              </div>
-              <div className="flex items-start gap-2 text-slate-300">
-                <span className="text-teal-400 font-bold">M7:</span>
-                <span>LPU Transcript Reg #12400485 → TGPA 9.00 reconciled against National Academic Depository (NAD).</span>
-              </div>
-              <div className="flex items-start gap-2 text-slate-300">
-                <span className="text-indigo-400 font-bold">M3/M8:</span>
-                <span>Revenue Dept EWS Certificate → Verified official Tehsildar seal, income ₹1,80,000 matches bounds.</span>
-              </div>
-            </div>
-          </div>
+        {/* Center: Hero Thesis Quote in Newsreader 520 Serif */}
+        <div className="my-auto py-12 z-10 max-w-lg">
+          <h2
+            className="font-serif text-4xl sm:text-5xl font-medium tracking-tight text-white leading-[1.18]"
+            style={{ fontWeight: 520 }}
+          >
+            Every decision,
+            <br />
+            traceable to the
+            <br />
+            page.
+          </h2>
+          <p className="mt-6 text-sm text-slate-400 font-sans leading-relaxed max-w-md">
+            Spatial document intelligence, verified discrepancy recomputations, and authoritative board reconciliation.
+          </p>
         </div>
 
-        {/* Bottom: Institutional Interoperability & Trust Seals */}
-        <div className="pt-6 border-t border-slate-800/80 z-10 space-y-3">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            Interoperable National Standards
-          </div>
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-300 font-semibold">
-            <div className="flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-emerald-400" />
-              <span>DigiLocker NAD</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-teal-400" />
-              <span>CBSE Examination Board</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-indigo-400" />
-              <span>AES-256 REST Storage</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Lock className="w-4 h-4 text-emerald-500" />
-              <span>ClamAV Zero-Bypass Enclave</span>
-            </div>
-          </div>
+        {/* Bottom: Institutional System Footer */}
+        <div className="pt-6 border-t border-ink-800 z-10 flex items-center justify-between text-xs text-slate-400">
+          <span className="font-mono text-[11px] text-slate-500">CertiScholar Verification Platform</span>
+          <span className="font-mono text-[11px] text-lens-400">Ink &amp; Seal System</span>
         </div>
       </div>
     </div>

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ShieldCheck,
   LayoutDashboard,
   FileText,
   UploadCloud,
@@ -16,9 +15,7 @@ import {
   GraduationCap,
   Award,
   AlertTriangle,
-  Server,
   FileSpreadsheet,
-  CheckCircle2,
   Sliders,
   Sparkles,
   History,
@@ -27,6 +24,7 @@ import {
   User,
   Settings,
 } from 'lucide-react';
+import { Logo } from '../brand';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
 import { Avatar, AvatarFallback } from '../ui/avatar';
@@ -56,9 +54,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const role = user?.role || 'student';
 
   // Role-dedicated branding and navigation
-  let brandSubtitle = 'STUDENT INTAKE DESK';
-  let BrandIcon = GraduationCap;
-  let brandColor = 'text-emerald-400';
   let badgeLabel = 'Student Applicant';
   let badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
   let navSectionTitle = 'My Application Space';
@@ -104,16 +99,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  let systemWidget = {
-    title: 'Storage Protection Active',
-    badge: 'AES-256',
-    desc: 'Uploaded marksheets, income proofs, and ID cards are encrypted at rest with SHA-256 hashing.',
-    color: 'text-emerald-400',
-  };
-
   let headerAction = (
     <Link href="/documents/upload">
-      <Button size="sm" className="hidden sm:flex gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs">
+      <Button size="sm" className="hidden sm:flex gap-1.5 bg-lens-600 hover:bg-lens-700 text-white shadow-xs">
         <UploadCloud className="h-4 w-4" />
         <span>Upload Document</span>
       </Button>
@@ -121,9 +109,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   );
 
   if (role === 'verification_officer') {
-    brandSubtitle = 'OFFICER AUDIT CONSOLE';
-    BrandIcon = ShieldCheck;
-    brandColor = 'text-amber-400';
     badgeLabel = 'Verification Officer';
     badgeColor = 'bg-amber-50 text-amber-700 border-amber-200';
     navSectionTitle = 'Verification Pipeline';
@@ -157,12 +142,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         badge: 'M10',
       },
     ];
-    systemWidget = {
-      title: 'Antivirus Quarantine Active',
-      badge: 'ClamAV',
-      desc: 'Tier-1 sandbox quarantine and heuristic classification screen all documents prior to officer inspection.',
-      color: 'text-amber-400',
-    };
     headerAction = (
       <Link href="/documents?filter=review">
         <Button size="sm" className="hidden sm:flex gap-1.5 bg-amber-600 hover:bg-amber-700 text-white shadow-xs">
@@ -172,9 +151,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </Link>
     );
   } else if (role === 'scholarship_officer') {
-    brandSubtitle = 'SCHOLARSHIP BOARD';
-    BrandIcon = Award;
-    brandColor = 'text-blue-400';
     badgeLabel = 'Scholarship Officer';
     badgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
     navSectionTitle = 'Scholarship Evaluation';
@@ -218,12 +194,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         badge: 'M10',
       },
     ];
-    systemWidget = {
-      title: 'Academic Verifier Active',
-      badge: 'Formula Engine',
-      desc: 'Discrepancy recomputations detect discrepancies between subject marks and claimed percentages.',
-      color: 'text-blue-400',
-    };
     headerAction = (
       <Link href="/documents">
         <Button size="sm" className="hidden sm:flex gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-xs">
@@ -233,9 +203,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </Link>
     );
   } else if (role === 'admin') {
-    brandSubtitle = 'ADMIN TELEMETRY HUB';
-    BrandIcon = Server;
-    brandColor = 'text-purple-400';
     badgeLabel = 'Administrator';
     badgeColor = 'bg-purple-50 text-purple-700 border-purple-200';
     navSectionTitle = 'System Administration';
@@ -274,12 +241,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         badge: 'M10',
       },
     ];
-    systemWidget = {
-      title: 'Microservices Healthy',
-      badge: '4 Services',
-      desc: 'API (4000), Python OCR (8000), Redis (6379), and MongoDB Compass (27017) running with BullMQ.',
-      color: 'text-purple-400',
-    };
     headerAction = (
       <Link href="/documents/upload">
         <Button size="sm" className="hidden sm:flex gap-1.5 bg-purple-600 hover:bg-purple-700 text-white shadow-xs">
@@ -296,21 +257,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900">
-      {/* Desktop Sidebar (Navy / Slate-950) */}
-      <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 z-30 bg-[#0b1d30] border-r border-slate-800 text-slate-200">
+      {/* Desktop Sidebar (Ink-900 / Blueprint Specification) */}
+      <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 z-30 bg-ink-900 border-r border-ink-800 text-slate-200">
         {/* Brand Header */}
-        <div className="h-16 flex items-center px-6 gap-3 border-b border-slate-800/80">
-          <div className="p-2 bg-indigo-600 text-white rounded-lg shadow-sm shrink-0">
-            <BrandIcon className="h-5 w-5" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-bold text-lg text-white tracking-tight">
-              Certi<span className="text-indigo-400">Scholar</span>
-            </span>
-            <span className={`text-[9px] uppercase tracking-widest font-semibold ${brandColor} truncate`}>
-              {brandSubtitle}
-            </span>
-          </div>
+        <div className="h-16 flex items-center px-5 border-b border-ink-800 bg-ink-900">
+          <Logo size="md" variant="light" href="/dashboard" />
         </div>
 
         {/* Navigation Items */}
@@ -331,7 +282,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
-                    ? 'text-white bg-indigo-600/90 shadow-sm'
+                    ? 'text-white bg-lens-600 shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
                 }`}
               >
@@ -352,24 +303,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-
-          <div className="pt-6 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Security & Protocol
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-800/40 border border-slate-800 text-xs text-slate-300 space-y-2">
-            <div className="flex items-center justify-between font-medium">
-              <span className={`flex items-center gap-1.5 text-xs font-semibold ${systemWidget.color}`}>
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {systemWidget.title}
-              </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                {systemWidget.badge}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              {systemWidget.desc}
-            </p>
-          </div>
         </div>
 
         {/* Sidebar Footer User info */}
@@ -412,15 +345,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Header */}
-      <div className="md:hidden flex items-center justify-between h-16 px-4 bg-[#0b1d30] text-white sticky top-0 z-40 border-b border-slate-800">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="p-1.5 bg-indigo-600 rounded-lg">
-            <BrandIcon className="h-5 w-5 text-white" />
-          </div>
-          <span className="font-bold text-lg text-white">
-            Certi<span className="text-indigo-400">Scholar</span>
-          </span>
-        </Link>
+      <div className="md:hidden flex items-center justify-between h-16 px-4 bg-ink-900 text-white sticky top-0 z-40 border-b border-ink-800">
+        <Logo size="sm" variant="light" href="/dashboard" />
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="p-2 text-slate-300 hover:text-white"
