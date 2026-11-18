@@ -298,8 +298,13 @@ if (process.env.NODE_ENV !== 'test') {
   const { createServer } = await import('node:http');
   const port = Number(process.env.PORT ?? 10000);
   createServer((_req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', service: 'certischolar-worker' }));
+    const body = JSON.stringify({ status: 'ok', service: 'certischolar-worker' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+      'Connection': 'close',
+    });
+    res.end(body);
   }).listen(port, () => {
     logger.info(`Worker health-check server listening on port ${port}`);
   });
