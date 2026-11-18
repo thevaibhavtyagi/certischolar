@@ -292,4 +292,15 @@ process.on('unhandledRejection', (reason: unknown) => {
 
 if (process.env.NODE_ENV !== 'test') {
   void startWorker();
+
+  // Render free-tier Web Services require an open port — bind a minimal
+  // health-check HTTP server so the process is not killed for "no open ports".
+  const { createServer } = await import('node:http');
+  const port = Number(process.env.PORT ?? 10000);
+  createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', service: 'certischolar-worker' }));
+  }).listen(port, () => {
+    logger.info(`Worker health-check server listening on port ${port}`);
+  });
 }
