@@ -19,11 +19,19 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Override commit author for Vercel Hobby Free Tier
+        run: |
+          git config user.name "Meetr"
+          git config user.email "meetrandhawa2885@gmail.com"
+          git commit --amend --no-edit --reset-author
 
       - name: Deploy to Vercel
         env:
