@@ -1,6 +1,17 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import dns from 'node:dns';
 import { UserRole } from '@certischolar/shared';
+
+// Use public DNS servers to reliably resolve MongoDB SRV records on Windows
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch (_e) {}
+
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/certischolar';
 
@@ -15,6 +26,17 @@ async function seed() {
   }
 
   const usersCollection = db.collection('users');
+  const documentsCollection = db.collection('documents');
+
+  try {
+    const indexes = await documentsCollection.indexes();
+    if (indexes.some((idx) => idx.name === 'documentId_1')) {
+      await documentsCollection.dropIndex('documentId_1');
+      console.log('[Seed] Dropped obsolete index documentId_1 from documents collection.');
+    }
+  } catch (_e) {
+    // Ignore index error if collection doesn't exist yet
+  }
 
   // Clean up legacy or malformed records
   await db.collection('scholarships').deleteMany({
