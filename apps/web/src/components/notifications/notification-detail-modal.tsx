@@ -18,6 +18,9 @@ import {
   ArrowRight,
   Database,
   Building2,
+  ClipboardList,
+  IndianRupee,
+  Quote,
 } from 'lucide-react';
 import {
   Dialog,
@@ -118,6 +121,14 @@ export function NotificationDetailModal({
   const filename = notification.metadata?.filename as string | undefined;
   const adapter = notification.metadata?.adapter as string | undefined;
   const status = notification.metadata?.status as string | undefined;
+  const appNumber = (notification.metadata?.applicationNumber || notification.metadata?.applicationId) as string | undefined;
+  const scholarshipName = notification.metadata?.scholarshipName as string | undefined;
+  const awardedAmount = notification.metadata?.awardedAmount ?? notification.metadata?.grantAmount;
+  const remarks = notification.metadata?.remarks || notification.metadata?.reason || notification.metadata?.comments;
+
+  const hasAssociatedDetails = Boolean(
+    filename || docId || adapter || status || appNumber || scholarshipName || awardedAmount !== undefined || remarks
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -163,12 +174,42 @@ export function NotificationDetailModal({
           </div>
 
           {/* Associated Entity Details */}
-          {(filename || docId || adapter) && (
+          {hasAssociatedDetails && (
             <div className="space-y-2">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                Associated Credential &amp; Metadata
+                Associated Credential &amp; Application Dossier
               </span>
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2">
+              <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2.5">
+                {appNumber && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                      <ClipboardList className="w-3.5 h-3.5 text-slate-400" /> Application Number:
+                    </span>
+                    <span className="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                      {appNumber}
+                    </span>
+                  </div>
+                )}
+                {scholarshipName && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                      <Award className="w-3.5 h-3.5 text-slate-400" /> Scholarship Scheme:
+                    </span>
+                    <span className="font-bold text-slate-900 truncate max-w-[260px]">
+                      {scholarshipName}
+                    </span>
+                  </div>
+                )}
+                {awardedAmount !== undefined && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                      <IndianRupee className="w-3.5 h-3.5 text-emerald-600" /> Awarded Grant:
+                    </span>
+                    <span className="font-mono font-bold text-emerald-700 text-sm bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg">
+                      ₹{Number(awardedAmount).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                )}
                 {filename && (
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-500 font-medium flex items-center gap-1.5">
@@ -205,6 +246,20 @@ export function NotificationDetailModal({
                     <Badge variant="outline" className="font-bold text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300">
                       {status}
                     </Badge>
+                  </div>
+                )}
+
+                {Boolean(remarks) && (
+                  <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-950 flex items-start gap-2.5 mt-2">
+                    <Quote className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
+                        Committee Remarks &amp; Notes
+                      </span>
+                      <p className="text-xs font-medium text-amber-900 italic leading-relaxed">
+                        &ldquo;{String(remarks)}&rdquo;
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>

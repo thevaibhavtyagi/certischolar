@@ -118,17 +118,40 @@ export const getProfile = asyncHandler(async (req: Request, res: Response): Prom
     throw AppError.unauthorized('Authentication required');
   }
 
-  const userProfile: AuthResponse['user'] = {
+  const DAILY_LIMIT = 3;
+  const now = new Date();
+  const oneDayMs = 24 * 60 * 60 * 1000;
+  let count = req.user.profileUpdateCount || 0;
+  if (req.user.lastProfileUpdateDate && (now.getTime() - new Date(req.user.lastProfileUpdateDate).getTime()) > oneDayMs) {
+    count = 0;
+  }
+  const dailyUpdatesRemaining = Math.max(0, DAILY_LIMIT - count);
+
+  const userProfile = {
     id: String(req.user._id),
     email: req.user.email,
     firstName: req.user.firstName,
     lastName: req.user.lastName,
     role: req.user.role,
+    phone: req.user.phone,
+    department: req.user.department,
+    institution: req.user.institution,
+    rollNumber: req.user.rollNumber,
+    profileUpdateCount: count,
+    lastProfileUpdateDate: req.user.lastProfileUpdateDate?.toISOString(),
+    dailyUpdatesRemaining,
+    createdAt: req.user.createdAt?.toISOString(),
+    lastLogin: req.user.lastLogin?.toISOString(),
   };
 
-  const response: ApiResponse<{ user: AuthResponse['user'] }> = {
+  const response = {
     success: true,
-    data: { user: userProfile },
+    data: {
+      user: userProfile,
+      dailyUpdatesRemaining,
+      dailyLimit: DAILY_LIMIT,
+      lastProfileUpdateDate: req.user.lastProfileUpdateDate?.toISOString(),
+    },
   };
 
   res.status(StatusCodes.OK).json(response);
@@ -208,6 +231,45 @@ export const revokeInvitation = asyncHandler(async (req: Request, res: Response)
   }
 
   const result = await authService.revokeInvitation(id);
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});
+
+export const updateProfile = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw AppError.unauthorized('Authentication required');
+  }
+
+  const result = await authService.updateProfile(
+    req.user._id,
+    req.body,
+    req.ip,
+    req.headers['user-agent'],
+    req.correlationId
+  );
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});
+
+export const changePassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    throw AppError.unauthorized('Authentication required');
+  }
+
+  const { currentPassword, newPassword } = req.body || {};
+  const result = await authService.changePassword(
+    req.user._id,
+    { currentPassword, newPassword },
+    req.ip,
+    req.headers['user-agent'],
+    req.correlationId
+  );
 
   res.status(StatusCodes.OK).json({
     success: true,

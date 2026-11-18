@@ -34,8 +34,37 @@ export interface User {
   firstName: string;
   lastName: string;
   role: UserRole;
+  phone?: string;
+  department?: string;
+  institution?: string;
+  rollNumber?: string;
+  profileUpdateCount?: number;
+  lastProfileUpdateDate?: string;
+  dailyUpdatesRemaining?: number;
   createdAt?: string;
   updatedAt?: string;
+  lastLogin?: string;
+}
+
+export interface UpdateProfileInput {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  department?: string;
+  institution?: string;
+  rollNumber?: string;
+}
+
+export interface UpdateProfileResponse {
+  user: User;
+  dailyUpdatesRemaining: number;
+  dailyLimit: number;
+  lastUpdated?: string;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface AuthTokens {

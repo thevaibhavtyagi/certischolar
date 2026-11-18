@@ -43,6 +43,10 @@ export class AppError extends Error {
     return new AppError(message, StatusCodes.UNPROCESSABLE_ENTITY, code, details);
   }
 
+  static tooManyRequests(message: string = 'Too many requests', code = 'TOO_MANY_REQUESTS', details?: unknown): AppError {
+    return new AppError(message, StatusCodes.TOO_MANY_REQUESTS, code, details);
+  }
+
   static internal(message: string = 'Internal server error', code = 'INTERNAL_ERROR', details?: unknown): AppError {
     return new AppError(message, StatusCodes.INTERNAL_SERVER_ERROR, code, details);
   }

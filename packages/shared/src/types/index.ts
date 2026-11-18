@@ -109,6 +109,8 @@ export enum AuditAction {
   USER_LOGIN = 'user.login',
   USER_LOGOUT = 'user.logout',
   USER_LOGIN_FAILED = 'user.login.failed',
+  USER_PROFILE_UPDATED = 'user.profile.updated',
+  USER_PASSWORD_CHANGED = 'user.password.changed',
   SCHOLARSHIP_CREATED = 'scholarship.created',
   SCHOLARSHIP_UPDATED = 'scholarship.updated',
   SCHOLARSHIP_APPLICATION_SUBMITTED = 'scholarship.application.submitted',

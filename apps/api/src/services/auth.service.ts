@@ -497,6 +497,192 @@ export class AuthService {
     }
     return { success: true, message: 'Invitation code revoked successfully.' };
   }
+
+  async updateProfile(
+    userId: string | mongoose.Types.ObjectId,
+    data: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      department?: string;
+      institution?: string;
+      rollNumber?: string;
+    },
+    ipAddress?: string,
+    userAgent?: string,
+    correlationId?: string
+  ) {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw AppError.notFound('User account not found.', 'USER_NOT_FOUND');
+    }
+
+    // 1. Daily Rolling Rate Limit Policy (GovTech & Academic Identity Integrity)
+    const DAILY_LIMIT = 3;
+    const now = new Date();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+
+    let updateCount = user.profileUpdateCount || 0;
+    if (user.lastProfileUpdateDate && (now.getTime() - new Date(user.lastProfileUpdateDate).getTime()) > oneDayMs) {
+      updateCount = 0;
+      user.profileUpdateCount = 0;
+    }
+
+    if (updateCount >= DAILY_LIMIT) {
+      const msRemaining = oneDayMs - (now.getTime() - new Date(user.lastProfileUpdateDate!).getTime());
+      const hoursRemaining = Math.max(1, Math.ceil(msRemaining / (60 * 60 * 1000)));
+      throw AppError.tooManyRequests(
+        `Daily profile update limit reached (maximum ${DAILY_LIMIT} modifications per 24 hours). Please wait ${hoursRemaining} hour(s) before modifying profile credentials again.`,
+        'DAILY_PROFILE_LIMIT_EXCEEDED'
+      );
+    }
+
+    // 2. Input Validation and Sanitization
+    if (data.firstName !== undefined) {
+      const trimmed = data.firstName.trim();
+      if (trimmed.length < 2 || trimmed.length > 50) {
+        throw AppError.badRequest('First name must be between 2 and 50 characters.');
+      }
+      user.firstName = trimmed;
+    }
+
+    if (data.lastName !== undefined) {
+      const trimmed = data.lastName.trim();
+      if (trimmed.length < 2 || trimmed.length > 50) {
+        throw AppError.badRequest('Last name must be between 2 and 50 characters.');
+      }
+      user.lastName = trimmed;
+    }
+
+    if (data.phone !== undefined) {
+      const trimmed = data.phone.trim();
+      if (trimmed && !/^\+?[0-9\s-]{10,18}$/.test(trimmed)) {
+        throw AppError.badRequest('Phone number must contain between 10 and 18 valid numeric digits.');
+      }
+      user.phone = trimmed || undefined;
+    }
+
+    if (data.department !== undefined) {
+      const trimmed = data.department.trim();
+      if (trimmed.length > 150) {
+        throw AppError.badRequest('Department description cannot exceed 150 characters.');
+      }
+      user.department = trimmed || undefined;
+    }
+
+    if (data.institution !== undefined) {
+      const trimmed = data.institution.trim();
+      if (trimmed.length > 200) {
+        throw AppError.badRequest('Institution name cannot exceed 200 characters.');
+      }
+      user.institution = trimmed || undefined;
+    }
+
+    if (data.rollNumber !== undefined) {
+      const trimmed = data.rollNumber.trim();
+      if (trimmed.length > 100) {
+        throw AppError.badRequest('Roll/Registration number cannot exceed 100 characters.');
+      }
+      user.rollNumber = trimmed || undefined;
+    }
+
+    // 3. Increment daily modifications and persist
+    user.profileUpdateCount = updateCount + 1;
+    user.lastProfileUpdateDate = now;
+
+    await user.save();
+
+    await auditService.createEntry({
+      action: AuditAction.USER_PROFILE_UPDATED,
+      actor: user._id,
+      actorRole: user.role,
+      resourceType: 'user',
+      resourceId: String(user._id),
+      metadata: {
+        updatedFields: Object.keys(data),
+        dailyUpdatesRemaining: Math.max(0, DAILY_LIMIT - user.profileUpdateCount),
+      },
+      ipAddress,
+      userAgent,
+      correlationId,
+    }).catch(() => {});
+
+    const dailyUpdatesRemaining = Math.max(0, DAILY_LIMIT - user.profileUpdateCount);
+
+    return {
+      user: {
+        id: String(user._id),
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        phone: user.phone,
+        department: user.department,
+        institution: user.institution,
+        rollNumber: user.rollNumber,
+        profileUpdateCount: user.profileUpdateCount,
+        lastProfileUpdateDate: user.lastProfileUpdateDate?.toISOString(),
+        dailyUpdatesRemaining,
+        createdAt: user.createdAt?.toISOString(),
+        lastLogin: user.lastLogin?.toISOString(),
+      },
+      dailyUpdatesRemaining,
+      dailyLimit: DAILY_LIMIT,
+      lastUpdated: user.lastProfileUpdateDate?.toISOString(),
+    };
+  }
+
+  async changePassword(
+    userId: string | mongoose.Types.ObjectId,
+    input: { currentPassword: string; newPassword: string },
+    ipAddress?: string,
+    userAgent?: string,
+    correlationId?: string
+  ) {
+    if (!input.currentPassword || !input.newPassword) {
+      throw AppError.badRequest('Current password and new password are both required.');
+    }
+
+    if (input.newPassword.length < 8) {
+      throw AppError.badRequest('New password must be at least 8 characters long.', 'PASSWORD_TOO_SHORT');
+    }
+
+    if (input.currentPassword === input.newPassword) {
+      throw AppError.badRequest('New password cannot be identical to your current password.', 'PASSWORD_IDENTICAL');
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      throw AppError.notFound('User account not found.', 'USER_NOT_FOUND');
+    }
+
+    const isMatch = await user.comparePassword(input.currentPassword);
+    if (!isMatch) {
+      throw AppError.badRequest('Current password is incorrect. Please verify your credentials.', 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const salt = await bcrypt.genSalt(env.BCRYPT_SALT_ROUNDS);
+    user.passwordHash = await bcrypt.hash(input.newPassword, salt);
+    await user.save();
+
+    await auditService.createEntry({
+      action: AuditAction.USER_PASSWORD_CHANGED,
+      actor: user._id,
+      actorRole: user.role,
+      resourceType: 'user',
+      resourceId: String(user._id),
+      metadata: {
+        message: 'Account password changed successfully',
+      },
+      ipAddress,
+      userAgent,
+      correlationId,
+    }).catch(() => {});
+
+    return {
+      message: 'Password updated successfully.',
+    };
+  }
 }
 
 export const authService = new AuthService();

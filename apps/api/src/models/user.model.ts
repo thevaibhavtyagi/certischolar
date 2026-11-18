@@ -9,6 +9,12 @@ export interface IUser {
   firstName: string;
   lastName: string;
   role: UserRole;
+  phone?: string;
+  department?: string;
+  institution?: string;
+  rollNumber?: string;
+  profileUpdateCount?: number;
+  lastProfileUpdateDate?: Date;
   isActive: boolean;
   lastLogin?: Date;
   resetPasswordToken?: string;
@@ -60,6 +66,33 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
       enum: Object.values(UserRole),
       default: UserRole.STUDENT,
       required: true,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+    },
+    department: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    institution: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+    },
+    rollNumber: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    profileUpdateCount: {
+      type: Number,
+      default: 0,
+    },
+    lastProfileUpdateDate: {
+      type: Date,
     },
     isActive: {
       type: Boolean,

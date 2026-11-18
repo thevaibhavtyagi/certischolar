@@ -1,5 +1,11 @@
 import { apiClient } from '../lib/api';
-import type { User, AuthResponse } from '../types';
+import type {
+  User,
+  AuthResponse,
+  UpdateProfileInput,
+  UpdateProfileResponse,
+  ChangePasswordInput,
+} from '../types';
 
 export interface RegisterPayload {
   email: string;
@@ -62,7 +68,14 @@ export const authService = {
   },
 
   async getProfile(): Promise<User> {
-    return apiClient.get<User>('/auth/me');
+    const res = await apiClient.get<any>('/auth/me');
+    if (res?.user) {
+      return {
+        ...res.user,
+        dailyUpdatesRemaining: res.dailyUpdatesRemaining,
+      };
+    }
+    return res;
   },
 
   async forgotPassword(email: string): Promise<{ message: string; resetToken?: string }> {
@@ -110,5 +123,14 @@ export const authService = {
 
   async revokeInvitation(id: string): Promise<{ message: string }> {
     return apiClient.delete<{ message: string }>(`/auth/invitations/${id}`);
+  },
+
+  async updateProfile(data: UpdateProfileInput): Promise<UpdateProfileResponse> {
+    const res = await apiClient.patch<UpdateProfileResponse>('/auth/profile', data);
+    return res;
+  },
+
+  async changePassword(data: ChangePasswordInput): Promise<{ message: string }> {
+    return apiClient.post<{ message: string }>('/auth/change-password', data);
   },
 };

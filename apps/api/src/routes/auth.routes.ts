@@ -6,6 +6,8 @@ import {
   refreshToken,
   logout,
   getProfile,
+  updateProfile,
+  changePassword,
   forgotPassword,
   resetPassword,
   verifyInvite,
@@ -30,6 +32,9 @@ router.post('/reset-password', resetPassword);
 router.post('/refresh', validateRefreshToken, refreshToken);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, getProfile);
+router.get('/profile', authenticate, getProfile);
+router.patch('/profile', authenticate, updateProfile);
+router.post('/change-password', authenticate, changePassword);
 
 // Institutional Officer & Staff Invitation Endpoints
 router.post('/verify-invite', verifyInvite);

@@ -24,6 +24,8 @@ import {
   History,
   BarChart3,
   ClipboardList,
+  User,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth';
 import { Button } from '../ui/button';
@@ -373,17 +375,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         {/* Sidebar Footer User info */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-950/40">
           <div className="flex items-center gap-3">
-            <Avatar className="h-9 w-9 border border-indigo-500/30">
-              <AvatarFallback className="bg-indigo-600 text-white font-medium text-xs">
-                {userInitials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">
+            <Link href="/profile" className="group shrink-0" title="Profile & Security Settings">
+              <Avatar className="h-9 w-9 border border-indigo-500/30 group-hover:border-indigo-400 transition-colors">
+                <AvatarFallback className="bg-indigo-600 text-white font-medium text-xs">
+                  {userInitials}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
+            <Link href="/profile" className="flex-1 min-w-0 group" title="Profile & Security Settings">
+              <p className="text-xs font-semibold text-white truncate group-hover:text-indigo-300 transition-colors">
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
-            </div>
+            </Link>
+            <Link href="/profile">
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Profile & Settings"
+                className="text-slate-400 hover:text-white hover:bg-slate-800 h-8 w-8"
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            </Link>
             <Button
               variant="ghost"
               size="icon"
@@ -528,6 +542,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <Link href="/documents" className="flex items-center gap-2 cursor-pointer">
                     <FileText className="h-4 w-4 text-slate-500" />
                     <span>Document Registry</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/profile" className="flex items-center gap-2 cursor-pointer">
+                    <User className="h-4 w-4 text-slate-500" />
+                    <span>Profile & Security</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
