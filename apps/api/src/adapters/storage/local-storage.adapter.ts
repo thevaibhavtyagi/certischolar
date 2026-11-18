@@ -19,7 +19,23 @@ export class LocalStorageAdapter implements IStorageProvider {
 
   private resolvePath(key: string): string {
     const sanitizedKey = key.replace(/^[/\\]+/, '');
-    return path.join(this.basePath, sanitizedKey);
+    const primaryPath = path.join(this.basePath, sanitizedKey);
+    if (fs.existsSync(primaryPath)) {
+      return primaryPath;
+    }
+    // Cross-package monorepo fallback: check root repository storage
+    const candidateFallbacks = [
+      path.resolve(process.cwd(), '../../storage', sanitizedKey),
+      path.resolve(process.cwd(), '../storage', sanitizedKey),
+      path.resolve(process.cwd(), 'storage', sanitizedKey),
+      path.join('C:\\C_certiScholar\\storage', sanitizedKey),
+    ];
+    for (const fb of candidateFallbacks) {
+      if (fs.existsSync(fb)) {
+        return fb;
+      }
+    }
+    return primaryPath;
   }
 
   async upload(key: string, buffer: Buffer, _mimeType?: string): Promise<void> {
@@ -75,7 +91,8 @@ export class LocalStorageAdapter implements IStorageProvider {
 
   async getSignedUrl(key: string, expiresInSeconds = 3600): Promise<string> {
     const { token, expiresAt } = generateSignedUrl(key, expiresInSeconds, this.secret);
-    const baseUrl = env.API_URL || 'http://localhost:4000/api/v1';
+    const rawUrl = env.API_URL || 'http://localhost:4000';
+    const baseUrl = rawUrl.endsWith('/api/v1') ? rawUrl : `${rawUrl.replace(/\/+$/, '')}/api/v1`;
     return `${baseUrl}/documents/file?key=${encodeURIComponent(key)}&token=${token}&expires=${expiresAt.getTime()}`;
   }
 }

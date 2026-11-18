@@ -10,6 +10,7 @@ import type { ApiResponse } from '@certischolar/shared';
 import { correlationIdMiddleware } from './middlewares/correlation-id.middleware.js';
 import { errorHandler } from './middlewares/error-handler.middleware.js';
 import { apiRouter } from './routes/index.js';
+import { documentRoutes } from './routes/document.routes.js';
 
 export function createApp(): express.Application {
   const app = express();
@@ -106,6 +107,9 @@ export function createApp(): express.Application {
 
   // Mount API v1 aggregator routes
   app.use('/api/v1', apiRouter);
+
+  // Direct alias for document file access and previews
+  app.use('/documents', documentRoutes);
 
   // 404 Route Handler
   app.use((req: Request, res: Response) => {

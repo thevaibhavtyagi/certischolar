@@ -164,7 +164,7 @@ export const deleteDocument = asyncHandler(async (req: Request, res: Response): 
 });
 
 export const getRawFile = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const key = getParam(req.params.key);
+  const key = getParam(req.params.key) || (typeof req.query.key === 'string' ? req.query.key : undefined);
   const token = (typeof req.query.token === 'string' ? req.query.token : undefined) ?? '';
 
   if (!key || !token) {

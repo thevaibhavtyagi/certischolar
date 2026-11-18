@@ -34,6 +34,7 @@ const router = Router();
 
 router.post('/upload', authenticate, uploadSingleDocument, validateDocumentUpload, uploadDocument);
 router.get('/', authenticate, validateDocumentQuery, listDocuments);
+router.get('/file', getRawFile);
 router.get('/raw/:key(*)', getRawFile);
 router.get('/:id', authenticate, getDocumentById);
 router.get('/:id/status', authenticate, getDocumentStatus);

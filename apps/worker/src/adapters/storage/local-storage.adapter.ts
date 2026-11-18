@@ -27,6 +27,21 @@ export class LocalStorageAdapter implements IStorageProvider {
     if (!resolved.startsWith(this.basePath)) {
       throw new Error(`Path traversal attempt detected: ${key}`);
     }
+    if (fs.existsSync(resolved)) {
+      return resolved;
+    }
+    const sanitizedKey = key.replace(/^[/\\]+/, '');
+    const candidateFallbacks = [
+      path.resolve(process.cwd(), '../../storage', sanitizedKey),
+      path.resolve(process.cwd(), '../storage', sanitizedKey),
+      path.resolve(process.cwd(), 'storage', sanitizedKey),
+      path.join('C:\\C_certiScholar\\storage', sanitizedKey),
+    ];
+    for (const fb of candidateFallbacks) {
+      if (fs.existsSync(fb)) {
+        return fb;
+      }
+    }
     return resolved;
   }
 
