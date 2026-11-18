@@ -30,8 +30,7 @@ next-env.d.ts
 !*.env.example
 
 # 4. Storage, Uploads, Quarantine & User Assets (DO NOT COMMIT)
-storage/
-**/storage/
+/storage/
 uploads/
 **/uploads/
 quarantine/
