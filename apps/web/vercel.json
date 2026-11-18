@@ -1,0 +1,7 @@
+{
+  "installCommand": "cd ../.. && pnpm install",
+  "buildCommand": "cd ../.. && pnpm --filter @certischolar/shared build && pnpm --filter @certischolar/web build",
+  "outputDirectory": ".next",
+  "framework": "nextjs"
+}
+
