@@ -1,18 +1,33 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { IBM_Plex_Sans, IBM_Plex_Mono, Newsreader } from 'next/font/google';
 import '../styles/globals.css';
 import { Providers } from '../providers';
 
-const inter = Inter({
-  subsets: ['latin'],
+const plexSans = IBM_Plex_Sans({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-plex-sans',
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600'],
+  display: 'swap',
+  variable: '--font-plex-mono',
+});
+
+const newsreader = Newsreader({
+  subsets: ['latin', 'latin-ext'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-newsreader',
 });
 
 export const metadata: Metadata = {
-  title: 'CertiScholar | OCR-Based Document Verification',
+  title: 'CertiScholar | Evidence-Based Document Verification',
   description:
-    'Secure, automated OCR document ingestion, verification, and scholarship workflow management.',
+    'Secure, automated OCR document ingestion, verification, and scholarship workflow management built on verifiable evidence.',
   icons: {
     icon: '/favicon.ico',
   },
@@ -21,7 +36,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#4f46e5',
+  themeColor: '#0E1F38',
 };
 
 export default function RootLayout({
@@ -30,8 +45,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-screen font-sans antialiased bg-background text-foreground">
+    <html
+      lang="en"
+      className={`${plexSans.variable} ${plexMono.variable} ${newsreader.variable}`}
+    >
+      <body className="min-h-screen font-sans bg-canvas text-slate-700 antialiased selection:bg-lens-100 selection:text-lens-700">
         <Providers>{children}</Providers>
       </body>
     </html>

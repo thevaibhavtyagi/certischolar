@@ -1,0 +1,143 @@
+/* ==========================================================================
+   CertiScholar Design Tokens — v1.0 (Ink & Seal)
+   Derived strictly from UI/UX & Frontend Implementation Blueprint (Chapter 4 & 8)
+   All color channels stored as space-separated RGB to support Tailwind opacity:
+   e.g. rgb(var(--lens-600) / <alpha-value>)
+   ========================================================================== */
+
+:root {
+  /* --- Ink: Structure, brand, sidebar, headings, dark surfaces --- */
+  --ink-900: 14 31 56;    /* #0E1F38 - Headings, sidebar, hero */
+  --ink-800: 22 41 74;    /* #16294A - Hover on ink */
+  --ink-700: 36 59 99;    /* #243B63 - Active on ink */
+  --ink-600: 47 74 122;   /* #2F4A7A - Charts, secondary ink */
+
+  /* --- Slate: Neutrals, body text, borders, app canvas --- */
+  --slate-700: 59 74 99;    /* #3B4A63 - Body text */
+  --slate-500: 91 107 130;  /* #5B6B82 - Secondary text, meta */
+  --slate-400: 134 147 167; /* #8693A7 - Disabled, muted icons */
+  --slate-300: 197 206 218; /* #C5CEDA - Strong border, focus ring track */
+  --slate-200: 221 227 235; /* #DDE3EB - Standard border, dividers */
+  --slate-100: 235 238 243; /* #EBEEF3 - Sunken background, hover on slate */
+  --slate-50: 244 246 249;  /* #F4F6F9 - App canvas (page background) */
+
+  /* --- Lens: Action, machine reading, evidence boxes, focus --- */
+  --lens-700: 11 100 112;   /* #0B6470 - Link hover, active action, chip text */
+  --lens-600: 14 124 134;   /* #0E7C86 - Primary button, primary links, focus ring */
+  --lens-500: 18 160 171;   /* #12A0AB - Bounding boxes, scan charts */
+  --lens-300: 111 208 216;  /* #6FD0D8 - On ink, scan beam, highlight */
+  --lens-100: 221 242 244;  /* #DDF2F4 - Machine chip bg */
+  --lens-50: 238 249 250;   /* #EEF9FA - Active row tint, light lens highlight */
+
+  /* --- Indigo: Human review, checked states, audited corrections --- */
+  --indigo-700: 46 63 158;  /* #2E3F9E - Corrected chip text */
+  --indigo-600: 61 84 196;  /* #3D54C4 - Corrected bounding box, trust rail 'Checked' */
+  --indigo-500: 98 119 221;  /* #6277DD - Interactive indigo elements */
+  --indigo-100: 226 231 250; /* #E2E7FA - Corrected chip bg */
+
+  /* --- Seal: Authority confirmed, government issuing source, awards --- */
+  /* Strictly reserved: NEVER used for OCR success or generic saves */
+  --seal-700: 10 99 64;     /* #0A6340 - Authority chip text */
+  --seal-600: 15 122 79;    /* #0F7A4F - Seal fill, verified badge, awarded quota */
+  --seal-500: 31 160 109;   /* #1FA06D - Seal border accent */
+  --seal-100: 220 243 232;  /* #DCF3E8 - Authority confirmed chip bg */
+
+  /* --- Amber: Warnings, low confidence (<0.80), arithmetic mismatch --- */
+  --amber-700: 138 83 0;    /* #8A5300 - Warning chip text */
+  --amber-600: 161 95 0;    /* #A15F00 - Warning text on light backgrounds */
+  --amber-500: 199 122 0;   /* #C77A00 - Low-confidence box, arithmetic mismatch box */
+  --amber-100: 252 235 200; /* #FCEBC8 - Warning chip bg, simulated provider tag */
+
+  /* --- Crimson: Errors, malware detected, rejected, destructive --- */
+  --crimson-700: 163 24 46; /* #A3182E - Error chip text */
+  --crimson-600: 194 31 58; /* #C21F3A - Destructive action, error banner, rejected */
+  --crimson-500: 224 72 96; /* #E04860 - Error border, retry indicator */
+  --crimson-100: 251 224 228;/* #FBE0E4 - Error chip bg */
+
+  /* --- Semantic Aliases (Components consume these) --- */
+  --bg-canvas: var(--slate-50);
+  --bg-surface: 255 255 255;
+  --bg-sunken: var(--slate-100);
+  --border: var(--slate-200);
+  --border-strong: var(--slate-300);
+  --text: var(--ink-900);
+  --text-body: var(--slate-700);
+  --text-muted: var(--slate-500);
+
+  --action: var(--lens-600);
+  --action-hover: var(--lens-700);
+  --focus: var(--lens-600);
+  --evidence: var(--lens-500);
+  --human: var(--indigo-600);
+  --authority: var(--seal-600);
+  --attention: var(--amber-500);
+  --danger: var(--crimson-600);
+
+  /* --- Radii Tokens --- */
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* --- Spacing Tokens --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* --- Elevation & Shadows --- */
+  --shadow-1: 0 1px 2px rgb(14 31 56 / 0.06);
+  --shadow-2: 0 4px 14px rgb(14 31 56 / 0.10);
+  --shadow-3: 0 10px 30px rgb(14 31 56 / 0.18);
+  --shadow-4: 0 24px 60px rgb(14 31 56 / 0.35);
+
+  /* --- Motion Duration Tokens --- */
+  --dur-instant: 90ms;      /* Hover, press, checkbox */
+  --dur-fast: 150ms;         /* Focus ring, tooltip, dropdown */
+  --dur-base: 240ms;         /* Toast, tab underline, row expand */
+  --dur-slow: 400ms;         /* Modal, drawer, panel resize */
+  --dur-deliberate: 640ms;   /* Pipeline reveal, ledger tally, score ring */
+  --dur-signature: 1200ms;   /* Seal press, tether draw (once, skippable) */
+  --dur-ambient: 1800ms;     /* Scan beam, active-stage pulse (max 1 loop) */
+
+  /* --- Motion Easing Tokens --- */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-settle: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Dark Mode Tokens (Canonical light is default; document canvas stays light in every theme) */
+[data-theme="dark"], .dark {
+  --bg-canvas: 10 20 36;
+  --bg-surface: 15 29 51;
+  --bg-sunken: 21 39 68;
+  --border: 34 53 82;
+  --border-strong: 52 76 112;
+  --text: 230 236 245;
+  --text-body: 200 211 227;
+  --text-muted: 154 168 191;
+  --action: 76 195 204;
+  --action-hover: 111 208 216;
+  --focus: 111 208 216;
+  --human: 142 160 255;
+  --authority: 52 195 138;
+  --attention: 242 176 74;
+  --danger: 255 107 129;
+}
+
+/* Reduced motion accessibility rule */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
