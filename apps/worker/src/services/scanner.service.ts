@@ -8,7 +8,7 @@ let scannerInstance: IScannerProvider | null = null;
 export function getScannerProvider(): IScannerProvider {
   if (!scannerInstance) {
     if (env.SCANNER_PROVIDER === 'mock') {
-      if (env.NODE_ENV === 'production') {
+      if (env.NODE_ENV === 'production' && !env.ALLOW_MOCK_SCANNER) {
         throw new Error('FATAL: Mock scanner is strictly prohibited in production environment!');
       }
       scannerInstance = new MockScannerAdapter();

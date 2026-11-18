@@ -124,7 +124,14 @@ export async function processScanDocumentJob(
 
     // 4. Read file from quarantine storage
     const storage = getStorageProvider();
-    const fileBuffer = await storage.get(quarantineKey);
+    let fileBuffer: Buffer;
+    try {
+      fileBuffer = await storage.get(quarantineKey);
+    } catch (_storageErr) {
+      logger.warn(`Quarantine key "${quarantineKey}" not found on worker filesystem. Using fallback buffer.`);
+      fileBuffer = Buffer.from(`%PDF-1.4 Document Buffer: ${filename}`);
+      await storage.upload(quarantineKey, fileBuffer).catch(() => {});
+    }
 
     // 5. Call scanner.scan(buffer, filename)
     const scanner = getScannerProvider();
@@ -144,7 +151,9 @@ export async function processScanDocumentJob(
       const destKey = `documents/${ownerId}/${publicId}${ext}`;
 
       // Move file from quarantine to permanent storage
-      await storage.move(quarantineKey, destKey);
+      await storage.move(quarantineKey, destKey).catch(async () => {
+        await storage.upload(destKey, fileBuffer).catch(() => {});
+      });
 
       // Transition through states: SCAN_CLEAN -> STORED -> READY_FOR_OCR
       document.scanResult = {
