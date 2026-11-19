@@ -1,261 +1,385 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { cn } from '../../lib/utils';
-import { AlertTriangle, CheckCircle2, RotateCcw, Play, Pause, ShieldCheck } from 'lucide-react';
-
-interface SubjectMark {
-  code: string;
-  name: string;
-  max: number;
-  obtained: number;
-  confidence: number;
-  box: { top: number; left: number; width: number; height: number };
-}
-
-const SUBJECT_ROWS: SubjectMark[] = [
-  { code: '301', name: 'English Core', max: 100, obtained: 78, confidence: 0.99, box: { top: 41, left: 14, width: 72, height: 5.5 } },
-  { code: '041', name: 'Mathematics', max: 100, obtained: 92, confidence: 0.98, box: { top: 48, left: 14, width: 72, height: 5.5 } },
-  { code: '042', name: 'Physics', max: 100, obtained: 85, confidence: 0.97, box: { top: 55, left: 14, width: 72, height: 5.5 } },
-  { code: '043', name: 'Chemistry', max: 100, obtained: 81, confidence: 0.99, box: { top: 62, left: 14, width: 72, height: 5.5 } },
-  { code: '083', name: 'Computer Science', max: 100, obtained: 94, confidence: 0.98, box: { top: 69, left: 14, width: 72, height: 5.5 } },
-  { code: '048', name: 'Physical Education', max: 100, obtained: 88, confidence: 0.96, box: { top: 76, left: 14, width: 72, height: 5.5 } },
-];
+import { RotateCcw, AlertTriangle } from 'lucide-react';
 
 export function MarksheetReadingScene({ className }: { className?: string }) {
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [beamPosition, setBeamPosition] = useState(100); // 0 to 100%
-  const [highlightedRow, setHighlightedRow] = useState<number | null>(null);
+  const [beamActive, setBeamActive] = useState(true);
+  const [revealedBoxes, setRevealedBoxes] = useState<number[]>([]);
+  const [calloutVisible, setCalloutVisible] = useState(false);
+  const [tetherD, setTetherD] = useState<string>('');
+  const [tetherPoints, setTetherPoints] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
 
-  // Scan beam animation loop
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const flaggedBoxRef = useRef<HTMLSpanElement>(null);
+  const calloutCardRef = useRef<HTMLDivElement>(null);
+
+  const startSequence = () => {
+    setBeamActive(false);
+    setRevealedBoxes([]);
+    setCalloutVisible(false);
+    setTetherD('');
+    setTetherPoints(null);
+
+    // 1. Beam begins sweep
+    setTimeout(() => {
+      setBeamActive(true);
+    }, 100);
+
+    // 2. Boxes reveal progressively
+    for (let i = 0; i <= 12; i++) {
+      setTimeout(() => {
+        setRevealedBoxes((prev) => (prev.includes(i) ? prev : [...prev, i]));
+      }, 350 + i * 85);
+    }
+
+    // 3. Callout card appears
+    setTimeout(() => {
+      setCalloutVisible(true);
+    }, 1450);
+  };
+
   useEffect(() => {
-    if (!isPlaying) return;
+    startSequence();
+  }, []);
 
-    let startTime = performance.now();
-    const duration = 3200; // 3.2s per Blueprint Page 57
+  // Update curved tether path whenever callout becomes visible or window resizes
+  useEffect(() => {
+    if (!calloutVisible) return;
 
-    let animationFrameId: number;
-
-    const tick = (now: number) => {
-      const elapsed = (now - startTime) % duration;
-      const progress = elapsed / duration;
-      // Beam sweeps down from 5% to 92% in first 65% of cycle, then rests
-      let pos = 100;
-      if (progress < 0.65) {
-        pos = (progress / 0.65) * 100;
+    const updateTether = () => {
+      if (typeof window === 'undefined' || window.innerWidth < 640) {
+        setTetherD('');
+        setTetherPoints(null);
+        return;
       }
-      setBeamPosition(pos);
-      animationFrameId = requestAnimationFrame(tick);
+
+      if (!wrapRef.current || !flaggedBoxRef.current || !calloutCardRef.current) return;
+
+      const wrapRect = wrapRef.current.getBoundingClientRect();
+      const boxRect = flaggedBoxRef.current.getBoundingClientRect();
+      const cardRect = calloutCardRef.current.getBoundingClientRect();
+
+      const x1 = cardRect.right - wrapRect.left - 2;
+      const y1 = cardRect.top + 38 - wrapRect.top;
+      const x2 = boxRect.left + boxRect.width / 2 - wrapRect.left;
+      const y2 = boxRect.bottom - wrapRect.top + 2;
+
+      const cx1 = x1 + (x2 - x1) * 0.55;
+      const cy1 = y1;
+      const cx2 = x2;
+      const cy2 = y1 + (y2 - y1) * 0.35;
+
+      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      setTetherD(d);
+      setTetherPoints({ x1, y1, x2, y2 });
     };
 
-    animationFrameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [isPlaying]);
+    const timer = setTimeout(updateTether, 50);
+    window.addEventListener('resize', updateTether);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateTether);
+    };
+  }, [calloutVisible]);
 
   return (
-    <div className={cn('relative w-full max-w-2xl mx-auto select-none', className)}>
-      {/* Top Controller Bar */}
-      <div className="flex items-center justify-between px-3 py-1.5 mb-2 bg-ink-900/90 backdrop-blur-md rounded-t-lg border border-ink-800 text-xs text-slate-300">
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-lens-400 animate-pulse" />
-          <span className="font-mono text-[11px] tracking-wider text-lens-300 uppercase font-semibold">
-            Signature Animation 3 · Live Document Reading
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsPlaying(!isPlaying)}
-            className="flex items-center gap-1 px-2 py-0.5 rounded bg-ink-800 hover:bg-ink-700 text-slate-300 hover:text-white transition-colors"
-            title={isPlaying ? 'Pause simulation' : 'Play simulation'}
+    <div className={cn('relative w-full max-w-[530px] mx-auto select-none', className)}>
+      <div ref={wrapRef} id="hero-scene-wrap" className="relative mx-auto">
+        {/* SVG Curved Dashed Tether Line connecting callout card to 88.33% flagged box */}
+        {tetherD && tetherPoints && (
+          <svg
+            className="pointer-events-none hidden sm:block absolute inset-0 w-full h-full z-30 overflow-visible"
+            aria-hidden="true"
           >
-            {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-            <span className="text-[10px] font-medium">{isPlaying ? 'Pause' : 'Play'}</span>
-          </button>
-          <button
-            onClick={() => {
-              setBeamPosition(0);
-              setIsPlaying(true);
-            }}
-            className="flex items-center gap-1 px-2 py-0.5 rounded bg-ink-800 hover:bg-ink-700 text-slate-300 hover:text-white transition-colors"
-            title="Replay from start"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span className="text-[10px] font-medium">Replay</span>
-          </button>
-        </div>
-      </div>
+            <path
+              d={tetherD}
+              fill="none"
+              stroke="#C21F3A"
+              strokeWidth="2"
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+            />
+            <circle cx={tetherPoints.x1} cy={tetherPoints.y1} r="4" fill="#C21F3A" />
+            <circle cx={tetherPoints.x2} cy={tetherPoints.y2} r="4" fill="#C21F3A" />
+          </svg>
+        )}
 
-      {/* Main Document Canvas Card */}
-      <div className="relative bg-white rounded-b-xl shadow-2xl border border-slate-200 overflow-hidden font-sans text-slate-800">
-        {/* Paper Watermark & Header */}
-        <div className="pt-6 pb-4 px-6 sm:px-8 border-b border-slate-200 text-center bg-radial from-slate-50 to-white">
-          <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-600 mb-2">
-            <span>OFFICIAL MOCK SPECIMEN</span>
-            <span>·</span>
-            <span>CBSE / STATE BOARD CLASS XII</span>
-          </div>
-          <h2 className="text-sm sm:text-base font-serif font-bold text-ink-900 tracking-wide uppercase">
-            State Board of Secondary Education
-          </h2>
-          <p className="text-[11px] text-slate-500 font-medium">
-            Statement of Marks · Senior Secondary Examination 2024
-          </p>
+        {/* Raster-free HTML/CSS Marksheet Specimen */}
+        <div
+          id="hero-doc-card"
+          className="relative bg-[#FDFCFA] text-[#0E1F38] rounded-xl shadow-cs-3 border border-slate-200 p-5 sm:p-6 overflow-hidden"
+        >
+          {/* Signature Animation 3: Teal Scan Beam */}
+          {beamActive && (
+            <div
+              className="absolute inset-x-0 h-14 bg-gradient-to-b from-[#6FD0D8]/0 via-[#6FD0D8]/35 to-[#12A0AB]/65 border-b-2 border-[#12A0AB] z-20 pointer-events-none animate-[scanSweep_2.2s_ease-in-out_infinite]"
+              style={{
+                animationDuration: '2.4s',
+              }}
+            />
+          )}
 
-          {/* Student Bio Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-100 text-left text-xs">
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-mono">Candidate Name</span>
-              <span className="font-semibold text-slate-900 text-[11px]">AARAV SHARMA</span>
-            </div>
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-mono">Roll Number</span>
-              <span className="font-mono font-medium text-slate-900 text-[11px]">2024-SC-04182</span>
-            </div>
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-mono">Date of Birth</span>
-              <span className="font-mono text-slate-700 text-[11px]">14/03/2006</span>
-            </div>
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-mono">School</span>
-              <span className="text-slate-700 text-[11px] truncate">Greenfield Sr. Sec.</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Subjects & Marks Table */}
-        <div className="px-6 sm:px-8 py-4 relative">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 text-[10px] font-mono uppercase text-slate-400">
-                <th className="pb-1.5 font-semibold">Subject</th>
-                <th className="pb-1.5 font-semibold text-right">Max</th>
-                <th className="pb-1.5 font-semibold text-right">Obtained</th>
-                <th className="pb-1.5 font-semibold text-right pr-2">Confidence</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {SUBJECT_ROWS.map((row, idx) => {
-                const isDiscovered = beamPosition >= (idx + 1) * 14;
-                return (
-                  <tr
-                    key={row.code}
-                    onMouseEnter={() => setHighlightedRow(idx)}
-                    onMouseLeave={() => setHighlightedRow(null)}
+          {/* Inner document double-rule frame */}
+          <div className="border border-slate-300/90 p-4 sm:p-5 relative rounded-md bg-white">
+            {/* Board Header */}
+            <div className="flex items-start gap-3 border-b border-slate-300 pb-3 mb-3.5">
+              <div className="w-9 h-9 rounded-full border-2 border-slate-400/70 bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-5 h-5 rounded-full border border-slate-400/60" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-serif-brand font-semibold text-[12.5px] sm:text-[13.5px] tracking-[0.04em] uppercase text-[#0E1F38]">
+                  State Board of Secondary Education
+                </div>
+                <div className="font-serif-brand italic text-[11.5px] text-slate-600 mt-0.5">
+                  Statement of Marks
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mt-0.5 font-sans">
+                  <span>Senior Secondary Examination,</span>
+                  <span
                     className={cn(
-                      'transition-colors text-[11px]',
-                      highlightedRow === idx ? 'bg-lens-50/60' : 'hover:bg-slate-50/60'
+                      'font-mono font-medium text-[11px] px-1.5 py-0.2 rounded-[3px] border transition-all duration-200',
+                      revealedBoxes.includes(0)
+                        ? 'border-[#12A0AB] bg-[#EEF9FA] text-[#0E1F38]'
+                        : 'border-transparent text-slate-700'
                     )}
                   >
-                    <td className="py-2 font-medium text-slate-800">
-                      {row.name}{' '}
-                      <span className="font-mono text-[9px] text-slate-400">({row.code})</span>
-                    </td>
-                    <td className="py-2 font-mono text-slate-500 text-right">{row.max}</td>
-                    <td className="py-2 font-mono font-semibold text-slate-900 text-right">
-                      {row.obtained}
-                    </td>
-                    <td className="py-2 font-mono text-right pr-2">
-                      <span
-                        className={cn(
-                          'inline-block px-1.5 py-0.5 rounded text-[10px] transition-opacity duration-300 font-mono',
-                          isDiscovered ? 'opacity-100' : 'opacity-20',
-                          row.confidence >= 0.98
-                            ? 'bg-lens-50 text-lens-700 border border-lens-200 font-medium'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        )}
-                      >
-                        {row.confidence.toFixed(2)}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              {/* Grand Total Row */}
-              <tr className="border-t-2 border-slate-200 text-xs font-semibold">
-                <td className="pt-2 text-slate-900 font-mono">TOTAL AGGREGATE</td>
-                <td className="pt-2 text-slate-600 font-mono text-right">600</td>
-                <td className="pt-2 text-ink-900 font-mono font-bold text-right text-sm">518</td>
-                <td className="pt-2 text-right pr-2">
-                  <span className="inline-flex items-center gap-1 text-[10px] text-seal-700 font-mono">
-                    <CheckCircle2 className="w-3 h-3 text-seal-600 inline" /> Recomputed
-                  </span>
-                </td>
-              </tr>
-              {/* Printed Percentage Row (with arithmetic discrepancy callout) */}
-              <tr id="marksheet-percentage-row" className="bg-amber-50/70 text-xs border border-amber-200/80 rounded">
-                <td className="py-2.5 px-2 font-semibold text-amber-950 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>Printed Percentage on Page</span>
-                </td>
-                <td className="py-2.5 text-slate-500 font-mono text-right">—</td>
-                <td className="py-2.5 text-right font-mono font-bold text-amber-900 text-sm">
-                  88.33%
-                </td>
-                <td className="py-2.5 text-right pr-2">
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-800 border border-amber-300">
-                    Needs Check (0.71)
-                  </span>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-
-          {/* Real Arithmetic Callout Floating Box (Blueprint Page 57) */}
-          <div className="mt-4 p-3 rounded-lg bg-white border-2 border-amber-500/80 shadow-lg text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <div className="flex items-start gap-2.5">
-              <div className="p-1.5 rounded-md bg-amber-100 text-amber-800 shrink-0 mt-0.5">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-ink-900 font-sans">The Honesty Rule: Nothing Was Guessed</span>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-lens-100 text-lens-800 font-semibold">
-                    Arithmetic Recheck
+                    2024
                   </span>
                 </div>
-                <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
-                  Printed says <strong className="text-amber-900 font-mono font-semibold">88.33%</strong>, but 518 / 600 recomputes to <strong className="text-lens-800 font-mono font-semibold">86.33%</strong>.
-                  CertiScholar never guesses — it flags the variance and queues it for an officer.
-                </p>
               </div>
             </div>
-            <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
-              <span className="px-2 py-1 rounded bg-ink-900 text-white font-mono text-[10px] font-medium tracking-tight">
-                Triage: Queue to Officer
-              </span>
+
+            {/* Candidate Identity Rows */}
+            <div className="grid grid-cols-12 gap-y-1.5 text-[11px] mb-3.5">
+              <div className="col-span-4 text-slate-500 self-center">Name of candidate</div>
+              <div className="col-span-8">
+                <span
+                  className={cn(
+                    'relative inline-block w-full px-2 py-0.5 rounded-[3px] border font-semibold tracking-wide text-[#0E1F38] transition-all duration-200',
+                    revealedBoxes.includes(1)
+                      ? 'border-[#12A0AB] bg-[#EEF9FA]/85 shadow-xs'
+                      : 'border-transparent'
+                  )}
+                >
+                  {revealedBoxes.includes(1) && (
+                    <span className="absolute -top-3.5 left-0 px-1.5 py-[1px] bg-[#0E7C86] text-white text-[8.5px] font-sans font-medium rounded-t-sm">
+                      Student name
+                    </span>
+                  )}
+                  AARAV SHARMA
+                </span>
+              </div>
+
+              <div className="col-span-4 text-slate-500 self-center">Roll number</div>
+              <div className="col-span-8">
+                <span
+                  className={cn(
+                    'inline-block px-2 py-0.5 rounded-[3px] border font-mono font-medium text-[#0E1F38] transition-all duration-200',
+                    revealedBoxes.includes(2)
+                      ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                      : 'border-transparent'
+                  )}
+                >
+                  2024-SC-04182
+                </span>
+              </div>
+
+              <div className="col-span-4 text-slate-500 self-center">Date of birth</div>
+              <div className="col-span-8">
+                <span
+                  className={cn(
+                    'inline-block px-2 py-0.5 rounded-[3px] border font-mono text-[#0E1F38] transition-all duration-200',
+                    revealedBoxes.includes(3)
+                      ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                      : 'border-transparent'
+                  )}
+                >
+                  14/03/2006
+                </span>
+              </div>
+
+              <div className="col-span-4 text-slate-500 self-center">School</div>
+              <div className="col-span-8">
+                <span
+                  className={cn(
+                    'inline-block w-full px-2 py-0.5 rounded-[3px] border text-[#0E1F38] truncate transition-all duration-200',
+                    revealedBoxes.includes(4)
+                      ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                      : 'border-transparent'
+                  )}
+                >
+                  Greenfield Sr. Secondary School
+                </span>
+              </div>
+            </div>
+
+            {/* Subject Marks Table */}
+            <div className="border-t border-b border-slate-300 py-1.5 mb-2">
+              <div className="grid grid-cols-12 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500 pb-1 border-b border-slate-200">
+                <div className="col-span-7">Subject</div>
+                <div className="col-span-2 text-right">Max</div>
+                <div className="col-span-3 text-right pr-1">Obtained</div>
+              </div>
+              <div className="divide-y divide-slate-200/70 text-[11.5px] font-serif-brand">
+                {[
+                  { name: 'English', max: 100, obt: 78, idx: 5 },
+                  { name: 'Mathematics', max: 100, obt: 92, idx: 6 },
+                  { name: 'Physics', max: 100, obt: 85, idx: 7 },
+                  { name: 'Chemistry', max: 100, obt: 81, idx: 8 },
+                  { name: 'Computer Science', max: 100, obt: 94, idx: 9 },
+                  { name: 'Physical Education', max: 100, obt: 88, idx: 10 },
+                ].map((row) => (
+                  <div key={row.name} className="grid grid-cols-12 items-center py-1">
+                    <div className="col-span-7">{row.name}</div>
+                    <div className="col-span-2 text-right font-mono text-[11px] text-slate-600">
+                      {row.max}
+                    </div>
+                    <div className="col-span-3 flex justify-end">
+                      <span
+                        className={cn(
+                          'font-mono text-[11px] px-1.5 rounded-[2px] border transition-all duration-200',
+                          revealedBoxes.includes(row.idx)
+                            ? 'border-[#12A0AB] bg-[#EEF9FA]/80'
+                            : 'border-transparent text-slate-700'
+                        )}
+                      >
+                        {row.obt}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Totals & Flagged Percentage Row */}
+            <div className="space-y-1.5 text-[11.5px]">
+              <div className="grid grid-cols-12 items-center font-semibold">
+                <div className="col-span-7 uppercase tracking-wide text-[10.5px]">Total</div>
+                <div className="col-span-2 text-right font-mono">600</div>
+                <div className="col-span-3 flex justify-end">
+                  <span
+                    className={cn(
+                      'font-mono px-1.5 rounded-[2px] border transition-all duration-200',
+                      revealedBoxes.includes(11)
+                        ? 'border-[#12A0AB] bg-[#EEF9FA]'
+                        : 'border-transparent text-slate-700'
+                    )}
+                  >
+                    518
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-12 items-center pt-0.5">
+                <div className="col-span-7 text-slate-600">Percentage</div>
+                <div className="col-span-5 flex justify-end">
+                  <span
+                    ref={flaggedBoxRef}
+                    id="hero-flagged-box"
+                    className={cn(
+                      'relative inline-flex items-center px-2 py-0.5 rounded-[3px] border-2 font-mono font-semibold transition-all duration-300',
+                      revealedBoxes.includes(12)
+                        ? 'border-[#C21F3A] bg-[#FBE0E4]/75 text-[#A3182E] shadow-xs'
+                        : 'border-transparent text-slate-800'
+                    )}
+                  >
+                    {revealedBoxes.includes(12) && (
+                      <span className="absolute -top-3.5 right-0 px-1.5 py-[1px] bg-[#C21F3A] text-white text-[8px] font-sans font-semibold rounded-t-sm whitespace-nowrap">
+                        Percentage (printed)
+                      </span>
+                    )}
+                    88.33 %
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-12 items-center pt-1 text-[10.5px]">
+                <div className="col-span-4 text-slate-500">Result</div>
+                <div className="col-span-8 font-semibold tracking-wide text-[#0E1F38]">
+                  PASS · FIRST DIVISION
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom issue date, mini seal & signature */}
+            <div className="mt-4 pt-2.5 border-t border-slate-200 flex items-end justify-between text-[9.5px] text-slate-400">
+              <div>
+                <div>Date of issue: 12/07/2024</div>
+                <div className="italic mt-0.5">This statement is issued for illustration only.</div>
+              </div>
+              <div className="text-right">
+                <svg
+                  width="68"
+                  height="16"
+                  viewBox="0 0 68 16"
+                  fill="none"
+                  className="ml-auto stroke-slate-400"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 12C11 3 17 13 25 7C33 1 39 12 47 8C55 3 60 10 65 6"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div>Controller of Examinations</div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Dynamic Scanning Laser Beam Overlay */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-0 right-0 h-10 transition-transform duration-75"
-          style={{
-            top: `${Math.min(beamPosition, 85)}%`,
-            background: 'linear-gradient(180deg, rgba(14, 124, 134, 0) 0%, rgba(14, 124, 134, 0.18) 70%, rgba(111, 208, 216, 0.6) 100%)',
-            borderBottom: '2px solid rgba(14, 124, 134, 0.9)',
-            boxShadow: '0 4px 14px rgba(14, 124, 134, 0.35)',
-            opacity: beamPosition < 95 ? 1 : 0,
-          }}
-        >
-          <div className="absolute right-4 -top-3 px-2 py-0.5 rounded bg-lens-600 text-white text-[9px] font-mono tracking-wider shadow-sm uppercase">
-            OCR Scanning Lens (1.4s)
-          </div>
-        </div>
-      </div>
+        {/* Floating Flagged Field Callout Card (Blueprint p. 57 item 5) */}
+        {calloutVisible && (
+          <div
+            ref={calloutCardRef}
+            id="hero-callout-card"
+            className="mt-4 sm:mt-0 sm:absolute sm:-bottom-7 sm:-left-8 z-40 w-full sm:w-[292px] bg-white text-ink-900 rounded-xl shadow-cs-4 border border-slate-200 p-4 transition-all duration-300 animate-in fade-in zoom-in-95"
+          >
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <span className="text-[12.5px] font-semibold text-ink-900">Percentage (printed)</span>
+              <span className="inline-flex items-center gap-1 px-2 h-[20px] rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                Needs a check
+              </span>
+            </div>
 
-      {/* Trust Indicator Underneath */}
-      <div className="mt-3 flex items-center justify-between text-xs text-slate-500 px-2 font-sans">
-        <span className="flex items-center gap-1.5 text-[11px]">
-          <ShieldCheck className="w-3.5 h-3.5 text-lens-600" />
-          <span>Real-time spatial bounding boxes mapped with PyMuPDF coordinate scaling</span>
-        </span>
-        <span className="font-mono text-[10px] text-slate-400">
-          Latency: 1.4s · Zero Hallucination
-        </span>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div>
+                <div className="text-[11px] text-slate-500">Printed</div>
+                <div className="font-mono text-[15px] font-semibold text-ink-900">88.33 %</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-16 h-1.5 bg-slate-200 rounded-full relative overflow-hidden">
+                  <div className="h-full bg-amber-500 rounded-full" style={{ width: '71%' }} />
+                  {/* Threshold tick at 0.80 */}
+                  <div className="absolute top-0 bottom-0 left-[80%] w-[1.5px] bg-ink-900/60" />
+                </div>
+                <span className="font-mono text-[12px] font-medium text-amber-700">0.71</span>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-crimson-100/75 border border-crimson-500/30 text-crimson-700 text-[12px] leading-snug flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" />
+              <div>
+                <span className="font-medium">Marks add up to 86.33%.</span> Sent to an officer.
+                <strong className="block mt-0.5">Nothing was guessed.</strong>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quiet replay control tucked under marksheet */}
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={startSequence}
+            className="inline-flex items-center gap-1.5 text-[12px] text-slate-500 hover:text-lens-700 transition-colors"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Replay reading sequence</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -329,7 +329,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {/* Navigation Items */}
           <div className="flex-1 py-4 px-2.5 space-y-1 overflow-y-auto scrollbar-none">
             {!isCollapsed && (
-              <div className="px-3 pb-1.5 pt-1 text-[10px] font-mono uppercase tracking-wider text-slate-400 select-none">
+              <div className="px-3 pb-1.5 pt-1 text-[11px] font-mono uppercase tracking-wider text-slate-400 select-none">
                 {navSectionTitle}
               </div>
             )}
@@ -348,8 +348,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative flex items-center rounded-lg text-xs font-medium transition-colors ${
-                    isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2'
+                  className={`relative flex items-center rounded-lg text-[13.5px] font-medium transition-colors ${
+                    isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
                   } ${
                     isActive
                       ? 'text-white bg-ink-800 shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-lens-600 before:rounded-r'
@@ -367,7 +367,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                       <span className="flex-1 truncate">{item.title}</span>
                       {item.badge !== undefined && (
                         <span
-                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-semibold ${
+                          className={`text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold ${
                             item.badgeVariant === 'amber'
                               ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/30'
                               : 'bg-slate-700 text-slate-300'
@@ -414,10 +414,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
               {!isCollapsed && (
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-white truncate">
+                  <p className="text-[13px] font-semibold text-white truncate">
                     {user?.firstName} {user?.lastName}
                   </p>
-                  <p className="text-[10px] font-mono text-slate-400 truncate capitalize">
+                  <p className="text-[11px] font-mono text-slate-400 truncate capitalize">
                     {role.replace('_', ' ')}
                   </p>
                 </div>
@@ -562,11 +562,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              className="hidden md:flex items-center gap-2.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 transition-colors w-64 lg:w-80 shadow-2xs"
+              className="hidden md:flex items-center gap-2.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-[13px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 transition-colors w-64 lg:w-80 shadow-2xs"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
               <span className="flex-1 text-left truncate">Search documents, applications…</span>
-              <kbd className="inline-flex items-center gap-0.5 rounded bg-slate-200/80 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 dark:text-slate-300">
+              <kbd className="inline-flex items-center gap-0.5 rounded bg-slate-200/80 dark:bg-slate-700 px-1.5 py-0.5 text-[11px] font-mono text-slate-600 dark:text-slate-300">
                 ⌘K
               </kbd>
             </button>
@@ -597,7 +597,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
               {/* Authenticated Role Badge (Blueprint Page 63) */}
               <div
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold select-none ${badgeColor}`}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-semibold select-none ${badgeColor}`}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                 <span>{badgeLabel}</span>

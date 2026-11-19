@@ -137,27 +137,63 @@ export default function HomePage() {
       <SecurityGovernanceSection />
 
       {/* ================================================================= */}
-      {/* 8. CLOSING CTA & INSTITUTIONAL FOOTER (Blueprint Pages 58 & 59)   */}
+      {/* 8. CLOSING CTA BANNER (Exact Blueprint & User Specimen Match)     */}
       {/* ================================================================= */}
-      <section className="bg-ink-900 text-white py-16 sm:py-20 border-t border-ink-800">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-white tracking-tight">
-            Ready to bring verifiable transparency to your scholarship awards?
-          </h2>
-          <p className="mt-4 text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed font-sans">
-            Sign in with your institutional credentials to access your designated student portal, review desk, or administrative governance console.
-          </p>
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
+        <div className="relative overflow-hidden rounded-2xl bg-ink-900 p-8 sm:p-12 shadow-cs-3 border border-ink-800">
+          {/* Oversized Watermark Scan Frame + Concentric Seal Mark at right (Image 2 Match) */}
+          <div
+            className="pointer-events-none absolute -right-10 -bottom-12 select-none opacity-[0.08]"
+            aria-hidden="true"
+          >
+            <svg width="290" height="290" viewBox="0 0 48 48" fill="none">
+              <path
+                d="M8 18V12C8 9.79086 9.79086 8 12 8H18"
+                stroke="#FFFFFF"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M30 8H33.5L40 14.5V18"
+                stroke="#FFFFFF"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M8 30V36C8 38.2091 9.79086 40 12 40H18"
+                stroke="#FFFFFF"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M40 30V36C40 38.2091 38.2091 40 36 40H30"
+                stroke="#FFFFFF"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <circle cx="24" cy="24" r="11.2" stroke="#6FD0D8" strokeWidth="1.8" />
+              <circle cx="24" cy="24" r="6.6" fill="#6FD0D8" />
+            </svg>
+          </div>
 
-          <div className="mt-8 flex justify-center">
-            <Link href="/login">
-              <Button
-                size="lg"
-                className="h-12 px-8 bg-lens-600 hover:bg-lens-700 text-white font-bold rounded-xl shadow-lg shadow-lens-600/30 text-sm sm:text-base gap-2"
-              >
-                <span>Sign in to your desk</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+          <div className="relative z-10 max-w-xl space-y-4">
+            <h2 className="font-serif-brand text-[34px] sm:text-[42px] leading-[1.1] font-medium text-white tracking-tight">
+              Ready when you are
+            </h2>
+            <p className="text-[15.5px] text-[#AEBBD0] leading-relaxed">
+              Sign in with your institution account.
+            </p>
+            <div className="pt-2">
+              <Link href="/login">
+                <Button
+                  size="lg"
+                  className="inline-flex items-center gap-2 px-5 h-[42px] rounded-md bg-lens-600 hover:bg-lens-700 text-white text-[14px] font-medium shadow-cs-2 border-0"
+                >
+                  <span>Sign in to your desk</span>
+                  <ArrowRight className="w-4 h-4 ml-1" />
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
       </section>

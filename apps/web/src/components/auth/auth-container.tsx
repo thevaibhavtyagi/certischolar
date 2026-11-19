@@ -604,7 +604,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Vaibhav"
+                    placeholder="First name"
                     required
                     className="h-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />
@@ -618,7 +618,7 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Tyagi"
+                    placeholder="Last name"
                     required
                     className="h-10 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600"
                   />

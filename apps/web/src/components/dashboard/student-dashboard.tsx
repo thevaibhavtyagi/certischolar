@@ -218,7 +218,7 @@ export function StudentDashboard({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="border-slate-200/80 shadow-xs hover:border-indigo-200 transition-colors">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <CardTitle className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider">
                 My Submissions
               </CardTitle>
               <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
@@ -227,13 +227,13 @@ export function StudentDashboard({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900">{totalCount}</div>
-              <p className="text-xs text-slate-500 mt-1">Total documents uploaded</p>
+              <p className="text-[13px] text-slate-500 mt-1">Total documents uploaded</p>
             </CardContent>
           </Card>
 
           <Card className="border-slate-200/80 shadow-xs hover:border-emerald-200 transition-colors">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <CardTitle className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider">
                 Verified Clean
               </CardTitle>
               <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
@@ -242,13 +242,13 @@ export function StudentDashboard({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-emerald-600">{cleanCount}</div>
-              <p className="text-xs text-slate-500 mt-1">Passed ClamAV antivirus</p>
+              <p className="text-[13px] text-slate-500 mt-1">Passed ClamAV antivirus</p>
             </CardContent>
           </Card>
 
           <Card className="border-slate-200/80 shadow-xs hover:border-blue-200 transition-colors">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <CardTitle className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider">
                 In Processing
               </CardTitle>
               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
@@ -257,13 +257,13 @@ export function StudentDashboard({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-blue-600">{inQuarantineCount}</div>
-              <p className="text-xs text-slate-500 mt-1">OCR, classification & extraction</p>
+              <p className="text-[13px] text-slate-500 mt-1">OCR, classification & extraction</p>
             </CardContent>
           </Card>
 
           <Card className="border-slate-200/80 shadow-xs hover:border-amber-200 transition-colors">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <CardTitle className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider">
                 Under Review
               </CardTitle>
               <div className="p-2 bg-amber-50 text-amber-600 rounded-lg">
@@ -272,7 +272,7 @@ export function StudentDashboard({
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-amber-600">{reviewOrFlaggedCount}</div>
-              <p className="text-xs text-slate-500 mt-1">Pending officer validation</p>
+              <p className="text-[13px] text-slate-500 mt-1">Pending officer validation</p>
             </CardContent>
           </Card>
         </div>

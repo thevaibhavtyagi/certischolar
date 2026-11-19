@@ -44,7 +44,7 @@ export function Breadcrumbs({ role = 'student', className }: BreadcrumbsProps) {
   // If on home/dashboard, display 2 levels: Role > Workspace Desk
   if (rawSegments.length === 0 || (rawSegments.length === 1 && rawSegments[0] === 'dashboard')) {
     return (
-      <nav aria-label="Breadcrumb" className={cn('flex items-center gap-1.5 text-xs text-slate-500', className)}>
+      <nav aria-label="Breadcrumb" className={cn('flex items-center gap-1.5 text-[13px] text-slate-500', className)}>
         <span className="font-medium text-slate-500 dark:text-slate-400">
           {ROLE_DISPLAY_NAMES[role] || 'Workspace'}
         </span>
