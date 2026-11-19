@@ -28,7 +28,7 @@ export class ScanDocumentProducer {
 
   async enqueueScanJob(data: ScanJobData): Promise<Job<ScanJobData>> {
     const queue = this.getQueue();
-    const jobId = `scan-${data.documentId}`;
+    const jobId = `scan-${data.documentId}-${Date.now()}`;
 
     logger.info(`Enqueuing document scan job ${jobId}`, {
       documentId: data.documentId,

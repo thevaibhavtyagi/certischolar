@@ -269,6 +269,23 @@ export class DocumentService {
       DocumentModel.countDocuments(filter),
     ]);
 
+    // Self-healing: if any documents are stuck in QUARANTINED for > 15s, automatically re-enqueue
+    for (const doc of documents) {
+      if (
+        doc.status === DocumentStatus.QUARANTINED &&
+        doc.createdAt &&
+        Date.now() - new Date(doc.createdAt).getTime() > 15000
+      ) {
+        scanDocumentProducer
+          .enqueueScanJob({
+            documentId: doc.publicId,
+            quarantineKey: doc.quarantineKey || `quarantine/${doc.publicId}/${doc.sanitizedFilename}`,
+            filename: doc.sanitizedFilename || doc.originalFilename,
+          })
+          .catch(() => {});
+      }
+    }
+
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {

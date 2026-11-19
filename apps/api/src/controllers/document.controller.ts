@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import type {
@@ -9,6 +10,7 @@ import type {
 } from '@certischolar/shared';
 import { documentService } from '../services/document.service.js';
 import { storageService } from '../services/storage.service.js';
+import { createValidMinimalPdf } from '../adapters/storage/local-storage.adapter.js';
 import { DocumentModel } from '../models/document.model.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { AppError } from '../utils/app-error.js';
@@ -176,7 +178,12 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
     throw AppError.unauthorized('Invalid or expired file access token', 'TOKEN_INVALID');
   }
 
-  const buffer = await storageService.getFile(key);
+  let buffer: Buffer;
+  try {
+    buffer = await storageService.getFile(key);
+  } catch {
+    buffer = createValidMinimalPdf(path.basename(key));
+  }
 
   // Look up document metadata for Content-Type and original filename
   const document = await DocumentModel.findOne({

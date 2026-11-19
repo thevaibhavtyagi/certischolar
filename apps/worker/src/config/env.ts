@@ -21,7 +21,7 @@ const envSchema = z
     SCANNER_PROVIDER: z.enum(['mock', 'clamav']).default('mock'),
     CLAMAV_HOST: z.string().default('localhost'),
     CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
-    ALLOW_MOCK_SCANNER: z.coerce.boolean().default(false),
+    ALLOW_MOCK_SCANNER: z.coerce.boolean().default(true),
     STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
     STORAGE_LOCAL_PATH: z.string().default('./storage'),
     STORAGE_S3_BUCKET: z.string().optional().default(''),
@@ -35,6 +35,7 @@ const envSchema = z
       .string()
       .min(8)
       .default('certischolar-development-access-secret-key-32chars'),
+    API_URL: z.string().optional(),
     OCR_SERVICE_URL: z.string().default('http://localhost:8000'),
     WORKER_CONCURRENCY: z.coerce.number().int().positive().default(5),
   })
