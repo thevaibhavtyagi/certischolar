@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation';
 import { authService, type LoginPayload, type RegisterPayload } from '../services/auth.service';
 import { apiClient } from '../lib/api';
 import type { User, AuthResponse } from '../types';
+import { SessionExpiredModal } from '../components/auth/SessionExpiredModal';
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isSessionExpired: boolean;
+  triggerSessionExpired: () => void;
   login: (data: LoginPayload) => Promise<AuthResponse>;
   register: (data: RegisterPayload) => Promise<AuthResponse>;
   logout: () => Promise<void>;
@@ -24,7 +27,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSessionExpired, setIsSessionExpired] = useState<boolean>(false);
   const router = useRouter();
+
+  // Listen for session expiry events dispatched by API client
+  useEffect(() => {
+    const handleExpired = () => {
+      setIsSessionExpired(true);
+    };
+    window.addEventListener('cs:session-expired', handleExpired);
+    return () => {
+      window.removeEventListener('cs:session-expired', handleExpired);
+    };
+  }, []);
 
   // Initialize auth state from storage or /auth/me
   const initAuth = useCallback(async () => {
@@ -107,6 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token,
         isAuthenticated: !!user,
         isLoading,
+        isSessionExpired,
+        triggerSessionExpired: () => setIsSessionExpired(true),
         login,
         register,
         logout,
@@ -115,6 +132,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <SessionExpiredModal
+        isOpen={isSessionExpired}
+        onSuccess={() => setIsSessionExpired(false)}
+      />
     </AuthContext.Provider>
   );
 }

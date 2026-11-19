@@ -84,7 +84,12 @@ export function ExtractedFieldsViewer({
     documentService
       .requestAccess(documentId, 'view')
       .then((res: any) => {
-        setDocPreviewUrl(res.url || res.accessUrl || null);
+        let rawUrl = res.url || res.accessUrl || null;
+        if (rawUrl && typeof rawUrl === 'string' && rawUrl.includes('/api/v1/')) {
+          // Normalize to same-origin relative URL to prevent browser shield/extension blocks (Brave Shields, uBlock)
+          rawUrl = rawUrl.substring(rawUrl.indexOf('/api/v1/'));
+        }
+        setDocPreviewUrl(rawUrl);
         if (res.totalPages && res.totalPages > 1) {
           setDocTotalPages(res.totalPages);
         }
@@ -176,20 +181,19 @@ export function ExtractedFieldsViewer({
   const previewImgUrl = docPreviewUrl
     ? (() => {
         try {
-          const urlObj = new URL(
-            docPreviewUrl,
-            typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
-          );
+          const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+          const urlObj = new URL(docPreviewUrl, origin);
           urlObj.searchParams.set('renderImage', 'true');
           urlObj.searchParams.set('page', String(currentPage));
-          return urlObj.toString();
+          return `${urlObj.pathname}${urlObj.search}`;
         } catch {
           let cleaned = docPreviewUrl
             .replace(/([?&])renderImage=[^&]*/g, '')
             .replace(/([?&])page=[^&]*/g, '');
           cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
           const sep = cleaned.includes('?') ? '&' : '?';
-          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+          const full = `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+          return full.includes('/api/v1/') ? full.substring(full.indexOf('/api/v1/')) : full;
         }
       })()
     : null;

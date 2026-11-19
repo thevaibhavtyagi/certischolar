@@ -145,10 +145,15 @@ class ApiClient {
               return this.request<T>(endpoint, options, true);
             }
           } catch {
-            // refresh failed, fall through to throwing original 401
+            // refresh failed, notify UI for in-place re-auth
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('cs:session-expired'));
+            }
           } finally {
             this.isRefreshing = false;
           }
+        } else if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cs:session-expired'));
         }
       }
 

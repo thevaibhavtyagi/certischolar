@@ -124,20 +124,19 @@ export function DocumentReviewModal({
   const previewImgUrl = rawStorageUrl
     ? (() => {
         try {
-          const urlObj = new URL(
-            rawStorageUrl,
-            typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
-          );
+          const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+          const urlObj = new URL(rawStorageUrl, origin);
           urlObj.searchParams.set('renderImage', 'true');
           urlObj.searchParams.set('page', String(currentPage));
-          return urlObj.toString();
+          return `${urlObj.pathname}${urlObj.search}`;
         } catch {
           let cleaned = rawStorageUrl
             .replace(/([?&])renderImage=[^&]*/g, '')
             .replace(/([?&])page=[^&]*/g, '');
           cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
           const sep = cleaned.includes('?') ? '&' : '?';
-          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+          const full = `${cleaned}${sep}renderImage=true&page=${currentPage}`;
+          return full.includes('/api/v1/') ? full.substring(full.indexOf('/api/v1/')) : full;
         }
       })()
     : null;
