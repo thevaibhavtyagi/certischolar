@@ -9,7 +9,6 @@ import { MarksheetReadingScene } from '../components/home/MarksheetReadingScene'
 import { TrustLadderSection } from '../components/home/TrustLadderSection';
 import { PipelineVisualizer } from '../components/home/PipelineVisualizer';
 import { RolePerspectivesSection } from '../components/home/RolePerspectivesSection';
-import { ExplainabilitySection } from '../components/home/ExplainabilitySection';
 import { SecurityGovernanceSection } from '../components/home/SecurityGovernanceSection';
 
 export default function HomePage() {
@@ -127,17 +126,12 @@ export default function HomePage() {
       <RolePerspectivesSection />
 
       {/* ================================================================= */}
-      {/* 6. EXPLAINABILITY & TRANSPARENT RULE EVALUATION                   */}
-      {/* ================================================================= */}
-      <ExplainabilitySection />
-
-      {/* ================================================================= */}
-      {/* 7. SECURITY & GOVERNANCE COMMITMENTS                              */}
+      {/* 6. SECURITY & GOVERNANCE COMMITMENTS                              */}
       {/* ================================================================= */}
       <SecurityGovernanceSection />
 
       {/* ================================================================= */}
-      {/* 8. CLOSING CTA BANNER (Exact Blueprint & User Specimen Match)     */}
+      {/* 7. CLOSING CTA BANNER (Exact Blueprint & User Specimen Match)     */}
       {/* ================================================================= */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
         <div className="relative overflow-hidden rounded-2xl bg-ink-900 p-8 sm:p-12 shadow-cs-3 border border-ink-800">
@@ -198,37 +192,37 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Institutional Legal & Accessibility Footer */}
-      <footer className="bg-ink-950 text-slate-400 py-10 border-t border-ink-900 text-xs">
+      {/* Institutional Legal & Accessibility Footer (Corrected High-Contrast Styling) */}
+      <footer className="border-t border-slate-200 bg-white py-10 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-ink-900">
-            {/* Logo in footer */}
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-slate-200">
+            {/* Logo in footer with dark variant for crisp contrast on light background */}
             <div className="flex items-center">
-              <Logo size="sm" variant="light" href="/" />
+              <Logo size="sm" variant="dark" href="/" />
             </div>
 
-            {/* Navigation links */}
-            <div className="flex flex-wrap items-center gap-6 font-medium">
-              <Link href="/trust" className="hover:text-white transition-colors">
+            {/* Navigation links with rich high-contrast typography */}
+            <div className="flex flex-wrap items-center gap-6 font-medium text-slate-600">
+              <Link href="/trust" className="hover:text-ink-900 transition-colors">
                 Trust &amp; method
               </Link>
-              <a href="#pipeline" className="hover:text-white transition-colors">
+              <a href="#pipeline" className="hover:text-ink-900 transition-colors">
                 Pipeline
               </a>
-              <a href="#security" className="hover:text-white transition-colors">
+              <a href="#security" className="hover:text-ink-900 transition-colors">
                 Security
               </a>
-              <Link href="/login" className="hover:text-white transition-colors">
+              <Link href="/login" className="hover:text-ink-900 transition-colors">
                 Sign in
               </Link>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500 font-sans">
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] text-slate-500 font-sans">
             <p>
               &copy; 2026 CertiScholar. Educational credential verification and scholarship eligibility platform.
             </p>
-            <p className="font-mono text-slate-400">
+            <p className="font-mono text-slate-500">
               Built to WCAG 2.2 AA. Tell us if something doesn’t work for you.
             </p>
           </div>
