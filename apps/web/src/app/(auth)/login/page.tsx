@@ -3,12 +3,8 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Clock, Info, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../hooks/use-auth';
-import { Logo, ScanFrameMark, Wordmark } from '../../../components/brand';
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
 
 function LoginForm() {
   const router = useRouter();
@@ -19,12 +15,13 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorType, setErrorType] = useState<'auth' | 'rate_limit' | 'expired' | 'generic' | null>(null);
+  const [customError, setCustomError] = useState<string | null>(null);
 
-  // Check query params for session expired or pre-filled role
+  // Check URL query parameters for session expired, role pre-fill, or redirect
   useEffect(() => {
     if (searchParams.get('expired') === 'true') {
-      setErrorMessage('Your session ended. Sign in to continue.');
+      setErrorType('expired');
     }
 
     const qRole = searchParams.get('role');
@@ -43,9 +40,10 @@ function LoginForm() {
     }
   }, [searchParams]);
 
-  // Quick-fill test credentials
+  // Fast Quick-Fill for test and academic evaluation
   const handleQuickFill = (role: 'student' | 'officer' | 'scholarship' | 'admin') => {
-    setErrorMessage(null);
+    setErrorType(null);
+    setCustomError(null);
     switch (role) {
       case 'student':
         setEmail('student@certischolar.com');
@@ -68,43 +66,39 @@ function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    setErrorType(null);
+    setCustomError(null);
 
-    if (!email.trim() || !password) {
-      setErrorMessage('Please enter both your email address and password.');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setErrorType('generic');
+      setCustomError('Please enter both your email address and password.');
       return;
     }
 
     setIsLoading(true);
     try {
-      const res = await login({
-        email: email.trim().toLowerCase(),
+      await login({
+        email: cleanEmail.toLowerCase(),
         password,
       });
 
-      // Role-based routing redirect
-      const userRole = res.user?.role;
       const redirectUrl = searchParams.get('redirect');
       if (redirectUrl) {
         router.push(redirectUrl);
-      } else if (userRole === 'verification_officer') {
-        router.push('/dashboard');
-      } else if (userRole === 'scholarship_officer') {
-        router.push('/dashboard');
-      } else if (userRole === 'admin') {
-        router.push('/dashboard');
       } else {
         router.push('/dashboard');
       }
     } catch (err: any) {
-      // Security rule (Blueprint Page 60): Say what is wrong, never reveal whether the email exists.
-      const status = err?.status || err?.statusCode;
+      const status = err?.status || err?.statusCode || err?.response?.status;
       if (status === 429) {
-        setErrorMessage('Too many attempts. Try again in 12 minutes.');
+        setErrorType('rate_limit');
+      } else if (err?.message && !err?.message.includes('credential')) {
+        setErrorType('auth');
       } else {
-        setErrorMessage(
-          'That email and password don’t match. Check them and try again, or reset your password.'
-        );
+        // Blueprint §7.1 / Page 60 Security Rule:
+        // Plain-language error: "That email and password don't match. Check them and try again, or reset your password."
+        setErrorType('auth');
       }
     } finally {
       setIsLoading(false);
@@ -112,197 +106,195 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-800 font-sans selection:bg-lens-600 selection:text-white">
-      {/* =================================================================== */}
-      {/* LEFT PANE: INK-900 BRAND PANEL (Desktop >=1024px, Blueprint Page 60)*/}
-      {/* =================================================================== */}
-      <div className="hidden lg:flex lg:w-[440px] xl:w-[480px] bg-ink-900 text-white flex-col justify-between p-10 xl:p-14 border-r border-ink-800 shrink-0">
-        {/* Top Brand Lockup */}
-        <div>
-          <div className="flex items-center gap-3">
-            <ScanFrameMark size={32} frameColor="#FFFFFF" dotColor="#0E7C86" />
-            <Wordmark size="lg" variant="light" />
-          </div>
+    <div className="auth-enter">
+      {/* Title & Subtitle per Blueprint Page 60 */}
+      <h1 className="font-serif font-medium text-[30px] leading-[1.15] text-ink-900">
+        Sign in
+      </h1>
+      <p className="mt-1.5 text-[14px] text-slate-500">
+        Use the email address registered with your institution.
+      </p>
 
-          {/* Serif Promise (Blueprint Page 60) */}
-          <div className="mt-20">
-            <h1 className="text-3xl xl:text-4xl font-serif font-bold text-white leading-tight tracking-tight">
-              Every decision,<br />traceable to the page.
-            </h1>
-            <p className="mt-4 text-sm text-slate-300 leading-relaxed font-sans max-w-sm">
-              Sign in to review documents, track your application or manage awards with verifiable coordinate evidence.
-            </p>
+      {/* State Banners (Blueprint Page 60 States) */}
+      {errorType === 'auth' && (
+        <div
+          role="alert"
+          className="err-enter mt-5 p-3.5 rounded-lg bg-crimson-100/80 border border-crimson-500/35 text-crimson-700 text-[13px] flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-crimson-700">
+              That email and password don’t match.
+            </div>
+            <div className="text-[12.5px] mt-0.5">
+              Check them and try again, or{' '}
+              <Link href="/forgot-password" className="underline font-medium hover:text-crimson-800">
+                reset your password
+              </Link>.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {errorType === 'rate_limit' && (
+        <div
+          role="alert"
+          className="err-enter mt-5 p-3.5 rounded-lg bg-amber-100/80 border border-amber-500/40 text-amber-700 text-[13px] flex items-start gap-2.5"
+        >
+          <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-amber-700">Too many attempts.</div>
+            <div className="text-[12.5px] mt-0.5">Try again in 12 minutes.</div>
+          </div>
+        </div>
+      )}
+
+      {errorType === 'expired' && (
+        <div
+          role="alert"
+          className="err-enter mt-5 p-3.5 rounded-lg bg-lens-50 border border-lens-300/70 text-lens-700 text-[13px] flex items-start gap-2.5"
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-lens-600" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-lens-700">Your session ended.</div>
+            <div className="text-[12.5px] mt-0.5">Sign in to continue where you left off.</div>
+          </div>
+        </div>
+      )}
+
+      {errorType === 'generic' && customError && (
+        <div
+          role="alert"
+          className="err-enter mt-5 p-3.5 rounded-lg bg-crimson-100/80 border border-crimson-500/35 text-crimson-700 text-[13px] flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" aria-hidden="true" />
+          <div className="text-[12.5px]">{customError}</div>
+        </div>
+      )}
+
+      {/* Sign-in Form */}
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        {/* Email Field */}
+        <div>
+          <label htmlFor="login-email" className="block text-[13px] font-medium text-ink-900 mb-1.5">
+            Email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="aarav.sharma@example.edu"
+            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400"
+          />
+        </div>
+
+        {/* Password Field with Eye Toggle & Forgot Link */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="login-password" className="block text-[13px] font-medium text-ink-900">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="cs-focus text-[12.5px] font-medium text-lens-700 hover:underline rounded"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••"
+              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Bottom Honesty Disclosure (Blueprint Page 60) */}
-        <div className="pt-8 border-t border-ink-800/80">
-          <p className="text-xs text-slate-400 leading-relaxed font-sans">
-            CertiScholar presents extraction and consistency assessments. Confirmation of authenticity comes only from an authorised issuing source.
-          </p>
+        {/* Primary Action Button (Blueprint Page 60: Label stays visible while loading) */}
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="cs-btn cs-focus w-full h-[40px] rounded-md bg-lens-600 hover:bg-lens-700 disabled:opacity-50 text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2 mt-2"
+        >
+          {isLoading && <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />}
+          <span>Sign in</span>
+        </button>
+      </form>
+
+      {/* Fast 1-Click Role Fill Pills (Preserved for seamless evaluation) */}
+      <div className="mt-6 pt-5 border-t border-slate-200">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Quick-Fill Test Credentials
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-[12px]">
+          <button
+            type="button"
+            onClick={() => handleQuickFill('student')}
+            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-lens-300 bg-white hover:bg-lens-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+          >
+            <span className="font-medium">Student</span>
+            <span className="font-mono text-[10px] text-slate-400">aarav</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickFill('officer')}
+            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+          >
+            <span className="font-medium">Reviewer</span>
+            <span className="font-mono text-[10px] text-slate-400">officer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickFill('scholarship')}
+            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-seal-300 bg-white hover:bg-seal-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+          >
+            <span className="font-medium">Awards Off.</span>
+            <span className="font-mono text-[10px] text-slate-400">awards</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickFill('admin')}
+            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-left transition-colors flex items-center justify-between"
+          >
+            <span className="font-medium">Admin</span>
+            <span className="font-mono text-[10px] text-slate-400">root</span>
+          </button>
         </div>
       </div>
 
-      {/* =================================================================== */}
-      {/* RIGHT PANE: SIGN-IN FORM (All Screen Sizes)                         */}
-      {/* =================================================================== */}
-      <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 lg:p-16 overflow-y-auto">
-        {/* Mobile / Tablet Header (<1024px) */}
-        <div className="lg:hidden flex items-center justify-between pb-6 border-b border-slate-200">
-          <Logo size="sm" variant="dark" href="/" />
-          <Link href="/" className="text-xs font-semibold text-slate-500 hover:text-slate-900">
-            Home
+      {/* Footnote & Routing Guardrails (Blueprint Page 60 & 61) */}
+      <div className="mt-6 pt-5 border-t border-slate-200 text-[13px] text-slate-500">
+        <div>
+          New student?{' '}
+          <Link href="/register" className="cs-focus font-semibold text-lens-700 hover:underline rounded">
+            Create an account
           </Link>
         </div>
-
-        {/* Center Container Card */}
-        <div className="max-w-[420px] w-full mx-auto my-auto py-8">
-          <div className="mb-8">
-            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-ink-900 tracking-tight">
-              Sign in
-            </h2>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-500 font-sans">
-              Use the email address registered with your institution.
-            </p>
-          </div>
-
-          {/* Plain-Language Inline Error Banner (Blueprint Page 60) */}
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm flex items-start gap-3 shadow-xs"
-            >
-              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                <span>{errorMessage}</span>
-              </div>
-            </div>
-          )}
-
-          {/* The Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email Field */}
-            <div className="space-y-1.5">
-              <Label htmlFor="login-email" className="text-xs font-semibold text-slate-700">
-                Email
-              </Label>
-              <Input
-                id="login-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="aarav.sharma@example.edu"
-                autoComplete="email"
-                required
-                className="h-11 px-3.5 bg-white border-slate-300 text-slate-900 focus-visible:ring-lens-600 rounded-lg text-sm"
-              />
-            </div>
-
-            {/* Password Field with Show/Hide Toggle */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="login-password" className="text-xs font-semibold text-slate-700">
-                  Password
-                </Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-lens-700 hover:text-lens-800 font-medium hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <Input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  autoComplete="current-password"
-                  required
-                  className="h-11 px-3.5 pr-10 bg-white border-slate-300 text-slate-900 focus-visible:ring-lens-600 rounded-lg text-sm font-mono tracking-tight"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Primary Action Button (Blueprint Page 60: Label stays visible) */}
-            <Button
-              type="submit"
-              disabled={isLoading}
-              className="w-full h-11 bg-lens-600 hover:bg-lens-700 text-white font-bold rounded-lg shadow-sm text-sm transition-colors flex items-center justify-center gap-2"
-            >
-              {isLoading && <Loader2 className="w-4 h-4 animate-spin text-white" />}
-              <span>Sign in</span>
-            </Button>
-          </form>
-
-          {/* 1-Click Evaluation Credentials Helper */}
-          <div className="mt-8 pt-6 border-t border-slate-200">
-            <span className="block text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold mb-2.5">
-              Quick-Fill Test Credentials
-            </span>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleQuickFill('student')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-lens-300 bg-white hover:bg-lens-50/50 text-slate-700 text-left transition-colors flex items-center justify-between"
-              >
-                <span className="font-medium">Student</span>
-                <span className="font-mono text-[10px] text-slate-400">VT</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickFill('officer')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/50 text-slate-700 text-left transition-colors flex items-center justify-between"
-              >
-                <span className="font-medium">Reviewer</span>
-                <span className="font-mono text-[10px] text-slate-400">VM</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickFill('scholarship')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-seal-300 bg-white hover:bg-seal-50/50 text-slate-700 text-left transition-colors flex items-center justify-between"
-              >
-                <span className="font-medium">Awards Off.</span>
-                <span className="font-mono text-[10px] text-slate-400">SO</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickFill('admin')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-left transition-colors flex items-center justify-between"
-              >
-                <span className="font-medium">Admin</span>
-                <span className="font-mono text-[10px] text-slate-400">AD</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Footer Routing & Guardrails (Blueprint Page 60 & 61) */}
-          <div className="mt-8 pt-6 border-t border-slate-200 space-y-3 text-xs text-slate-600">
-            <div className="flex items-center justify-between">
-              <span>New student?</span>
-              <Link href="/register" className="font-bold text-lens-700 hover:text-lens-800 hover:underline">
-                Create an account
-              </Link>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed font-sans">
-              Officers and administrators: use the invitation link sent by your administrator.
-            </p>
-          </div>
-        </div>
-
-        {/* Institutional Footer */}
-        <div className="text-center text-[11px] text-slate-400 font-sans pt-4">
-          CertiScholar · Educational credential verification platform · Built to WCAG 2.2 AA
-        </div>
+        <p className="mt-3 text-[12px] text-slate-400 leading-relaxed">
+          Officers and administrators: use the invitation link sent by your administrator.
+        </p>
       </div>
     </div>
   );
@@ -312,8 +304,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-slate-50">
-          <Loader2 className="w-6 h-6 animate-spin text-lens-600" />
+        <div className="h-40 flex items-center justify-center">
+          <Loader2 className="w-5 h-5 animate-spin text-lens-600" />
         </div>
       }
     >

@@ -2,32 +2,35 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Mail, ArrowLeft, CheckCircle2, Loader2, KeyRound } from 'lucide-react';
-import { ScanFrameMark } from '../../../components/brand';
+import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { authService } from '../../../services/auth.service';
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [resetTokenDebug, setResetTokenDebug] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    setErrorMessage(null);
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorMessage('Please enter your email address.');
+      return;
+    }
 
     setIsLoading(true);
-
     try {
       // In development mode, the backend returns resetToken in the response body for local testing
-      const res = await authService.forgotPassword(email);
+      const res = await authService.forgotPassword(cleanEmail.toLowerCase());
       if (res?.resetToken) {
         setResetTokenDebug(res.resetToken);
       }
     } catch {
-      // Per Blueprint Page 62 Security Rule:
+      // Blueprint Page 62 Security Rule:
       // Silently proceed so we never reveal whether an account exists
     } finally {
       setIsLoading(false);
@@ -36,129 +39,105 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-paper flex flex-col justify-between p-6 md:p-12">
-      {/* Top Header */}
-      <header className="max-w-md mx-auto w-full">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-ink-500 hover:text-ink-900 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to sign in</span>
-        </Link>
-      </header>
+    <div className="auth-enter">
+      {/* Title & Subtitle per Blueprint Page 62 */}
+      <h1 className="font-serif font-medium text-[30px] leading-[1.15] text-ink-900">
+        Reset your password
+      </h1>
+      <p className="mt-1.5 text-[14px] text-slate-500">
+        We’ll email you a link if the address is registered.
+      </p>
 
-      {/* Main Card */}
-      <main className="max-w-md mx-auto w-full my-auto py-8">
-        <div className="bg-paper border border-paper-border rounded-2xl p-8 shadow-xl space-y-6">
-          {/* Brand Mark */}
-          <div className="flex items-center gap-2.5">
-            <ScanFrameMark size={28} className="text-ink-900" />
-            <span className="font-serif text-lg font-bold text-ink-900 tracking-tight">CertiScholar</span>
+      {/* Error Banner */}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="err-enter mt-5 p-3.5 rounded-lg bg-crimson-100/80 border border-crimson-500/35 text-crimson-700 text-[13px] flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" aria-hidden="true" />
+          <div className="text-[12.5px] leading-relaxed">{errorMessage}</div>
+        </div>
+      )}
+
+      {!isSubmitted ? (
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="forgot-email" className="block text-[13px] font-medium text-ink-900 mb-1.5">
+              Email
+            </label>
+            <input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="aarav.sharma@example.edu"
+              className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400"
+            />
           </div>
 
-          {!isSubmitted ? (
-            <>
-              <div className="space-y-2">
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-forest-50 text-forest-700 border border-forest-200 mb-1">
-                  <KeyRound className="w-5 h-5" />
-                </div>
-                <h1 className="text-2xl font-serif font-bold text-ink-900 tracking-tight">
-                  Reset your password
-                </h1>
-                <p className="text-sm text-ink-500 leading-relaxed">
-                  Enter the email associated with your account. If the address is registered, we’ll send you instructions to set a new password.
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="reset-email" className="text-xs font-semibold text-ink-700">
-                    Account email
-                  </label>
-                  <div className="relative">
-                    <Input
-                      id="reset-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="student@certischolar.com"
-                      autoFocus
-                      required
-                      className="pl-9 bg-paper border-paper-border text-sm focus:border-forest-600 focus:ring-forest-500"
-                    />
-                    <Mail className="w-4 h-4 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full bg-ink-900 hover:bg-ink-800 text-paper font-semibold py-2.5 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Sending instructions...</span>
-                    </>
-                  ) : (
-                    <span>Send reset link</span>
-                  )}
-                </Button>
-              </form>
-            </>
-          ) : (
-            <div className="space-y-5 text-center py-2 animate-in fade-in duration-200">
-              <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-forest-50 text-forest-700 border border-forest-200 mx-auto">
-                <CheckCircle2 className="w-7 h-7" />
-              </div>
-
-              <div className="space-y-2">
-                <h2 className="text-xl font-serif font-bold text-ink-900">
-                  Check your inbox
-                </h2>
-                <p className="text-xs text-ink-500 leading-relaxed max-w-xs mx-auto">
-                  If an account exists for <span className="font-mono font-medium text-ink-800">{email}</span>, you’ll receive password reset instructions within a few minutes.
-                </p>
-              </div>
-
-              {/* Dev helper pill if reset token was returned in dev */}
-              {resetTokenDebug && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-left text-[11px] space-y-1">
-                  <span className="font-semibold text-amber-900 block">Development Quick Link:</span>
-                  <Link
-                    href={`/reset-password?token=${resetTokenDebug}`}
-                    className="font-mono text-amber-700 underline break-all block hover:text-amber-900"
-                  >
-                    /reset-password?token={resetTokenDebug}
-                  </Link>
-                </div>
-              )}
-
-              <div className="pt-2 flex flex-col gap-2">
-                <Link
-                  href="/login"
-                  className="w-full inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ink-900 text-paper text-xs font-semibold hover:bg-ink-800 transition-colors"
-                >
-                  Return to sign in
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setIsSubmitted(false)}
-                  className="text-xs text-ink-500 hover:text-ink-800 underline underline-offset-4 transition-colors"
-                >
-                  Didn’t receive an email? Try another address
-                </button>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="cs-btn cs-focus w-full h-[40px] rounded-md bg-lens-600 hover:bg-lens-700 disabled:opacity-50 text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2"
+          >
+            {isLoading && <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />}
+            <span>Send reset link</span>
+          </button>
+        </form>
+      ) : (
+        <div className="mt-6 space-y-4">
+          <div
+            role="status"
+            className="p-4 rounded-lg bg-lens-50 border border-lens-300/70 text-lens-700 text-[13px] flex items-start gap-3"
+          >
+            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-lens-600" aria-hidden="true" />
+            <div>
+              <div className="font-semibold text-lens-700">Check your inbox</div>
+              <div className="text-[12.5px] mt-1 text-slate-600 leading-relaxed">
+                If an account exists for <span className="font-mono font-medium text-ink-900">{email}</span>, a single-use reset link has been dispatched.
               </div>
             </div>
-          )}
-        </div>
-      </main>
+          </div>
 
-      {/* Footer */}
-      <footer className="max-w-md mx-auto w-full text-center text-xs text-ink-400">
-        CertiScholar Institutional Authentication · §17 Honesty Covenant
-      </footer>
+          {/* Development helper token if returned in local dev */}
+          {resetTokenDebug && (
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-left text-[12px] space-y-1">
+              <span className="font-medium text-slate-500 uppercase text-[10px] tracking-wider block">
+                Development Quick Link
+              </span>
+              <Link
+                href={`/reset-password?token=${resetTokenDebug}`}
+                className="font-mono text-lens-700 underline break-all block hover:text-lens-800 text-[11.5px]"
+              >
+                /reset-password?token={resetTokenDebug}
+              </Link>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsSubmitted(false);
+              setResetTokenDebug(null);
+            }}
+            className="text-[13px] text-slate-500 hover:text-ink-900 underline block"
+          >
+            Didn’t receive an email? Try another address
+          </button>
+        </div>
+      )}
+
+      {/* Footer Return Link */}
+      <div className="mt-6 pt-5 border-t border-slate-200 text-[13px]">
+        <Link
+          href="/login"
+          className="cs-focus text-slate-600 hover:text-ink-900 font-medium rounded inline-flex items-center gap-1.5"
+        >
+          ← Back to sign in
+        </Link>
+      </div>
     </div>
   );
 }

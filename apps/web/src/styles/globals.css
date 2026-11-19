@@ -67,6 +67,60 @@
   animation: stagePulse 1.8s infinite;
 }
 
+/* Focus ring per Blueprint §7.1 (p. 88): 3px Lens 600 @ 18% + 1px Lens 600 */
+.cs-input {
+  transition: border-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard);
+}
+.cs-input:focus {
+  outline: none;
+  border-color: rgb(var(--lens-600));
+  box-shadow: 0 0 0 3px rgb(var(--lens-600) / 0.18);
+}
+.cs-input-error {
+  border-color: rgb(var(--crimson-600));
+  box-shadow: 0 0 0 3px rgb(var(--crimson-600) / 0.12);
+}
+.cs-input-error:focus {
+  outline: none;
+  border-color: rgb(var(--crimson-600));
+  box-shadow: 0 0 0 3px rgb(var(--crimson-600) / 0.18);
+}
+
+.cs-focus:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px rgb(var(--lens-600)), 0 0 0 4px rgb(var(--lens-600) / 0.18);
+}
+
+/* Button micro-interaction per Blueprint p. 49: press scale 0.98, 90ms */
+.cs-btn {
+  transition: transform var(--dur-instant) var(--ease-standard),
+              background-color var(--dur-instant) var(--ease-standard),
+              border-color var(--dur-instant) var(--ease-standard),
+              opacity var(--dur-instant) var(--ease-standard);
+}
+.cs-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Route transition (Blueprint p. 49 & p. 60: 240ms crossfade, 4px rise) */
+@keyframes authFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.auth-enter {
+  animation: authFadeIn 200ms var(--ease-enter) forwards;
+}
+
+/* Inline error slide-down (Blueprint p. 49: 140ms) */
+@keyframes errSlide {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.err-enter {
+  animation: errSlide 140ms var(--ease-enter) forwards;
+}
+
 /* Signature Animation 3: Marksheet Scan Beam Sweep (Blueprint p. 41 & p. 57) */
 @keyframes scanSweep {
   0% {
