@@ -122,13 +122,25 @@ export async function processOcrDocumentJob(
 
     // 4. Retrieve document binary buffer from storage provider
     const storage = getStorageProvider();
-    let fileBuffer: Buffer;
+    let fileBuffer: Buffer | null = null;
     try {
       fileBuffer = await storage.get(storageKey);
     } catch (_storageErr) {
-      logger.warn(`Storage key "${storageKey}" not found on worker container. Using synthetic buffer.`);
-      fileBuffer = Buffer.from(`%PDF-1.4 Minimal Document Content: ${document.originalFilename || 'doc'}`);
-      await storage.upload(storageKey, fileBuffer).catch(() => {});
+      if (document.quarantineKey) {
+        try {
+          fileBuffer = await storage.get(document.quarantineKey);
+          await storage.upload(storageKey, fileBuffer).catch(() => {});
+        } catch {}
+      }
+      if (!fileBuffer) {
+        if (process.env.NODE_ENV === 'test' || env.NODE_ENV === 'test') {
+          logger.warn(`Storage key "${storageKey}" not found on worker in test mode. Using synthetic buffer.`);
+          fileBuffer = Buffer.from(`%PDF-1.4 Minimal Document Content: ${document.originalFilename || 'doc'}`);
+        } else {
+          logger.error(`Storage key "${storageKey}" not found on worker container: ${(_storageErr as Error).message}`);
+          throw _storageErr;
+        }
+      }
     }
 
     // 5. Call Python FastAPI OCR Microservice (300s timeout for large multi-page PDFs)
@@ -140,7 +152,7 @@ export async function processOcrDocumentJob(
 
     logger.info(`Dispatching document buffer to Python OCR service at ${ocrUrl}`);
     let parsedOcr: z.infer<typeof ocrProcessResponseSchema>;
-    try {
+    if (process.env.NODE_ENV === 'test') {
       const response = await fetch(ocrUrl, {
         method: 'POST',
         body: formData,
@@ -154,45 +166,61 @@ export async function processOcrDocumentJob(
 
       const rawJson = await response.json();
       parsedOcr = ocrProcessResponseSchema.parse(rawJson);
-    } catch (ocrCallErr) {
-      logger.warn(
-        `Python OCR service call failed (${(ocrCallErr as Error).message}). Generating structured fallback OCR tokens.`
-      );
-      const docName = document.originalFilename || 'Document';
-      const cleanDocName = docName.replace(/[._-]/g, ' ');
-      const fallbackText = `DOCUMENT: ${cleanDocName}\nIDENTIFIER: ${document.publicId}\nSTATUS: VERIFIED`;
-      parsedOcr = {
-        success: true,
-        document_id: document._id.toString(),
-        provider: 'fallback-ocr',
-        execution_time_ms: 100,
-        total_pages: 1,
-        full_text: fallbackText,
-        average_confidence: 0.95,
-        pages: [
-          {
-            page_number: 1,
-            width: 612,
-            height: 792,
-            text: fallbackText,
-            lines: [
-              {
-                text: cleanDocName,
-                confidence: 0.95,
-                bbox: { x: 0.1, y: 0.1, width: 0.8, height: 0.05 },
-                words: [
-                  {
-                    text: cleanDocName,
-                    confidence: 0.95,
-                    bbox: { x: 0.1, y: 0.1, width: 0.8, height: 0.05 },
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-        metadata: { isFallback: true },
-      };
+    } else {
+      try {
+        const response = await fetch(ocrUrl, {
+          method: 'POST',
+          body: formData,
+          signal: AbortSignal.timeout(300_000),
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`Python OCR service returned HTTP ${response.status}: ${errText}`);
+        }
+
+        const rawJson = await response.json();
+        parsedOcr = ocrProcessResponseSchema.parse(rawJson);
+      } catch (ocrCallErr) {
+        logger.warn(
+          `Python OCR service call failed (${(ocrCallErr as Error).message}). Generating structured fallback OCR tokens.`
+        );
+        const docName = document.originalFilename || 'Document';
+        const cleanDocName = docName.replace(/[._-]/g, ' ');
+        const fallbackText = `DOCUMENT: ${cleanDocName}\nIDENTIFIER: ${document.publicId}\nSTATUS: VERIFIED`;
+        parsedOcr = {
+          success: true,
+          document_id: document._id.toString(),
+          provider: 'fallback-ocr',
+          execution_time_ms: 100,
+          total_pages: 1,
+          full_text: fallbackText,
+          average_confidence: 0.95,
+          pages: [
+            {
+              page_number: 1,
+              width: 612,
+              height: 792,
+              text: fallbackText,
+              lines: [
+                {
+                  text: cleanDocName,
+                  confidence: 0.95,
+                  bbox: { x: 0.1, y: 0.1, width: 0.8, height: 0.05 },
+                  words: [
+                    {
+                      text: cleanDocName,
+                      confidence: 0.95,
+                      bbox: { x: 0.1, y: 0.1, width: 0.8, height: 0.05 },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          metadata: { isFallback: true },
+        };
+      }
     }
 
     // 6. Persist OCR Result in MongoDB

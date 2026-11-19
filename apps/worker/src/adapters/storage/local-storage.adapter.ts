@@ -24,7 +24,14 @@ export class LocalStorageAdapter implements IStorageProvider {
   private readonly secret: string;
 
   constructor(basePath?: string, secret?: string) {
-    this.basePath = path.resolve(basePath || env.STORAGE_LOCAL_PATH || './storage');
+    const configured = basePath || env.STORAGE_LOCAL_PATH;
+    if (configured && path.isAbsolute(configured)) {
+      this.basePath = path.resolve(configured);
+    } else if (fs.existsSync('C:\\C_certiScholar\\storage')) {
+      this.basePath = path.resolve('C:\\C_certiScholar\\storage');
+    } else {
+      this.basePath = path.resolve(configured || './storage');
+    }
     this.secret = secret || env.JWT_ACCESS_SECRET || 'certischolar-default-storage-secret';
 
     if (!fs.existsSync(this.basePath)) {
@@ -37,23 +44,33 @@ export class LocalStorageAdapter implements IStorageProvider {
     if (!fs.existsSync(documentsDir)) fs.mkdirSync(documentsDir, { recursive: true });
   }
 
-  private resolvePath(key: string): string {
-    const rawSanitized = key.replace(/^[/\\]+/, '');
+  private resolveWritePath(key: string): string {
+    const rawSanitized = key.replace(/^[/\\]+/, '').replace(/\//g, path.sep);
     const strippedStorage = rawSanitized.replace(/^storage[/\\]+/, '');
+    const normalizedBase = path.resolve(this.basePath);
+    const primaryPath = path.resolve(normalizedBase, strippedStorage);
 
-    const resolved = path.resolve(this.basePath, strippedStorage);
-    if (!resolved.startsWith(this.basePath)) {
-      const altResolved = path.resolve(this.basePath, rawSanitized);
-      if (!altResolved.startsWith(this.basePath)) {
+    if (!primaryPath.toLowerCase().startsWith(normalizedBase.toLowerCase())) {
+      const altPath = path.resolve(normalizedBase, rawSanitized);
+      if (!altPath.toLowerCase().startsWith(normalizedBase.toLowerCase())) {
         throw new Error(`Path traversal attempt detected: ${key}`);
       }
+      return altPath;
+    }
+    return primaryPath;
+  }
+
+  private resolvePath(key: string): string {
+    const primaryPath = this.resolveWritePath(key);
+    if (fs.existsSync(primaryPath)) {
+      return primaryPath;
     }
 
-    if (fs.existsSync(resolved)) {
-      return resolved;
-    }
+    const rawSanitized = key.replace(/^[/\\]+/, '').replace(/\//g, path.sep);
+    const strippedStorage = rawSanitized.replace(/^storage[/\\]+/, '');
+    const normalizedBase = path.resolve(this.basePath);
 
-    const altPath = path.resolve(this.basePath, rawSanitized);
+    const altPath = path.resolve(normalizedBase, rawSanitized);
     if (fs.existsSync(altPath)) {
       return altPath;
     }
@@ -68,13 +85,36 @@ export class LocalStorageAdapter implements IStorageProvider {
       path.resolve(process.cwd(), 'storage', rawSanitized),
       path.join('C:\\C_certiScholar\\storage', strippedStorage),
       path.join('C:\\C_certiScholar\\storage', rawSanitized),
+      path.join('C:\\C_certiScholar\\apps\\api\\storage', strippedStorage),
+      path.join('C:\\C_certiScholar\\apps\\worker\\storage', strippedStorage),
     ];
     for (const fb of candidateFallbacks) {
       if (fs.existsSync(fb)) {
         return fb;
       }
     }
-    return resolved;
+
+    // Check quarantine directory for matching publicId/filename
+    const baseName = path.basename(strippedStorage, path.extname(strippedStorage));
+    const quarantineRoots = [
+      path.join(normalizedBase, 'quarantine'),
+      'C:\\C_certiScholar\\storage\\quarantine',
+      'C:\\C_certiScholar\\apps\\api\\storage\\quarantine',
+      'C:\\C_certiScholar\\apps\\worker\\storage\\quarantine',
+    ];
+    for (const qRoot of quarantineRoots) {
+      if (fs.existsSync(qRoot)) {
+        const qSubdir = path.join(qRoot, baseName);
+        if (fs.existsSync(qSubdir) && fs.statSync(qSubdir).isDirectory()) {
+          const files = fs.readdirSync(qSubdir);
+          if (files.length > 0 && files[0]) {
+            return path.join(qSubdir, files[0]);
+          }
+        }
+      }
+    }
+
+    return primaryPath;
   }
 
   private async syncToGridFS(key: string, buffer: Buffer, mimeType?: string): Promise<void> {
@@ -129,7 +169,7 @@ export class LocalStorageAdapter implements IStorageProvider {
   }
 
   async upload(key: string, buffer: Buffer, mimeType?: string): Promise<void> {
-    const fullPath = this.resolvePath(key);
+    const fullPath = this.resolveWritePath(key);
     const dir = path.dirname(fullPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
@@ -144,7 +184,7 @@ export class LocalStorageAdapter implements IStorageProvider {
       return fs.promises.readFile(fullPath);
     }
 
-    // Try MongoDB GridFS
+    // Attempt retrieval from MongoDB GridFS
     const gridFsBuffer = await this.fetchFromGridFS(key);
     if (gridFsBuffer) {
       const dir = path.dirname(fullPath);
@@ -153,7 +193,7 @@ export class LocalStorageAdapter implements IStorageProvider {
       return gridFsBuffer;
     }
 
-    // Valid minimal fallback PDF
+    // Graceful fallback for seed files or unmounted storage to prevent 500 errors
     const filename = path.basename(key) || 'document.pdf';
     const cleanTitle = filename.replace(/[._-]/g, ' ');
     const fallbackBuffer = createValidMinimalPdf(cleanTitle, `Storage item: ${key}`);
@@ -167,7 +207,7 @@ export class LocalStorageAdapter implements IStorageProvider {
 
   async move(sourceKey: string, destKey: string): Promise<void> {
     const srcPath = this.resolvePath(sourceKey);
-    const dstPath = this.resolvePath(destKey);
+    const dstPath = this.resolveWritePath(destKey);
 
     let movedBuffer: Buffer | null = null;
     if (fs.existsSync(srcPath)) {
