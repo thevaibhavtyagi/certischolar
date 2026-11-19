@@ -5,19 +5,6 @@ import mongoose from 'mongoose';
 import type { IStorageProvider } from './storage.interface.js';
 import { env } from '../../config/env.js';
 
-export function createValidMinimalPdf(
-  title = 'CertiScholar Verified Document',
-  details = 'Document securely processed by CertiScholar Platform.'
-): Buffer {
-  const safeTitle = title.replace(/[()\\\\]/g, ' ');
-  const safeDetails = details.replace(/[()\\\\]/g, ' ');
-  const streamContent = `BT\n/F1 18 Tf\n50 720 Td\n(${safeTitle}) Tj\n/F1 12 Tf\n0 -30 Td\n(${safeDetails}) Tj\n/F1 10 Tf\n0 -25 Td\n(Status: Verified & Processed) Tj\nET`;
-  const streamLength = Buffer.byteLength(streamContent, 'utf-8');
-
-  const pdf = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n4 0 obj\n<< /Length ${streamLength} >>\nstream\n${streamContent}\nendstream\nendobj\n5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000224 00000 n \n0000000350 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n420\n%%EOF`;
-
-  return Buffer.from(pdf, 'utf-8');
-}
 
 export class LocalStorageAdapter implements IStorageProvider {
   private readonly basePath: string;
@@ -193,16 +180,7 @@ export class LocalStorageAdapter implements IStorageProvider {
       return gridFsBuffer;
     }
 
-    // Graceful fallback for seed files or unmounted storage to prevent 500 errors
-    const filename = path.basename(key) || 'document.pdf';
-    const cleanTitle = filename.replace(/[._-]/g, ' ');
-    const fallbackBuffer = createValidMinimalPdf(cleanTitle, `Storage item: ${key}`);
-    const dir = path.dirname(fullPath);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    await fs.promises.writeFile(fullPath, fallbackBuffer).catch(() => {});
-    await this.syncToGridFS(key, fallbackBuffer, 'application/pdf');
-
-    return fallbackBuffer;
+    throw new Error(`Storage file not found: ${key}`);
   }
 
   async move(sourceKey: string, destKey: string): Promise<void> {

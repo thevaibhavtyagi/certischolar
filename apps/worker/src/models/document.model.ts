@@ -33,7 +33,7 @@ export interface IRetentionInfo {
 export interface IDocument extends MongooseDocument {
   _id: mongoose.Types.ObjectId;
   publicId: string;
-  owner: mongoose.Types.ObjectId | string;
+  owner: mongoose.Types.ObjectId;
   originalFilename: string;
   sanitizedFilename: string;
   mimeType: string;
@@ -47,6 +47,14 @@ export interface IDocument extends MongooseDocument {
   extractionReviewReason?: ExtractionReviewReason;
   verificationStatus?: VerificationStatus;
   verificationResultId?: mongoose.Types.ObjectId;
+  reviewDecision?: 'approved' | 'rejected' | 'returned_for_correction';
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  reviewRemarks?: string;
+  returnInstructions?: string;
+  fieldCorrectionsCount?: number;
+  isResubmissionAllowed?: boolean;
+  academicCalculationId?: mongoose.Types.ObjectId;
   description?: string;
   status: DocumentStatus;
   storageKey?: string;
@@ -93,7 +101,7 @@ const RetentionInfoSchema = new Schema<IRetentionInfo>(
 export const DocumentSchema = new Schema<IDocument>(
   {
     publicId: { type: String, required: true, unique: true, index: true },
-    owner: { type: Schema.Types.Mixed, required: true, index: true },
+    owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     originalFilename: { type: String, required: true },
     sanitizedFilename: { type: String, required: true },
     mimeType: { type: String, required: true },
@@ -142,6 +150,23 @@ export const DocumentSchema = new Schema<IDocument>(
       type: Schema.Types.ObjectId,
       ref: 'VerificationResult',
       index: true,
+    },
+    reviewDecision: {
+      type: String,
+      enum: ['approved', 'rejected', 'returned_for_correction'],
+    },
+    reviewedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    reviewedAt: { type: Date },
+    reviewRemarks: { type: String, trim: true },
+    returnInstructions: { type: String, trim: true },
+    fieldCorrectionsCount: { type: Number, default: 0 },
+    isResubmissionAllowed: { type: Boolean, default: false },
+    academicCalculationId: {
+      type: Schema.Types.ObjectId,
+      ref: 'AcademicCalculation',
     },
     storageKey: { type: String },
     quarantineKey: { type: String },

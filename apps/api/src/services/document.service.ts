@@ -186,10 +186,14 @@ export class DocumentService {
         correlationId,
       });
     } catch (queueErr) {
-      logger.warn('Failed to enqueue BullMQ scan job immediately:', {
+      logger.error('CRITICAL: Failed to enqueue BullMQ scan job. Document will remain QUARANTINED.', {
         documentId: publicId,
         error: (queueErr as Error).message,
       });
+      throw AppError.internal(
+        'Document was uploaded and quarantined but could not be queued for security scanning. Please retry the upload.',
+        'QUEUE_DISPATCH_FAILED'
+      );
     }
 
     // 8. Create audit entry for upload
