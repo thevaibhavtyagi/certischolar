@@ -303,6 +303,27 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const isReviewWorkspace = pathname.includes('/review');
 
+  if (isReviewWorkspace) {
+    return (
+      <TooltipProvider delayDuration={150}>
+        <div className="h-screen w-full bg-slate-100 flex flex-col overflow-hidden font-sans antialiased">
+          {children}
+          {/* Global Command Palette (⌘K) */}
+          <CommandPalette
+            open={commandPaletteOpen}
+            onOpenChange={setCommandPaletteOpen}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
+          {/* Keyboard Shortcuts Modal (?) */}
+          <KeyboardShortcutsModal
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+          />
+        </div>
+      </TooltipProvider>
+    );
+  }
+
   return (
     <TooltipProvider delayDuration={150}>
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased">

@@ -528,12 +528,11 @@ export function DocumentList() {
                               <span>Taxonomy & Classification (M3)</span>
                             </DropdownMenuItem>
                             {(user?.role === 'verification_officer' || user?.role === 'admin' || doc.status === DocumentStatus.REVIEW_PENDING) && (
-                              <DropdownMenuItem
-                                onClick={() => setSelectedReviewDoc(doc)}
-                                className="cursor-pointer gap-2 font-medium text-amber-700 bg-amber-50/60"
-                              >
-                                <UserCheck className="h-3.5 w-3.5 text-amber-600" />
-                                <span>Review Desk (M5)</span>
+                              <DropdownMenuItem asChild className="cursor-pointer gap-2 font-medium text-lens-700 bg-lens-50/60">
+                                <Link href={`/documents/${doc.id || (doc as any).publicId}/review`} className="flex items-center gap-2 w-full">
+                                  <UserCheck className="h-3.5 w-3.5 text-lens-600" />
+                                  <span>Review Workspace (3-Pane)</span>
+                                </Link>
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem

@@ -60,9 +60,9 @@ export function OfficerDashboard({
   documents,
   isLoading,
   onOpenOcr,
-  onOpenFields,
+  onOpenFields: _onOpenFields,
   onOpenClassification,
-  onOpenReview,
+  onOpenReview: _onOpenReview,
   onOpenAcademic,
   onOpenVerification,
 }: OfficerDashboardProps) {
@@ -436,15 +436,16 @@ export function OfficerDashboard({
 
                     {/* Clean, Organized Actions for Verification Officer */}
                     <div className="flex items-center flex-wrap gap-2 shrink-0 self-start lg:self-center">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => (onOpenReview ? onOpenReview(doc) : onOpenFields(doc))}
-                        className="h-8 px-3 text-xs bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shadow-xs font-semibold rounded-lg"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" />
-                        <span>Review Dossier</span>
-                      </Button>
+                      <Link href={`/documents/${doc.id}/review`}>
+                        <Button
+                          variant="default"
+                          size="sm"
+                          className="h-8 px-3 text-xs bg-lens-600 hover:bg-lens-700 text-white gap-1.5 shadow-xs font-semibold rounded-lg"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          <span>Review Workspace</span>
+                        </Button>
+                      </Link>
 
                       {onOpenVerification && (
                         <Button
