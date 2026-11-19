@@ -11,13 +11,13 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Document Management"
-        description="Filter, inspect, view, download, or revoke access to uploaded academic credentials."
+        title="My documents"
+        description="Everything you've uploaded, and where each file stands."
       >
         <Link href="/documents/upload">
-          <Button className="bg-indigo-600 hover:bg-indigo-700 gap-2 shadow-sm">
+          <Button className="bg-lens-600 hover:bg-lens-700 text-white gap-2 shadow-cs-1">
             <UploadCloud className="h-4 w-4" />
-            <span>Upload Document</span>
+            <span>Upload document</span>
           </Button>
         </Link>
       </PageHeader>
