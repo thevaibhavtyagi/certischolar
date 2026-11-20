@@ -3,7 +3,8 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Loader2, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../../../hooks/use-auth';
 import { UserRole } from '../../../types';
 
@@ -20,6 +21,7 @@ function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // 4-point password strength evaluation (Blueprint Page 62)
@@ -38,6 +40,7 @@ function RegisterForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setIsSuccess(false);
 
     const cleanName = fullName.trim();
     const cleanEmail = email.trim();
@@ -83,13 +86,20 @@ function RegisterForm() {
         role: UserRole.STUDENT,
       });
 
-      router.push('/dashboard');
+      setIsLoading(false);
+      setIsSuccess(true);
+      toast.success('Account created successfully!', {
+        description: 'Welcome to CertiScholar! Setting up your student workspace...',
+      });
+
+      setTimeout(() => {
+        router.push('/dashboard');
+      }, 850);
     } catch (err: any) {
+      setIsLoading(false);
       setErrorMessage(
         err?.message || 'Registration failed. Please check your information and try again.'
       );
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -102,6 +112,22 @@ function RegisterForm() {
       <p className="mt-1.5 text-[14px] text-slate-500">
         Open registration is for students. Officers and administrators join by invitation.
       </p>
+
+      {/* Success Banner */}
+      {isSuccess && (
+        <div
+          role="status"
+          className="success-enter mt-5 p-3.5 rounded-lg bg-seal-100/80 border border-seal-500/40 text-seal-700 text-[13px] flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1 duration-200"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-seal-700" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-seal-700">Account created successfully!</div>
+            <div className="text-[12.5px] mt-0.5 text-seal-700/90">
+              Welcome to CertiScholar. Preparing your student workspace...
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -125,10 +151,14 @@ function RegisterForm() {
             id="reg-name"
             type="text"
             required
+            disabled={isLoading || isSuccess}
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setIsSuccess(false);
+            }}
             placeholder="Aarav Sharma"
-            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400"
+            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400 disabled:opacity-60"
           />
           <p className="mt-1 text-[11.5px] text-slate-400">
             Enter your name as printed on your marksheet.
@@ -145,10 +175,14 @@ function RegisterForm() {
             type="email"
             autoComplete="email"
             required
+            disabled={isLoading || isSuccess}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setIsSuccess(false);
+            }}
             placeholder="aarav.sharma@example.edu"
-            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400"
+            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400 disabled:opacity-60"
           />
         </div>
 
@@ -163,16 +197,21 @@ function RegisterForm() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               required
+              disabled={isLoading || isSuccess}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setIsSuccess(false);
+              }}
               placeholder="At least 8 characters"
-              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400"
+              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400 disabled:opacity-60"
             />
             <button
               type="button"
+              disabled={isLoading || isSuccess}
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded"
+              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded disabled:opacity-40"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -209,16 +248,21 @@ function RegisterForm() {
               type={showConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
               required
+              disabled={isLoading || isSuccess}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                setIsSuccess(false);
+              }}
               placeholder="Re-enter password"
-              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400"
+              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400 disabled:opacity-60"
             />
             <button
               type="button"
+              disabled={isLoading || isSuccess}
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
               aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded"
+              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded disabled:opacity-40"
             >
               {showConfirmPassword ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -234,9 +278,10 @@ function RegisterForm() {
           <label className="flex items-start gap-2.5 text-[12px] text-slate-600 cursor-pointer">
             <input
               type="checkbox"
+              disabled={isLoading || isSuccess}
               checked={agreeTerms}
               onChange={(e) => setAgreeTerms(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-lens-600 focus:ring-lens-600"
+              className="mt-0.5 rounded border-slate-300 text-lens-600 focus:ring-lens-600 disabled:opacity-60"
             />
             <span className="leading-snug">
               I consent to the processing of academic credentials under MeitY data residency and the DPDP Act 2023.
@@ -247,11 +292,26 @@ function RegisterForm() {
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={isLoading}
-          className="cs-btn cs-focus w-full h-[40px] rounded-md bg-lens-600 hover:bg-lens-700 disabled:opacity-50 text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2 mt-2"
+          disabled={isLoading || isSuccess}
+          className={`cs-btn cs-focus w-full h-[40px] rounded-md text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2 mt-2 transition-all duration-200 ${
+            isSuccess
+              ? 'bg-seal-600 hover:bg-seal-600 cursor-default'
+              : 'bg-lens-600 hover:bg-lens-700 disabled:opacity-50'
+          }`}
         >
-          {isLoading && <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />}
-          <span>Create account</span>
+          {isSuccess ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />
+              <span>Account Created · Redirecting...</span>
+            </>
+          ) : isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />
+              <span>Creating account...</span>
+            </>
+          ) : (
+            <span>Create account</span>
+          )}
         </button>
       </form>
 

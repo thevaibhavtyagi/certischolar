@@ -209,14 +209,17 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
     setIsLoading(true);
     try {
       await login({ email: email.trim().toLowerCase(), password });
-      toast.success('Signed in successfully');
-      router.push('/dashboard');
+      toast.success('Signed in successfully', {
+        description: 'Redirecting to your dashboard...',
+      });
+      setTimeout(() => {
+        router.push('/dashboard');
+      }, 750);
     } catch (err: any) {
+      setIsLoading(false);
       setErrorMessage(
         err?.message || 'Invalid email or password. Please verify your credentials.'
       );
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -259,14 +262,17 @@ export function AuthContainer({ initialMode = 'login' }: AuthContainerProps) {
         inviteCode: inviteVerification?.valid ? inviteCode.trim() : undefined,
       });
 
-      toast.success('Account created successfully');
-      router.push('/dashboard');
+      toast.success('Account created successfully', {
+        description: 'Welcome to CertiScholar! Redirecting to your dashboard...',
+      });
+      setTimeout(() => {
+        router.push('/dashboard');
+      }, 750);
     } catch (err: any) {
+      setIsLoading(false);
       setErrorMessage(
         err?.message || 'Registration failed. Please check your details and try again.'
       );
-    } finally {
-      setIsLoading(false);
     }
   };
 

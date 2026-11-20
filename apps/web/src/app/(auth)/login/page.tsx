@@ -3,7 +3,8 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, AlertCircle, Clock, Info, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Clock, Info, Loader2, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '../../../hooks/use-auth';
 import { isRouteAllowedForRole } from '../../../lib/rbac';
 
@@ -16,6 +17,7 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [errorType, setErrorType] = useState<'auth' | 'rate_limit' | 'expired' | 'generic' | null>(null);
   const [customError, setCustomError] = useState<string | null>(null);
 
@@ -45,6 +47,7 @@ function LoginForm() {
   const handleQuickFill = (role: 'student' | 'officer' | 'scholarship' | 'admin') => {
     setErrorType(null);
     setCustomError(null);
+    setIsSuccess(false);
     switch (role) {
       case 'student':
         setEmail('student@certischolar.com');
@@ -69,6 +72,7 @@ function LoginForm() {
     e.preventDefault();
     setErrorType(null);
     setCustomError(null);
+    setIsSuccess(false);
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
@@ -84,14 +88,22 @@ function LoginForm() {
         password,
       });
 
+      setIsLoading(false);
+      setIsSuccess(true);
+      toast.success('Signed in successfully!', {
+        description: 'Redirecting to your dashboard...',
+      });
+
       const targetUrl = searchParams.get('redirect') || searchParams.get('callbackUrl');
       const userRole = res?.user?.role;
-      if (targetUrl && isRouteAllowedForRole(targetUrl, userRole)) {
-        router.push(targetUrl);
-      } else {
-        router.push('/dashboard');
-      }
+      const destination =
+        targetUrl && isRouteAllowedForRole(targetUrl, userRole) ? targetUrl : '/dashboard';
+
+      setTimeout(() => {
+        router.push(destination);
+      }, 750);
     } catch (err: any) {
+      setIsLoading(false);
       const status = err?.status || err?.statusCode || err?.response?.status;
       if (status === 429) {
         setErrorType('rate_limit');
@@ -102,8 +114,6 @@ function LoginForm() {
         // Plain-language error: "That email and password don't match. Check them and try again, or reset your password."
         setErrorType('auth');
       }
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -118,6 +128,19 @@ function LoginForm() {
       </p>
 
       {/* State Banners (Blueprint Page 60 States) */}
+      {isSuccess && (
+        <div
+          role="status"
+          className="success-enter mt-5 p-3.5 rounded-lg bg-seal-100/80 border border-seal-500/40 text-seal-700 text-[13px] flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1 duration-200"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-seal-700" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-seal-700">Signed in successfully!</div>
+            <div className="text-[12.5px] mt-0.5 text-seal-700/90">Redirecting to your dashboard...</div>
+          </div>
+        </div>
+      )}
+
       {errorType === 'auth' && (
         <div
           role="alert"
@@ -186,10 +209,14 @@ function LoginForm() {
             type="email"
             autoComplete="email"
             required
+            disabled={isLoading || isSuccess}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setIsSuccess(false);
+            }}
             placeholder="aarav.sharma@example.edu"
-            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400"
+            className="cs-input w-full h-[40px] px-3 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 placeholder:text-slate-400 disabled:opacity-60"
           />
         </div>
 
@@ -212,16 +239,21 @@ function LoginForm() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               required
+              disabled={isLoading || isSuccess}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setIsSuccess(false);
+              }}
               placeholder="••••••••••"
-              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400"
+              className="cs-input w-full h-[40px] pl-3 pr-10 rounded-md bg-white border border-slate-300 text-[14px] text-ink-900 font-mono tracking-tight placeholder:text-slate-400 disabled:opacity-60"
             />
             <button
               type="button"
+              disabled={isLoading || isSuccess}
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded"
+              className="cs-focus absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded disabled:opacity-40"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -232,14 +264,29 @@ function LoginForm() {
           </div>
         </div>
 
-        {/* Primary Action Button (Blueprint Page 60: Label stays visible while loading) */}
+        {/* Primary Action Button (Blueprint Page 60: Label stays visible while loading, transitions smoothly on success) */}
         <button
           type="submit"
-          disabled={isLoading}
-          className="cs-btn cs-focus w-full h-[40px] rounded-md bg-lens-600 hover:bg-lens-700 disabled:opacity-50 text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2 mt-2"
+          disabled={isLoading || isSuccess}
+          className={`cs-btn cs-focus w-full h-[40px] rounded-md text-white text-[14px] font-medium shadow-cs-1 flex items-center justify-center gap-2 mt-2 transition-all duration-200 ${
+            isSuccess
+              ? 'bg-seal-600 hover:bg-seal-600 cursor-default'
+              : 'bg-lens-600 hover:bg-lens-700 disabled:opacity-50'
+          }`}
         >
-          {isLoading && <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />}
-          <span>Sign in</span>
+          {isSuccess ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-white" aria-hidden="true" />
+              <span>Signed in · Redirecting...</span>
+            </>
+          ) : isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-white" aria-hidden="true" />
+              <span>Signing in...</span>
+            </>
+          ) : (
+            <span>Sign in</span>
+          )}
         </button>
       </form>
 
