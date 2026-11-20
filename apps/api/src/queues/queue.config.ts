@@ -5,15 +5,33 @@ export const QUEUE_NAMES = {
   DOCUMENT_SCAN: 'document-scan',
 } as const;
 
-export const redisConnectionOptions: ConnectionOptions = env.REDIS_URL
-  ? { url: env.REDIS_URL, maxRetriesPerRequest: null }
-  : {
-      host: env.REDIS_HOST,
-      port: env.REDIS_PORT,
-      password: env.REDIS_PASSWORD || undefined,
-      tls: env.REDIS_TLS ? {} : undefined,
-      maxRetriesPerRequest: null,
-    };
+function getRedisConnectionOptions(): ConnectionOptions {
+  if (env.REDIS_URL) {
+    try {
+      const parsed = new URL(env.REDIS_URL);
+      return {
+        host: parsed.hostname,
+        port: Number(parsed.port) || 6379,
+        username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+        password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+        tls: parsed.protocol === 'rediss:' ? {} : undefined,
+        maxRetriesPerRequest: null,
+      };
+    } catch {
+      // Fallback if URL parsing fails
+    }
+  }
+
+  return {
+    host: env.REDIS_HOST,
+    port: env.REDIS_PORT,
+    password: env.REDIS_PASSWORD || undefined,
+    tls: env.REDIS_TLS ? {} : undefined,
+    maxRetriesPerRequest: null,
+  };
+}
+
+export const redisConnectionOptions: ConnectionOptions = getRedisConnectionOptions();
 
 export const defaultJobOptions: JobsOptions = {
   attempts: 3,
