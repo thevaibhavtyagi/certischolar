@@ -5,14 +5,9 @@ import Link from 'next/link';
 import {
   Server,
   Cpu,
-  Layers,
   Activity,
-  CheckCircle2,
   Lock,
   ArrowRight,
-  Shield,
-  Clock,
-  AlertTriangle,
   Eye,
   Download,
   Calculator,
@@ -24,6 +19,7 @@ import {
   History,
   Sparkles,
   UserCheck,
+  FolderGit2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocumentAccess } from '../../hooks/use-documents';
@@ -33,11 +29,11 @@ import { ClassificationBadge } from '../documents/classification-badge';
 import { VerificationStatusBadge } from '../verification/verification-status-badge';
 import { AdminStaffManager } from '../admin/admin-staff-manager';
 import { AdminAdapterManager } from '../admin/admin-adapter-manager';
+import { GovernanceDashboard } from '../admin/governance-dashboard';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import {
-  DashboardMetricSkeleton,
   TableSkeleton,
   CardListSkeleton,
 } from '../common/skeleton-loaders';
@@ -48,7 +44,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { formatBytes, formatDate } from '../../lib/utils';
-import { DocumentStatus, type DocumentItem, type User } from '../../types';
+import type { DocumentItem, User } from '../../types';
 
 interface AdminDashboardProps {
   user: User | null;
@@ -71,9 +67,9 @@ export function AdminDashboard({
   onOpenAcademic,
   onOpenVerification,
 }: AdminDashboardProps) {
-  const [adminTab, setAdminTab] = useState<'telemetry' | 'staff' | 'adapters'>('telemetry');
+  const [adminTab, setAdminTab] = useState<'governance' | 'repository' | 'staff' | 'adapters'>('governance');
   const accessMutation = useDocumentAccess();
-  const { entries: recentAuditEntries, isLoading: isAuditLoading } = useAudit({ limit: 4 });
+  const { entries: recentAuditEntries = [], isLoading: isAuditLoading = false } = useAudit({ limit: 4 });
 
   const handleAccess = async (doc: DocumentItem, type: 'view' | 'download') => {
     try {
@@ -102,35 +98,6 @@ export function AdminDashboard({
       toast.error(err?.message || 'Access request failed');
     }
   };
-
-  const totalCount = documents.length;
-
-  const cleanCount = documents.filter(
-    (d) =>
-      d.status === DocumentStatus.STORED ||
-      d.status === DocumentStatus.SCAN_CLEAN ||
-      d.status === DocumentStatus.READY_FOR_OCR ||
-      d.status === DocumentStatus.OCR_COMPLETE ||
-      d.status === DocumentStatus.CLASSIFIED ||
-      d.status === DocumentStatus.EXTRACTED ||
-      d.status === DocumentStatus.PROCESSING_COMPLETE ||
-      d.status === DocumentStatus.REVIEWED ||
-      d.status === DocumentStatus.VERIFIED
-  ).length;
-
-  const inProcessingCount = documents.filter(
-    (d) =>
-      d.status === DocumentStatus.QUARANTINED ||
-      d.status === DocumentStatus.SCANNING ||
-      d.status === DocumentStatus.UPLOADED ||
-      d.status === DocumentStatus.OCR_PROCESSING ||
-      d.status === DocumentStatus.CLASSIFYING ||
-      d.status === DocumentStatus.EXTRACTING
-  ).length;
-
-  const reviewCount = documents.filter(
-    (d) => d.status === DocumentStatus.REVIEW_PENDING
-  ).length;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -166,15 +133,28 @@ export function AdminDashboard({
       <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl w-fit border border-slate-200/80 dark:border-slate-800">
         <button
           type="button"
-          onClick={() => setAdminTab('telemetry')}
+          onClick={() => setAdminTab('governance')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-            adminTab === 'telemetry'
+            adminTab === 'governance'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
           <Activity className="w-3.5 h-3.5 text-purple-600" />
-          <span>Telemetry &amp; Documents</span>
+          <span>Governance &amp; Pulse</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminTab('repository')}
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+            adminTab === 'repository'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <FolderGit2 className="w-3.5 h-3.5 text-purple-600" />
+          <span>Document Repository</span>
         </button>
 
         <button
@@ -187,7 +167,7 @@ export function AdminDashboard({
           }`}
         >
           <UserCheck className="w-3.5 h-3.5 text-purple-600" />
-          <span>Staff &amp; Officer Onboarding</span>
+          <span>Staff &amp; Officers</span>
         </button>
 
         <button
@@ -200,134 +180,17 @@ export function AdminDashboard({
           }`}
         >
           <Building2 className="w-3.5 h-3.5 text-purple-600" />
-          <span>Authority Adapters &amp; Fallback (M7)</span>
+          <span>Authority Adapters (M7)</span>
         </button>
       </div>
 
       {adminTab === 'staff' && <AdminStaffManager />}
       {adminTab === 'adapters' && <AdminAdapterManager />}
 
-      {adminTab === 'telemetry' && (
+      {adminTab === 'governance' && (
         <div className="space-y-8 animate-in fade-in duration-200">
-          {/* Overview Stat Counters */}
-      {isLoading ? (
-        <DashboardMetricSkeleton />
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Documents</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{totalCount}</p>
-              </div>
-              <div className="p-3 bg-purple-50 rounded-xl text-purple-600">
-                <Layers className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Verified Clean</p>
-                <p className="text-2xl font-bold text-emerald-600 mt-1">{cleanCount}</p>
-              </div>
-              <div className="p-3 bg-emerald-50 rounded-xl text-emerald-600">
-                <Shield className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">In Pipeline</p>
-                <p className="text-2xl font-bold text-amber-600 mt-1">{inProcessingCount}</p>
-              </div>
-              <div className="p-3 bg-amber-50 rounded-xl text-amber-600">
-                <Clock className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Review</p>
-                <p className="text-2xl font-bold text-rose-600 mt-1">{reviewCount}</p>
-              </div>
-              <div className="p-3 bg-rose-50 rounded-xl text-rose-600">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Live Services Telemetry */}
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
-          <Activity className="h-4 w-4 text-emerald-500" />
-          <span>Active Microservices Telemetry</span>
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* API */}
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-600">Express REST API</CardTitle>
-              <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            </CardHeader>
-            <CardContent className="space-y-1">
-              <div className="text-lg font-bold text-slate-900 font-mono">Port 4000</div>
-              <p className="text-xs text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Status: Healthy (v1.0.0)
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* OCR Service */}
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-600">Python FastAPI OCR</CardTitle>
-              <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            </CardHeader>
-            <CardContent className="space-y-1">
-              <div className="text-lg font-bold text-slate-900 font-mono">Port 8000</div>
-              <p className="text-xs text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Engine: Tesseract 5.x
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Redis */}
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-600">Redis & BullMQ</CardTitle>
-              <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            </CardHeader>
-            <CardContent className="space-y-1">
-              <div className="text-lg font-bold text-slate-900 font-mono">Port 6379</div>
-              <p className="text-xs text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> 4 Active Pipelines
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* MongoDB */}
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-semibold text-slate-600">MongoDB Database</CardTitle>
-              <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            </CardHeader>
-            <CardContent className="space-y-1">
-              <div className="text-lg font-bold text-slate-900 font-mono">Port 27017</div>
-              <p className="text-xs text-emerald-600 flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Database: certischolar
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+          {/* Blueprint Page 80: Administrator Governance Dashboard */}
+          <GovernanceDashboard />
 
       {/* Two Column Layout: Extraction Profiles & Recent Cryptographic Audit Trail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -530,9 +393,12 @@ export function AdminDashboard({
           </CardContent>
         </Card>
       </div>
+        </div>
+      )}
 
       {/* Global Document Directory */}
-      <div className="space-y-4">
+      {adminTab === 'repository' && (
+        <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">System Document Repository</h2>
@@ -674,8 +540,7 @@ export function AdminDashboard({
           )}
         </Card>
       </div>
-    </div>
-  )}
-</div>
+    )}
+  </div>
 );
 }

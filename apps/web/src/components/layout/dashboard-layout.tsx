@@ -23,6 +23,8 @@ import {
   User,
   Search,
   Keyboard,
+  Settings,
+  Activity,
 } from 'lucide-react';
 import { Logo, ScanFrameMark } from '../brand';
 import { useAuth } from '../../hooks/use-auth';
@@ -278,8 +280,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       },
       {
         title: 'Scholarship rules',
-        href: '/admin/scholarships',
+        href: '/admin/rules',
         icon: Sliders,
+      },
+      {
+        title: 'Configuration',
+        href: '/admin/configuration',
+        icon: Settings,
+      },
+      {
+        title: 'System health',
+        href: '/admin/health',
+        icon: Activity,
       },
       {
         title: 'Global repository',
@@ -289,7 +301,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     ];
     quickActionBtn = (
       <Link href="/admin/audit">
-        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white h-8 px-3 text-xs font-medium shadow-xs">
+        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-ink-900 hover:bg-ink-800 text-white h-8 px-3 text-xs font-medium shadow-xs">
           <History className="h-3.5 w-3.5" />
           <span>Audit Explorer</span>
         </Button>
