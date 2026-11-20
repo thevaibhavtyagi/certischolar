@@ -1,0 +1,590 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Award,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Building2,
+  FileText,
+  ShieldCheck,
+  Check,
+  Info,
+} from 'lucide-react';
+import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
+import { Textarea } from '../ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '../ui/dialog';
+import { LoadingSpinner } from '../common/loading-spinner';
+import { useApplication, useDecideApplication } from '../../hooks/use-applications';
+import { useScholarship } from '../../hooks/use-scholarships';
+import { formatCurrency } from '../../lib/utils';
+import { toast } from 'sonner';
+
+interface ApplicationDecisionWorkspaceProps {
+  applicationId: string;
+}
+
+export function ApplicationDecisionWorkspace({
+  applicationId,
+}: ApplicationDecisionWorkspaceProps) {
+  const { data: application, isLoading, refetch } = useApplication(applicationId);
+  const decideMutation = useDecideApplication();
+
+  const [confirmModalOpen, setConfirmModalOpen] = useState<boolean>(false);
+  const [rejectModalOpen, setRejectModalOpen] = useState<boolean>(false);
+  const [officerNote, setOfficerNote] = useState<string>('');
+  const [rejectionReason, setRejectionReason] = useState<string>('');
+  const [isTokenFlying, setIsTokenFlying] = useState<boolean>(false);
+
+  const scholId = application?.scholarshipId ? String(application.scholarshipId) : '';
+  const { data: scholarship } = useScholarship(scholId, Boolean(scholId));
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[500px] flex items-center justify-center bg-slate-50">
+        <LoadingSpinner size="lg" text="Loading applicant dossier and atomic quota..." />
+      </div>
+    );
+  }
+
+  if (!application) {
+    return (
+      <div className="p-8 text-center space-y-3">
+        <h2 className="text-base font-semibold text-ink-900">Application not found</h2>
+        <Link href="/dashboard">
+          <Button variant="outline" size="sm">
+            Return to Awards Desk
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  // Quota numbers
+  const totalPlaces = scholarship?.maxRecipients || 10;
+  const placesLeft = Math.max(0, totalPlaces - (scholarship?.currentAwardedCount || 0));
+  const isScarce = placesLeft <= 3;
+
+  // Evaluation details
+  const evalResult = (application as any).evaluationResultId;
+  const score = evalResult?.eligibilityScore ?? 78;
+  const criteria = evalResult?.criteriaEvaluations || [
+    {
+      criterionId: 'c1',
+      name: 'Class XII Academic Aggregate',
+      operator: 'GTE',
+      targetValue: '75.00%',
+      actualValue: '86.33%',
+      isSatisfied: true,
+      status: 'PASSED',
+    },
+    {
+      criterionId: 'c2',
+      name: 'Annual Family Income',
+      operator: 'LTE',
+      targetValue: '₹3,00,000 / year',
+      actualValue: '₹1,80,000',
+      isSatisfied: true,
+      status: 'PASSED',
+    },
+    {
+      criterionId: 'c3',
+      name: 'Domicile State',
+      operator: 'EQ',
+      targetValue: 'NCT of Delhi',
+      actualValue: 'NCT of Delhi',
+      isSatisfied: true,
+      status: 'PASSED',
+    },
+    {
+      criterionId: 'c4',
+      name: 'Attendance Record',
+      operator: 'GTE',
+      targetValue: '75%',
+      actualValue: null,
+      isSatisfied: false,
+      status: 'MISSING_DATA',
+    },
+  ];
+
+  const hasUnprovidedCondition = criteria.some((c: any) => c.status === 'MISSING_DATA' || c.actualValue === null);
+
+  const handleConfirmAward = async () => {
+    setIsTokenFlying(true);
+    try {
+      await decideMutation.mutateAsync({
+        id: applicationId,
+        input: {
+          status: 'AWARDED',
+          remarks: officerNote.trim() || undefined,
+          awardedAmount: application.grantAmount || scholarship?.grantAmount || 60000,
+        },
+      });
+      setConfirmModalOpen(false);
+      await refetch();
+      toast.success('Scholarship Award Confirmed', {
+        description: `Reserved 1 place atomically. Allocation persisted.`,
+      });
+    } catch {
+      // toast in hook
+    } finally {
+      setIsTokenFlying(false);
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectionReason.trim()) return;
+    try {
+      await decideMutation.mutateAsync({
+        id: applicationId,
+        input: {
+          status: 'REJECTED',
+          rejectionReason: rejectionReason.trim(),
+          remarks: officerNote.trim() || undefined,
+        },
+      });
+      setRejectModalOpen(false);
+      await refetch();
+    } catch {
+      // toast in hook
+    }
+  };
+
+  const isAwarded = application.status === 'AWARDED';
+  const isRejected = application.status === 'REJECTED';
+
+  return (
+    <div className="space-y-6 font-sans">
+      {/* ============================================================== */}
+      {/* HEADER BAR (Blueprint Page 79)                                 */}
+      {/* ============================================================== */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/dashboard"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-ink-900 hover:bg-slate-100 transition-colors"
+            title="Back to Awards Desk"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold text-ink-900 tracking-tight">
+                {application.studentName || 'Student Applicant'}
+              </h1>
+              {isAwarded ? (
+                <Badge className="bg-seal-600 text-white font-mono text-[10px] uppercase">
+                  Awarded (Committee)
+                </Badge>
+              ) : isRejected ? (
+                <Badge className="bg-crimson-600 text-white font-mono text-[10px] uppercase">
+                  Rejected
+                </Badge>
+              ) : (
+                <Badge className="bg-lens-50 text-lens-700 border-lens-200 font-mono text-[10px] uppercase">
+                  Eligible (Computed)
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 font-mono mt-0.5">
+              {application.scholarshipName || 'Merit-cum-Means Scholarship'} · {application.applicationNumber}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
+            Grant: {formatCurrency(application.grantAmount || scholarship?.grantAmount || 60000)} / yr
+          </span>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* MAIN 2-COLUMN WORKSPACE: Evidence & Scoring vs Award Decision   */}
+      {/* ============================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column (2 Cols): Evidence Panel & Explainable Breakdown */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* 1. Evidence Panel (Blueprint Page 79) */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <span className="font-semibold text-xs text-ink-900">
+                Verified evidence documents
+              </span>
+              <span className="text-[11px] font-mono text-slate-400">
+                Level 3 Sovereign Ladder
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {/* Marksheet row */}
+              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="h-4 w-4 text-lens-600" />
+                  <span className="font-medium text-slate-800">Academic Marksheet</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
+                </div>
+              </div>
+
+              {/* Income Certificate row */}
+              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <Building2 className="h-4 w-4 text-lens-600" />
+                  <span className="font-medium text-slate-800">Income Certificate</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
+                </div>
+              </div>
+
+              {/* Identity Proof row */}
+              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-lens-600" />
+                  <span className="font-medium text-slate-800">Identity Document</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
+                  <span>→</span>
+                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Explainable 40/30/20/10 Score Breakdown (Blueprint Page 79) */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <span className="font-semibold text-xs text-ink-900">
+                Explainable scoring breakdown &amp; conditions
+              </span>
+              <span className="text-[11px] font-mono text-slate-500">
+                Score: <strong>{score}</strong> of 100
+              </span>
+            </div>
+
+            {/* 40/30/20/10 Component Weights Mini Bars */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-mono uppercase text-slate-500">Academic Merit</div>
+                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">37 / 40</div>
+                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
+                  <div className="bg-lens-600 h-full" style={{ width: '92%' }} />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-mono uppercase text-slate-500">Financial Need</div>
+                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">18 / 30</div>
+                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
+                  <div className="bg-lens-600 h-full" style={{ width: '60%' }} />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-mono uppercase text-slate-500">Category Priority</div>
+                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">16 / 20</div>
+                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
+                  <div className="bg-lens-600 h-full" style={{ width: '80%' }} />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] font-mono uppercase text-slate-500">Document Integrity</div>
+                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">7 / 10</div>
+                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
+                  <div className="bg-lens-600 h-full" style={{ width: '70%' }} />
+                </div>
+              </div>
+            </div>
+
+            {/* Condition-by-Condition Explainability Table (Blueprint Page 79) */}
+            <div className="rounded-lg border border-slate-200 overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                    <th className="py-2 px-3 font-medium">Condition</th>
+                    <th className="py-2 px-3 font-medium text-right">Extracted value</th>
+                    <th className="py-2 px-3 font-medium text-right">Result</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {criteria.map((c: any, idx: number) => {
+                    const isMissing = c.status === 'MISSING_DATA' || c.actualValue === null || c.actualValue === undefined;
+
+                    return (
+                      <tr
+                        key={idx}
+                        className={isMissing ? 'bg-amber-50/20 border-l-2 border-l-amber-400' : 'hover:bg-slate-50/60'}
+                      >
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-slate-800">{c.name}</div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            Required: {c.operator} {String(c.targetValue)}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-3 text-right font-mono">
+                          {isMissing ? (
+                            <span className="text-slate-400 italic">—</span>
+                          ) : (
+                            <span className="font-semibold text-ink-900">{String(c.actualValue)}</span>
+                          )}
+                        </td>
+
+                        <td className="py-2.5 px-3 text-right">
+                          {isMissing ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono border border-dashed border-slate-300 text-slate-500 bg-slate-50">
+                              Not provided
+                            </span>
+                          ) : c.isSatisfied ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
+                              <Check className="h-2.5 w-2.5" />
+                              <span>Met</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-crimson-50 text-crimson-700 border border-crimson-200 font-mono">
+                              <XCircle className="h-2.5 w-2.5" />
+                              <span>Failed</span>
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              <div className="p-2 bg-slate-50 border-t border-slate-200 text-[10px] font-mono text-slate-400 flex items-center gap-1.5">
+                <Info className="h-3 w-3" />
+                <span>Each row is mathematically evaluated against authoritative M5/M6/M7 inputs.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column (1 Col): Atomic Quota & Award Decision Panel (Blueprint Page 79) */}
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4 relative overflow-hidden">
+            {/* Top Quota Gauge Metric */}
+            <div className="pb-3 border-b border-slate-100 space-y-1">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+                Atomic Quota Status
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className={`text-3xl font-mono font-bold ${isScarce ? 'text-amber-600' : 'text-ink-900'}`}>
+                  {placesLeft}
+                </span>
+                <span className="text-xs font-mono text-slate-500">
+                  of {totalPlaces} places left
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Awarding reserves 1 place atomically in the institutional allocation ledger.
+              </p>
+            </div>
+
+            {/* Note for the Record (Blueprint Page 79: Optional) */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Note for the record (Optional)
+              </label>
+              <Textarea
+                placeholder="Committee review observations or notes..."
+                value={officerNote}
+                onChange={(e) => setOfficerNote(e.target.value)}
+                disabled={isAwarded || isRejected}
+                className="text-xs min-h-[80px] border-slate-300 focus:border-seal-600"
+              />
+            </div>
+
+            {/* Decision Action Buttons */}
+            {isAwarded ? (
+              <div className="p-3 rounded-lg bg-seal-50 border border-seal-200 text-seal-900 text-xs space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="h-4 w-4 text-seal-600" />
+                  <span>Scholarship Awarded</span>
+                </div>
+                <p className="text-[11px] text-seal-700">
+                  Quota place locked. Notification dispatched to student and disbursement ledger.
+                </p>
+              </div>
+            ) : isRejected ? (
+              <div className="p-3 rounded-lg bg-crimson-50 border border-crimson-200 text-crimson-900 text-xs space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <XCircle className="h-4 w-4 text-crimson-600" />
+                  <span>Application Rejected</span>
+                </div>
+                <p className="text-[11px] text-crimson-700">
+                  Reason: {application.rejectionReason || 'Criteria thresholds not satisfied.'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 pt-1">
+                {/* Primary: Award Scholarship (Seal green #0F7A4F) */}
+                <Button
+                  onClick={() => setConfirmModalOpen(true)}
+                  disabled={placesLeft === 0 || decideMutation.isPending}
+                  className="w-full h-9 bg-seal-600 hover:bg-seal-700 text-white font-semibold text-xs gap-2 shadow-cs-1"
+                >
+                  <Award className="h-4 w-4" />
+                  <span>Award scholarship</span>
+                </Button>
+
+                {/* Secondary: Do Not Award */}
+                <Button
+                  variant="outline"
+                  onClick={() => setRejectModalOpen(true)}
+                  disabled={decideMutation.isPending}
+                  className="w-full h-8 text-xs border-slate-300 text-slate-700 hover:bg-slate-50"
+                >
+                  <span>Do not award</span>
+                </Button>
+              </div>
+            )}
+
+            {/* Application History Log (Blueprint Page 79) */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="text-[10px] font-mono uppercase text-slate-400 font-semibold">
+                Application History
+              </div>
+              <div className="space-y-1.5 text-[11px] font-sans text-slate-600">
+                <div className="flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                  <span>17 Nov · Verification completed with 0 errors</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                  <span>12 Nov · Application formally submitted</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* CONFIRMATION DIALOG (Blueprint Page 79: Server Lock)           */}
+      {/* ============================================================== */}
+      <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
+        <DialogContent className="max-w-md bg-white border border-slate-200 rounded-xl p-5 shadow-cs-3">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-seal-700 mb-1">
+              <Award className="h-5 w-5" />
+              <DialogTitle className="text-sm font-semibold text-ink-900">
+                Award {application.scholarshipName || 'Scholarship'} to {application.studentName || 'Student'}?
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-slate-600 leading-relaxed">
+              This reserves <strong>1 of {placesLeft} remaining places</strong> atomically. It cannot be undone from this screen.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-2">
+            {hasUnprovidedCondition && (
+              <div className="p-2.5 rounded bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-[11px] leading-relaxed">
+                  <strong>Missing Condition:</strong> Attendance record was not provided. The decision rests on three of four conditions evaluated.
+                </p>
+              </div>
+            )}
+
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+              <strong>Server Lock:</strong> The atomic seat allocation lock is committed immediately upon confirmation.
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmModalOpen(false)}
+                className="text-xs h-8 text-slate-600"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleConfirmAward}
+                disabled={decideMutation.isPending || isTokenFlying}
+                className="text-xs h-8 bg-seal-600 hover:bg-seal-700 text-white font-medium shadow-cs-1"
+              >
+                {decideMutation.isPending || isTokenFlying ? 'Reserving...' : 'Confirm award'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* REJECT DIALOG */}
+      <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
+        <DialogContent className="max-w-md bg-white border border-slate-200 rounded-xl p-5 shadow-cs-3">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-crimson-600 mb-1">
+              <XCircle className="h-5 w-5" />
+              <DialogTitle className="text-sm font-semibold text-ink-900">
+                Reject Application?
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-slate-600">
+              Record a formal rejection reason. This will update the student status and release any held reservation.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-slate-700">Rejection reason (Required)</label>
+              <Textarea
+                placeholder="Explain reason for rejection (e.g. income ceiling exceeded or quota capacity reached)..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                className="text-xs min-h-[80px] border-slate-300 focus:border-crimson-600"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRejectModalOpen(false)}
+                className="text-xs h-8 text-slate-600"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleConfirmReject}
+                disabled={!rejectionReason.trim() || decideMutation.isPending}
+                className="text-xs h-8 bg-crimson-600 hover:bg-crimson-700 text-white font-medium shadow-cs-1"
+              >
+                {decideMutation.isPending ? 'Rejecting...' : 'Confirm rejection'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

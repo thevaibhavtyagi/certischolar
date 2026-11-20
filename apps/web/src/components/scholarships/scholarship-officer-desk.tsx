@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   useApplications,
   useApplication,
@@ -38,6 +39,7 @@ import {
   Eye,
   FileText,
   ShieldCheck,
+  ArrowRight,
 } from 'lucide-react';
 import type {
   ScholarshipApplicationItem,
@@ -227,46 +229,70 @@ export function ScholarshipOfficerDesk() {
                   </TableCell>
                 </TableRow>
               ) : data?.applications && data.applications.length > 0 ? (
-                data.applications.map((app: any) => (
-                  <TableRow key={app.id || app._id} className="text-sm hover:bg-slate-50/80">
-                    <TableCell className="font-mono font-semibold text-slate-900">
-                      {app.applicationNumber}
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-slate-900">{app.studentName || 'Student'}</div>
-                      <div className="text-xs text-slate-500">{app.studentEmail}</div>
-                    </TableCell>
-                    <TableCell className="font-medium text-slate-800">
-                      {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
-                    </TableCell>
-                    <TableCell className="font-semibold text-emerald-700">
-                      ₹{(app.grantAmount || app.scholarshipId?.grantAmount || 0).toLocaleString('en-IN')}
-                    </TableCell>
-                    <TableCell>
-                      {app.evaluationResult?.eligibilityScore !== undefined ? (
-                        <span className="font-bold text-slate-800">
-                          {app.evaluationResult.eligibilityScore}%
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-400">N/A</span>
-                      )}
-                    </TableCell>
-                    <TableCell>{getStatusBadge(app.status)}</TableCell>
-                    <TableCell className="text-xs text-slate-500">
-                      {new Date(app.submittedAt).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                        onClick={() => handleOpenDecision(app)}
-                      >
-                        <Eye className="w-3.5 h-3.5 mr-1" /> Inspect & Decide
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                data.applications.map((app: any) => {
+                  const appId = app.id || app._id;
+                  return (
+                    <TableRow key={appId} className="text-sm hover:bg-slate-50/80">
+                      <TableCell className="font-mono font-semibold text-slate-900">
+                        <Link
+                          href={`/applications/${appId}`}
+                          className="hover:text-indigo-600 transition-colors"
+                        >
+                          {app.applicationNumber}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          href={`/applications/${appId}`}
+                          className="font-medium text-slate-900 hover:text-indigo-600 transition-colors block"
+                        >
+                          {app.studentName || 'Student'}
+                        </Link>
+                        <div className="text-xs text-slate-500">{app.studentEmail}</div>
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-800">
+                        {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
+                      </TableCell>
+                      <TableCell className="font-semibold text-emerald-700">
+                        ₹{(app.grantAmount || app.scholarshipId?.grantAmount || 0).toLocaleString('en-IN')}
+                      </TableCell>
+                      <TableCell>
+                        {app.evaluationResult?.eligibilityScore !== undefined ? (
+                          <span className="font-bold text-slate-800">
+                            {app.evaluationResult.eligibilityScore}%
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">N/A</span>
+                        )}
+                      </TableCell>
+                      <TableCell>{getStatusBadge(app.status)}</TableCell>
+                      <TableCell className="text-xs text-slate-500">
+                        {new Date(app.submittedAt).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                            onClick={() => handleOpenDecision(app)}
+                          >
+                            <Eye className="w-3.5 h-3.5 mr-1" /> Inspect
+                          </Button>
+                          <Link href={`/applications/${appId}`}>
+                            <Button
+                              size="sm"
+                              className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-1"
+                            >
+                              <span>Workspace</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </Button>
+                          </Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               ) : (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-12 text-slate-500">
