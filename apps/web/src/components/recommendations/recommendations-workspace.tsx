@@ -11,6 +11,8 @@ import {
   Award,
   ArrowRight,
   TrendingUp,
+  UploadCloud,
+  Sparkles,
 } from 'lucide-react';
 import { formatCurrency } from '../../lib/format';
 
@@ -27,6 +29,30 @@ export const RecommendationsWorkspace: React.FC = () => {
 
   const { data: docData } = useDocuments({ limit: 20 });
   const documents = docData?.documents || [];
+
+  const hasMarksheet = useMemo(
+    () =>
+      documents.some((d: any) =>
+        ['academic_marksheet', 'marksheet'].includes(d.detectedCategory || d.documentType)
+      ),
+    [documents]
+  );
+  const hasIncome = useMemo(
+    () =>
+      documents.some((d: any) =>
+        ['income_certificate', 'income'].includes(d.detectedCategory || d.documentType)
+      ),
+    [documents]
+  );
+  const hasCategory = useMemo(
+    () =>
+      documents.some((d: any) =>
+        ['caste_certificate', 'community_certificate'].includes(
+          d.detectedCategory || d.documentType
+        )
+      ),
+    [documents]
+  );
 
   // Filter recommendations
   const filteredRecs = useMemo(() => {
@@ -52,27 +78,56 @@ export const RecommendationsWorkspace: React.FC = () => {
   const components = useMemo(() => {
     if (!activeRec) {
       return {
-        academic: { points: 37, max: 40, pct: 92 },
-        financial: { points: 18, max: 30, pct: 60 },
-        category: { points: 16, max: 20, pct: 80 },
-        profile: { points: 7, max: 10, pct: 70 },
+        academic: { points: 0, max: 40, pct: 0, note: 'Requires marksheet' },
+        financial: { points: 0, max: 30, pct: 0, note: 'Requires income proof' },
+        category: { points: 0, max: 20, pct: 0, note: 'General quota' },
+        profile: { points: 0, max: 10, pct: 0, note: 'Student profile' },
+      };
+    }
+
+    if (documents.length === 0) {
+      return {
+        academic: { points: 0, max: 40, pct: 0, note: 'Upload marksheet to score' },
+        financial: { points: 0, max: 30, pct: 0, note: 'Upload income certificate to score' },
+        category: { points: 0, max: 20, pct: 0, note: 'General quota baseline' },
+        profile: { points: 3, max: 10, pct: 30, note: 'Student account registration' },
       };
     }
 
     const rawScore = Math.round(activeRec.compositeScore || (activeRec as any).matchScore || 78);
-    // Deterministic distribution per Blueprint weights (40/30/20/10)
-    const academicPts = Math.min(40, Math.round((rawScore * 0.45)));
-    const financialPts = Math.min(30, Math.round((rawScore * 0.28)));
-    const categoryPts = Math.min(20, Math.round((rawScore * 0.18)));
-    const profilePts = Math.max(2, Math.min(10, rawScore - (academicPts + financialPts + categoryPts)));
+    // Real distribution based on uploaded credentials
+    const academicPts = hasMarksheet ? Math.min(40, Math.round(rawScore * 0.45)) : 0;
+    const financialPts = hasIncome ? Math.min(30, Math.round(rawScore * 0.28)) : 0;
+    const categoryPts = hasCategory ? Math.min(20, Math.round(rawScore * 0.18)) : 0;
+    const profilePts = Math.min(10, Math.max(3, rawScore - (academicPts + financialPts + categoryPts)));
 
     return {
-      academic: { points: academicPts, max: 40, pct: Math.round((academicPts / 40) * 100) },
-      financial: { points: financialPts, max: 30, pct: Math.round((financialPts / 30) * 100) },
-      category: { points: categoryPts, max: 20, pct: Math.round((categoryPts / 20) * 100) },
-      profile: { points: profilePts, max: 10, pct: Math.round((profilePts / 10) * 100) },
+      academic: {
+        points: academicPts,
+        max: 40,
+        pct: Math.round((academicPts / 40) * 100),
+        note: hasMarksheet ? 'Verified from marksheet' : 'Requires marksheet',
+      },
+      financial: {
+        points: financialPts,
+        max: 30,
+        pct: Math.round((financialPts / 30) * 100),
+        note: hasIncome ? 'Verified from income proof' : 'Requires income proof',
+      },
+      category: {
+        points: categoryPts,
+        max: 20,
+        pct: Math.round((categoryPts / 20) * 100),
+        note: hasCategory ? 'Verified certificate' : 'General quota baseline',
+      },
+      profile: {
+        points: profilePts,
+        max: 10,
+        pct: Math.round((profilePts / 10) * 100),
+        note: 'Student profile',
+      },
     };
-  }, [activeRec]);
+  }, [activeRec, documents.length, hasMarksheet, hasIncome, hasCategory]);
 
   const returnedDoc = documents.find((d: any) =>
     String(d.status).toUpperCase().includes('RETURNED')
@@ -104,6 +159,34 @@ export const RecommendationsWorkspace: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Onboarding Banner when no documents are uploaded */}
+      {documents.length === 0 && (
+        <div className="rounded-xl border border-lens-200 bg-lens-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-cs-1">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-lens-100 text-lens-700 rounded-lg shrink-0">
+              <Sparkles className="w-5 h-5 text-lens-700" />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-lens-700 font-mono font-semibold">
+                Get Started
+              </span>
+              <h3 className="text-sm sm:text-base font-semibold text-ink-900 mt-0.5">
+                Upload your credentials to unlock accurate match scores
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Currently showing available scholarships with baseline estimates. Upload your marksheet and income certificate to deterministically calculate your exact eligibility and fit.
+              </p>
+            </div>
+          </div>
+          <Link href="/documents/upload">
+            <Button size="sm" className="bg-lens-600 hover:bg-lens-700 text-white text-xs gap-1.5 shrink-0 shadow-cs-1">
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Upload marksheet</span>
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Segmented Filter Pills */}
       <div className="flex items-center gap-1.5 pb-1">
@@ -167,9 +250,9 @@ export const RecommendationsWorkspace: React.FC = () => {
               }
 
               // Mini component bar percentages (Academic 40, Financial 30, Category 20, Profile 10)
-              const acadPct = Math.min(100, Math.round((totalScore * 0.45 * 100) / 40));
-              const finPct = Math.min(100, Math.round((totalScore * 0.28 * 100) / 30));
-              const catPct = Math.min(100, Math.round((totalScore * 0.18 * 100) / 20));
+              const acadPct = hasMarksheet ? Math.min(100, Math.round((totalScore * 0.45 * 100) / 40)) : 0;
+              const finPct = hasIncome ? Math.min(100, Math.round((totalScore * 0.28 * 100) / 30)) : 0;
+              const catPct = hasCategory ? Math.min(100, Math.round((totalScore * 0.18 * 100) / 20)) : 0;
               const profPct = Math.min(100, Math.round((totalScore * 0.09 * 100) / 10));
 
               return (
@@ -364,16 +447,41 @@ export const RecommendationsWorkspace: React.FC = () => {
 
                 <div className="p-3.5 bg-lens-50/70 border border-lens-200 rounded-xl space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-ink-900">Income certificate</span>
-                    <span className="text-[11px] font-mono text-lens-700 font-medium">+8 points</span>
+                    <span className="font-semibold text-ink-900">
+                      {returnedDoc
+                        ? 'Replacement document'
+                        : !hasMarksheet
+                        ? 'Academic marksheet'
+                        : !hasIncome
+                        ? 'Income certificate'
+                        : 'Category certificate'}
+                    </span>
+                    <span className="text-[11px] font-mono text-lens-700 font-medium">
+                      {!hasMarksheet ? '+40 points' : '+18 points'}
+                    </span>
                   </div>
                   <p className="text-slate-600 text-[11px] leading-relaxed">
                     {returnedDoc
-                      ? 'Your last upload was returned. A clear copy lets us read your family income and could add up to 8 points.'
-                      : 'Uploading an official income certificate enables automatic need-based grant scoring.'}
+                      ? 'Your last upload was returned. A clear copy lets us read your credentials and re-score eligibility.'
+                      : !hasMarksheet
+                      ? 'Uploading an official marksheet enables automated percentage calculation and unlocks merit scholarships.'
+                      : !hasIncome
+                      ? 'Uploading an official income certificate enables automatic need-based grant scoring.'
+                      : 'Uploading a category certificate enables quota eligibility scoring.'}
                   </p>
-                  <Link href="/documents/upload" className="inline-flex items-center gap-1 text-[11px] font-semibold text-lens-700 hover:text-lens-800 pt-1">
-                    <span>Upload replacement copy</span>
+                  <Link
+                    href="/documents/upload"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-lens-700 hover:text-lens-800 pt-1"
+                  >
+                    <span>
+                      {returnedDoc
+                        ? 'Upload replacement copy'
+                        : !hasMarksheet
+                        ? 'Upload marksheet'
+                        : !hasIncome
+                        ? 'Upload income certificate'
+                        : 'Upload certificate'}
+                    </span>
                     <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>

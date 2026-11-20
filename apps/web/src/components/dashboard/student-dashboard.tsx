@@ -11,6 +11,7 @@ import {
   Sparkles,
   RotateCcw,
   Eye,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useResubmitDocument } from '../../hooks/use-review';
@@ -96,6 +97,40 @@ export function StudentDashboard({
 
   const firstName = user?.firstName || 'Scholar';
   const primaryApplication = applications[0] || null;
+
+  // Dynamically calculate pipeline stages based on real application & document lifecycle
+  const pipelineCompletedStages = React.useMemo(() => {
+    if (!primaryApplication) return [];
+    const status = String(primaryApplication.status).toUpperCase();
+    if (status === 'AWARDED') {
+      return ['Secure', 'Read', 'Classify', 'Extract', 'Review', 'Check', 'Authority'] as const;
+    }
+    if (status === 'REJECTED') {
+      return ['Secure', 'Read', 'Classify', 'Extract', 'Review'] as const;
+    }
+    const hasVerified = documents.some((d) => d.status === DocumentStatus.VERIFIED);
+    const hasReviewed = documents.some((d) => d.status === DocumentStatus.REVIEWED);
+    const hasExtracted = documents.some((d) => d.status === DocumentStatus.EXTRACTED);
+
+    if (hasVerified) return ['Secure', 'Read', 'Classify', 'Extract', 'Review', 'Check'] as const;
+    if (hasReviewed) return ['Secure', 'Read', 'Classify', 'Extract', 'Review'] as const;
+    if (hasExtracted) return ['Secure', 'Read', 'Classify', 'Extract'] as const;
+    if (documents.length > 0) return ['Secure', 'Read'] as const;
+    return ['Secure'] as const;
+  }, [primaryApplication, documents]);
+
+  const pipelineCurrentStage = React.useMemo(() => {
+    if (!primaryApplication) return 'Secure' as const;
+    const hasVerified = documents.some((d) => d.status === DocumentStatus.VERIFIED);
+    const hasReviewed = documents.some((d) => d.status === DocumentStatus.REVIEWED);
+    const hasExtracted = documents.some((d) => d.status === DocumentStatus.EXTRACTED);
+
+    if (hasVerified) return 'Authority' as const;
+    if (hasReviewed) return 'Check' as const;
+    if (hasExtracted) return 'Review' as const;
+    if (documents.length > 0) return 'Classify' as const;
+    return 'Read' as const;
+  }, [primaryApplication, documents]);
 
   return (
     <div className="space-y-6">
@@ -198,85 +233,104 @@ export function StudentDashboard({
       ) : null}
 
       {/* 3. Primary Application Card with PipelineStrip & TrustRail (Blueprint §6.2 p. 64) */}
-      <Card className="border border-slate-200/90 shadow-cs-1 bg-white overflow-hidden rounded-xl">
-        <CardHeader className="py-3.5 px-5 bg-slate-50/80 border-b border-slate-200/80 flex flex-row items-center justify-between">
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-semibold">
-              Active Application
-            </span>
-            <CardTitle className="text-base font-bold text-ink-900">
-              {primaryApplication?.scholarshipName ||
-                (primaryApplication?.scholarshipId as any)?.name ||
-                'Delhi Merit-cum-Means Post-Matric Scholarship 2026'}
-            </CardTitle>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 hidden sm:inline">
-              Updated {primaryApplication?.updatedAt ? formatIndianDate(primaryApplication.updatedAt) : 'recently'}
-            </span>
-            <Badge className="bg-lens-50 text-lens-800 border-lens-200 text-xs font-semibold px-2.5 py-0.5">
-              {primaryApplication?.status === 'AWARDED'
-                ? 'Awarded'
-                : primaryApplication?.status === 'REJECTED'
-                ? 'Rejected'
-                : 'Under Review'}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5 space-y-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div className="text-sm text-slate-600">
-              Submitted on{' '}
-              <span className="font-semibold text-ink-900 font-mono">
-                {primaryApplication?.createdAt
-                  ? formatIndianDate(primaryApplication.createdAt)
-                  : formatIndianDate(new Date())}
-              </span>{' '}
-              · Decision expected by{' '}
-              <span className="font-semibold text-ink-900 font-mono">5 Dec 2026</span>
+      {primaryApplication ? (
+        <Card className="border border-slate-200/90 shadow-cs-1 bg-white overflow-hidden rounded-xl">
+          <CardHeader className="py-3.5 px-5 bg-slate-50/80 border-b border-slate-200/80 flex flex-row items-center justify-between">
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-semibold">
+                Active Application
+              </span>
+              <CardTitle className="text-base font-bold text-ink-900">
+                {primaryApplication.scholarshipName ||
+                  (primaryApplication.scholarshipId as any)?.name ||
+                  'Scholarship Application'}
+              </CardTitle>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 hidden sm:inline">
+                Updated {primaryApplication.updatedAt ? formatIndianDate(primaryApplication.updatedAt) : 'recently'}
+              </span>
+              <Badge className="bg-lens-50 text-lens-800 border-lens-200 text-xs font-semibold px-2.5 py-0.5">
+                {primaryApplication.status === 'AWARDED'
+                  ? 'Awarded'
+                  : primaryApplication.status === 'REJECTED'
+                  ? 'Rejected'
+                  : 'Under Review'}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div className="text-sm text-slate-600">
+                Submitted on{' '}
+                <span className="font-semibold text-ink-900 font-mono">
+                  {primaryApplication.createdAt
+                    ? formatIndianDate(primaryApplication.createdAt)
+                    : formatIndianDate(new Date())}
+                </span>{' '}
+                · Application #{' '}
+                <span className="font-semibold text-ink-900 font-mono">
+                  {primaryApplication.applicationNumber || 'APP-2026'}
+                </span>
+              </div>
+
+              {/* Trust Rail Level Indicator */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-500 font-medium">Confidence Rail:</span>
+                <TrustRail
+                  tier={
+                    documents.some((d) => d.status === DocumentStatus.VERIFIED)
+                      ? 'Confirmed'
+                      : documents.some((d) => d.status === DocumentStatus.REVIEWED || d.status === DocumentStatus.EXTRACTED)
+                      ? 'Checked'
+                      : 'Read'
+                  }
+                  size="sm"
+                />
+              </div>
             </div>
 
-            {/* Trust Rail Level Indicator */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-medium">Confidence Rail:</span>
-              <TrustRail
-                tier={
-                  documents.some((d) => d.status === DocumentStatus.VERIFIED)
-                    ? 'Confirmed'
-                    : documents.some((d) => d.status === DocumentStatus.REVIEWED || d.status === DocumentStatus.EXTRACTED)
-                    ? 'Checked'
-                    : 'Read'
-                }
-                size="sm"
+            {/* 7-Stage Pipeline Strip */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <span className="font-medium">Verification & Eligibility Pipeline:</span>
+                <span className="font-mono text-[11px] text-lens-700">
+                  {documents.some((d) => d.status === DocumentStatus.VERIFIED)
+                    ? 'Authority check completed'
+                    : 'Stage: Human Review & Consistency'}
+                </span>
+              </div>
+              <PipelineStrip
+                currentStage={pipelineCurrentStage}
+                completedStages={pipelineCompletedStages as any}
               />
             </div>
-          </div>
-
-          {/* 7-Stage Pipeline Strip */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span className="font-medium">Verification & Eligibility Pipeline:</span>
-              <span className="font-mono text-[11px] text-lens-700">
-                {documents.some((d) => d.status === DocumentStatus.VERIFIED)
-                  ? 'Authority check completed'
-                  : 'Stage: Human Review & Consistency'}
-              </span>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border border-dashed border-slate-200/90 shadow-cs-1 bg-white overflow-hidden rounded-xl">
+          <CardContent className="p-6 text-center space-y-3">
+            <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+              <Award className="w-5 h-5 text-slate-400" />
             </div>
-            <PipelineStrip
-              currentStage={
-                documents.some((d) => d.status === DocumentStatus.VERIFIED)
-                  ? 'Authority'
-                  : documents.some((d) => d.status === DocumentStatus.REVIEWED)
-                  ? 'Check'
-                  : documents.some((d) => d.status === DocumentStatus.EXTRACTED)
-                  ? 'Review'
-                  : 'Read'
-              }
-              completedStages={['Secure', 'Read', 'Classify', 'Extract']}
-            />
-          </div>
-        </CardContent>
-      </Card>
+            <div>
+              <h3 className="font-serif text-base font-semibold text-ink-900">
+                No active scholarship applications
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+                You haven&apos;t submitted any scholarship applications yet. Upload your credentials to evaluate eligibility and apply.
+              </p>
+            </div>
+            <div className="pt-1">
+              <Link href="/scholarships">
+                <Button variant="outline" size="sm" className="text-xs text-lens-700 hover:text-lens-800 border-lens-200 hover:bg-lens-50/50 shadow-cs-1">
+                  Explore scholarships
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* 4. Your Documents (Rows, not tiles — Blueprint §6.2 p. 64) */}
       <Card className="border border-slate-200/90 shadow-cs-1 bg-white overflow-hidden rounded-xl">
@@ -390,56 +444,79 @@ export function StudentDashboard({
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {recommendations.slice(0, 3).map((rec) => {
-              const score = Math.round(rec.compositeScore || (rec as any).matchScore || 75);
-              const grant = rec.grantAmount || 50000;
-              const title = rec.scholarshipName || 'Merit Scholarship';
-              const statusTag =
-                rec.recommendationCategory === 'STRONG_MATCH'
-                  ? 'Eligible'
-                  : rec.recommendationCategory === 'ALREADY_APPLIED'
-                  ? 'Applied'
-                  : '1 condition away';
+          {documents.length === 0 ? (
+            <Card className="border border-dashed border-slate-200/90 shadow-cs-1 bg-white rounded-xl p-6 text-center">
+              <Sparkles className="w-6 h-6 text-slate-400 mx-auto mb-2" />
+              <h4 className="text-xs font-bold text-ink-900">Unlock personalized matches</h4>
+              <p className="text-[11px] text-slate-500 mt-1 max-w-xs mx-auto">
+                Upload your marksheet to evaluate eligibility and calculate personalized match scores.
+              </p>
+              <div className="mt-3">
+                <Link href="/documents/upload">
+                  <Button size="sm" variant="outline" className="text-xs text-lens-700 border-lens-200 hover:bg-lens-50/50 shadow-cs-1">
+                    Upload marksheet
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          ) : recommendations.length === 0 ? (
+            <Card className="border border-dashed border-slate-200/90 shadow-cs-1 bg-white rounded-xl p-6 text-center text-xs text-slate-500">
+              No matching scholarships found.
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {recommendations.slice(0, 3).map((rec) => {
+                const score = Math.round(rec.compositeScore || (rec as any).matchScore || 75);
+                const grant = rec.grantAmount || 50000;
+                const title = rec.scholarshipName || 'Merit Scholarship';
+                const statusTag =
+                  rec.recommendationCategory === 'STRONG_MATCH'
+                    ? 'Eligible'
+                    : rec.recommendationCategory === 'ALREADY_APPLIED'
+                    ? 'Applied'
+                    : rec.recommendationCategory === 'INCOMPLETE_DOCUMENTS'
+                    ? 'Documents needed'
+                    : '1 condition away';
 
-              return (
-                <Card
-                  key={rec.scholarshipId || (rec as any).id}
-                  className="border border-slate-200/90 shadow-cs-1 bg-white hover:border-lens-300 transition-all rounded-xl p-4 flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono font-bold text-lens-700">
-                        {formatCurrency(grant)}
-                      </span>
-                      <Badge
-                        className={`text-[10px] font-semibold px-2 py-0.2 ${
-                          statusTag === 'Eligible'
-                            ? 'bg-seal-50 text-seal-700 border-seal-200'
-                            : statusTag === 'Applied'
-                            ? 'bg-slate-100 text-slate-700 border-slate-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}
-                      >
-                        {statusTag}
-                      </Badge>
+                return (
+                  <Card
+                    key={rec.scholarshipId || (rec as any).id}
+                    className="border border-slate-200/90 shadow-cs-1 bg-white hover:border-lens-300 transition-all rounded-xl p-4 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono font-bold text-lens-700">
+                          {formatCurrency(grant)}
+                        </span>
+                        <Badge
+                          className={`text-[10px] font-semibold px-2 py-0.2 ${
+                            statusTag === 'Eligible'
+                              ? 'bg-seal-50 text-seal-700 border-seal-200'
+                              : statusTag === 'Applied'
+                              ? 'bg-slate-100 text-slate-700 border-slate-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}
+                        >
+                          {statusTag}
+                        </Badge>
+                      </div>
+
+                      <h4 className="text-xs font-bold text-ink-900 line-clamp-2">{title}</h4>
                     </div>
 
-                    <h4 className="text-xs font-bold text-ink-900 line-clamp-2">{title}</h4>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-3">
-                    <div className="text-[11px] text-slate-500">Match score</div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="h-7 w-7 rounded-full border-2 border-lens-500 bg-lens-50 flex items-center justify-center font-mono text-xs font-bold text-lens-800">
-                        {score}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-3">
+                      <div className="text-[11px] text-slate-500">Match score</div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="h-7 w-7 rounded-full border-2 border-lens-500 bg-lens-50 flex items-center justify-center font-mono text-xs font-bold text-lens-800">
+                          {score}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right 1 Col: Recent Activity Feed (Blueprint §6.2 p. 64) */}

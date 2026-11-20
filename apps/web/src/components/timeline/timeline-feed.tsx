@@ -1,16 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   RotateCw,
   Inbox,
   Check,
   Circle,
+  UploadCloud,
 } from 'lucide-react';
 import { useTimeline } from '../../hooks/use-timeline';
 import { TimelineCard } from './timeline-card';
 import { Button } from '../ui/button';
+import { formatIndianDate } from '../../lib/format';
 
 interface TimelineFeedProps {
   studentId?: string;
@@ -53,88 +56,179 @@ export function TimelineFeed({
 
   const [viewMode, setViewMode] = useState<'spine' | 'all'>('spine');
 
-  // Derive the 10-stage milestone status based on real events
+  // Match real audit and lifecycle events
+  const uploadEvt = events.find((e) => String(e.action).includes('UPLOAD') || e.category === 'document');
+  const scanEvt = events.find((e) => String(e.action).includes('SCAN') || e.title.includes('Security'));
+  const ocrEvt = events.find((e) => String(e.action).includes('OCR') || String(e.action).includes('EXTRACT'));
+  const reviewEvt = events.find((e) => String(e.action).includes('REVIEW'));
+  const arithmeticEvt = events.find((e) => String(e.action).includes('CALCULATION') || e.title.includes('Arithmetic'));
+  const authorityEvt = events.find((e) => String(e.action).includes('VERIFICATION') || String(e.action).includes('AUTHORITY'));
+  const rulesEvt = events.find((e) => String(e.action).includes('RECOMMENDATION') || String(e.action).includes('RULE'));
+  const decisionEvt = events.find((e) => String(e.action).includes('AWARD') || String(e.action).includes('DECISION'));
+  const appEvt = events.find((e) => String(e.action).includes('APPLICATION'));
+
+  const hasAnyJourneyActivity = Boolean(uploadEvt || scanEvt || ocrEvt || reviewEvt || appEvt);
+
+  // Derive the 10-stage milestone status based strictly on real events (zero hardcoded mock dates/names)
   const milestones: JourneyMilestone[] = React.useMemo(() => {
-    const hasDocUploaded = events.some((e) => String(e.action).includes('UPLOAD') || e.category === 'document');
-    const hasSecurityScan = events.some((e) => String(e.action).includes('SCAN') || e.title.includes('Security'));
-    const hasOcrRead = events.some((e) => String(e.action).includes('OCR') || String(e.action).includes('EXTRACT'));
-    const hasReview = events.some((e) => String(e.action).includes('REVIEW'));
-    const hasArithmetic = events.some((e) => String(e.action).includes('CALCULATION') || e.title.includes('Arithmetic'));
-    const hasAuthority = events.some((e) => String(e.action).includes('VERIFICATION') || String(e.action).includes('AUTHORITY'));
-    const hasDecision = events.some((e) => String(e.action).includes('AWARD') || String(e.action).includes('DECISION'));
+    if (!hasAnyJourneyActivity) {
+      return [
+        {
+          id: 'upload',
+          stageName: 'Uploaded',
+          title: 'Document Intake & Hashing',
+          subtitle: 'Awaiting credential upload (marksheet or proof)',
+          actor: 'Applicant',
+          status: 'pending',
+          dateLabel: 'Not started',
+        },
+        {
+          id: 'scan',
+          stageName: 'Security scan',
+          title: 'Sandbox Antivirus Examination',
+          subtitle: 'Quarantine sandbox will scan uploaded file and stamp SHA-256 hash',
+          actor: 'System',
+          status: 'pending',
+          dateLabel: 'Pending',
+        },
+        {
+          id: 'read',
+          stageName: 'Read',
+          title: 'Spatial OCR & Layout Extraction',
+          subtitle: 'Extracts academic and income fields with bounding box confidence',
+          actor: 'OCR Engine',
+          status: 'pending',
+          dateLabel: 'Pending',
+        },
+        {
+          id: 'review',
+          stageName: 'Reviewed',
+          title: 'Officer Inspection & Discrepancy Triage',
+          subtitle: 'Human verification by scholarship review officer',
+          actor: 'Verification Officer',
+          status: 'pending',
+          dateLabel: 'Pending',
+        },
+        {
+          id: 'arithmetic',
+          stageName: 'Arithmetic check',
+          title: 'Marks Total & Aggregate Recomputation',
+          subtitle: 'Independent verification of subject marks sum and percentages',
+          actor: 'Consistency Engine',
+          status: 'pending',
+          dateLabel: 'Pending',
+        },
+        {
+          id: 'authority',
+          stageName: 'Authority check',
+          title: 'Registry Confirmation via Issuing Authority',
+          subtitle: 'No authority check initiated yet',
+          actor: 'DigiLocker / CBSE',
+          status: 'pending',
+          dateLabel: 'Pending',
+        },
+        {
+          id: 'rules',
+          stageName: 'Rule evaluation',
+          title: 'Deterministic Eligibility Evaluation',
+          subtitle: 'Rule engine evaluates merit, domicile, and income conditions',
+          actor: 'Rule Engine',
+          status: 'future',
+          dateLabel: 'Upcoming',
+        },
+        {
+          id: 'decision',
+          stageName: 'Scholarship decision',
+          title: 'Committee Selection & Quota Allocation',
+          subtitle: 'Formal selection recorded upon committee evaluation',
+          actor: 'Selection Board',
+          status: 'future',
+          dateLabel: 'Upcoming',
+        },
+        {
+          id: 'disbursement',
+          stageName: 'Award disbursement',
+          title: 'Direct Benefit Transfer (DBT)',
+          subtitle: 'Disbursement scheduled post approval',
+          actor: 'State Treasury',
+          status: 'future',
+          dateLabel: 'Future stage',
+        },
+      ];
+    }
 
     return [
       {
         id: 'upload',
         stageName: 'Uploaded',
         title: 'Document Intake & Hashing',
-        subtitle: 'Marksheet, income certificate',
-        actor: 'System',
-        status: hasDocUploaded ? 'completed' : 'current',
-        dateLabel: '12 Nov · 10:02',
+        subtitle: uploadEvt ? (uploadEvt.entityReference?.label || uploadEvt.title || 'Document uploaded') : 'Awaiting credential upload',
+        actor: uploadEvt?.actor?.name || 'Applicant',
+        status: uploadEvt ? 'completed' : 'current',
+        dateLabel: uploadEvt ? formatIndianDate(uploadEvt.timestamp) : 'Pending',
       },
       {
         id: 'scan',
         stageName: 'Security scan',
         title: 'Sandbox Antivirus Examination',
-        subtitle: 'No threats found · SHA-256 state stamped',
+        subtitle: scanEvt ? (scanEvt.description || 'No threats detected · SHA-256 stamped') : 'Quarantine security screening',
         actor: 'System',
-        status: hasSecurityScan ? 'completed' : hasDocUploaded ? 'current' : 'pending',
-        dateLabel: '12 Nov · 10:02',
+        status: scanEvt ? 'completed' : uploadEvt ? 'current' : 'pending',
+        dateLabel: scanEvt ? formatIndianDate(scanEvt.timestamp) : 'Pending',
       },
       {
         id: 'read',
         stageName: 'Read',
         title: 'Spatial OCR & Layout Extraction',
-        subtitle: '14 fields found, 2 flagged for review',
-        actor: 'System',
-        status: hasOcrRead ? 'completed' : hasSecurityScan ? 'current' : 'pending',
-        dateLabel: '12 Nov · 10:03',
+        subtitle: ocrEvt ? (ocrEvt.description || 'Spatial OCR and layout extraction completed') : 'Awaiting text and layout extraction',
+        actor: 'OCR Engine',
+        status: ocrEvt ? 'completed' : scanEvt ? 'current' : 'pending',
+        dateLabel: ocrEvt ? formatIndianDate(ocrEvt.timestamp) : 'Pending',
       },
       {
         id: 'review',
         stageName: 'Reviewed',
         title: 'Officer Inspection & Discrepancy Triage',
-        subtitle: 'Subject marks checked against ledger',
-        actor: 'Vikram Mehta',
-        status: hasReview ? 'completed' : hasOcrRead ? 'current' : 'pending',
-        dateLabel: '17 Nov · 14:22',
+        subtitle: reviewEvt ? (reviewEvt.description || 'Human verification completed') : 'Queued for officer inspection',
+        actor: reviewEvt?.actor?.name || 'Verification Officer',
+        status: reviewEvt ? 'completed' : ocrEvt ? 'current' : 'pending',
+        dateLabel: reviewEvt ? formatIndianDate(reviewEvt.timestamp) : 'Pending',
       },
       {
         id: 'arithmetic',
         stageName: 'Arithmetic check',
         title: 'Marks Total & Aggregate Recomputation',
-        subtitle: 'Recomputed zero variance',
-        actor: 'System',
-        status: hasArithmetic ? 'completed' : hasReview ? 'current' : 'pending',
-        dateLabel: '17 Nov · 14:23',
+        subtitle: arithmeticEvt ? (arithmeticEvt.description || 'Arithmetic recomputation verified') : 'Recomputes marks sum and percentage',
+        actor: 'Consistency Engine',
+        status: arithmeticEvt ? 'completed' : reviewEvt ? 'current' : 'pending',
+        dateLabel: arithmeticEvt ? formatIndianDate(arithmeticEvt.timestamp) : 'Pending',
       },
       {
         id: 'authority',
         stageName: 'Authority check',
         title: 'Registry Confirmation via CBSE Depository',
-        subtitle: 'No authority response yet', // Neutral wording (Blueprint §6.9)
-        actor: 'DigiLocker / CBSE Adapter',
-        status: hasAuthority ? 'completed' : 'current',
-        dateLabel: 'Pending',
+        subtitle: authorityEvt ? (authorityEvt.description || 'Authority confirmation received') : 'No authority response yet',
+        actor: 'DigiLocker / CBSE',
+        status: authorityEvt ? 'completed' : arithmeticEvt ? 'current' : 'pending',
+        dateLabel: authorityEvt ? formatIndianDate(authorityEvt.timestamp) : 'Pending',
       },
       {
         id: 'rules',
         stageName: 'Rule evaluation',
         title: 'Deterministic Eligibility Evaluation',
-        subtitle: '5/5 conditions evaluated',
+        subtitle: rulesEvt ? (rulesEvt.description || 'Eligibility rules evaluated') : 'Deterministic eligibility evaluation',
         actor: 'Rule Engine',
-        status: hasAuthority ? 'current' : 'future',
-        dateLabel: 'Upcoming',
+        status: rulesEvt ? 'completed' : authorityEvt ? 'current' : 'future',
+        dateLabel: rulesEvt ? formatIndianDate(rulesEvt.timestamp) : 'Upcoming',
       },
       {
         id: 'decision',
         stageName: 'Scholarship decision',
         title: 'Committee Selection & Quota Allocation',
-        subtitle: 'Expected by 5 December',
+        subtitle: decisionEvt ? (decisionEvt.description || 'Scholarship committee decision recorded') : 'Committee review & selection',
         actor: 'Selection Board',
-        status: hasDecision ? 'completed' : 'future',
-        dateLabel: 'Expected 5 Dec',
+        status: decisionEvt ? 'completed' : rulesEvt ? 'current' : 'future',
+        dateLabel: decisionEvt ? formatIndianDate(decisionEvt.timestamp) : 'Upcoming',
       },
       {
         id: 'disbursement',
@@ -146,7 +240,7 @@ export function TimelineFeed({
         dateLabel: 'Future stage',
       },
     ];
-  }, [events]);
+  }, [hasAnyJourneyActivity, uploadEvt, scanEvt, ocrEvt, reviewEvt, arithmeticEvt, authorityEvt, rulesEvt, decisionEvt]);
 
   return (
     <div className="space-y-6">
@@ -192,6 +286,27 @@ export function TimelineFeed({
       {/* VIEW 1: 10-STAGE VERTICAL SPINE (Signature Animation 12, Blueprint §6.9 p. 72) */}
       {viewMode === 'spine' && (
         <div className="bg-white border border-slate-200/90 rounded-xl p-6 shadow-cs-1">
+          {!hasAnyJourneyActivity && (
+            <div className="mb-6 p-4 rounded-xl bg-lens-50/70 border border-lens-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 rounded-lg bg-lens-100 text-lens-700 shrink-0">
+                  <UploadCloud className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-semibold text-ink-900">Awaiting your first document upload</span>
+                  <p className="text-slate-600 mt-0.5">
+                    Upload your marksheet to begin tracking your application through all 10 stages of the verification spine.
+                  </p>
+                </div>
+              </div>
+              <Link href="/documents/upload">
+                <Button size="sm" className="bg-lens-600 hover:bg-lens-700 text-white text-xs shrink-0 shadow-cs-1">
+                  Upload marksheet
+                </Button>
+              </Link>
+            </div>
+          )}
+
           <div className="relative pl-6 sm:pl-8 space-y-6">
             {/* The Continuous Vertical Spine Line */}
             <div className="absolute left-[11px] sm:left-[15px] top-3 bottom-3 w-0.5 bg-slate-200" />
