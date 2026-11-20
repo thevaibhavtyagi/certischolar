@@ -3,6 +3,7 @@
 import React from 'react';
 import { useParams } from 'next/navigation';
 import { ApplicationDecisionWorkspace } from '../../../../components/scholarships/application-decision-workspace';
+import { RoleGuard } from '../../../../components/auth/role-guard';
 
 export default function ApplicationDetailPage() {
   const params = useParams();
@@ -12,5 +13,9 @@ export default function ApplicationDetailPage() {
     return null;
   }
 
-  return <ApplicationDecisionWorkspace applicationId={id} />;
+  return (
+    <RoleGuard allowedRoles={['scholarship_officer', 'admin']}>
+      <ApplicationDecisionWorkspace applicationId={id} />
+    </RoleGuard>
+  );
 }

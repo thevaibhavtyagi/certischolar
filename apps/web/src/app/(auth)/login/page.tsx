@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, AlertCircle, Clock, Info, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../hooks/use-auth';
+import { isRouteAllowedForRole } from '../../../lib/rbac';
 
 function LoginForm() {
   const router = useRouter();
@@ -78,14 +79,15 @@ function LoginForm() {
 
     setIsLoading(true);
     try {
-      await login({
+      const res = await login({
         email: cleanEmail.toLowerCase(),
         password,
       });
 
-      const redirectUrl = searchParams.get('redirect');
-      if (redirectUrl) {
-        router.push(redirectUrl);
+      const targetUrl = searchParams.get('redirect') || searchParams.get('callbackUrl');
+      const userRole = res?.user?.role;
+      if (targetUrl && isRouteAllowedForRole(targetUrl, userRole)) {
+        router.push(targetUrl);
       } else {
         router.push('/dashboard');
       }

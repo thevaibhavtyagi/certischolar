@@ -1,3 +1,5 @@
+import { decodeJwtPayload } from './rbac';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 export class ApiError extends Error {
@@ -42,9 +44,16 @@ class ApiClient {
         if (token) {
           localStorage.setItem('cs_access_token', token);
           document.cookie = `cs_token=${token}; path=/; max-age=604800; SameSite=Lax`;
+          const payload = decodeJwtPayload(token);
+          if (payload?.role) {
+            document.cookie = `cs_role=${payload.role}; path=/; max-age=604800; SameSite=Lax`;
+          }
         } else {
           localStorage.removeItem('cs_access_token');
           document.cookie = 'cs_token=; path=/; max-age=0; SameSite=Lax';
+          document.cookie = 'cs_role=; path=/; max-age=0; SameSite=Lax';
+          document.cookie = 'cs_access_token=; path=/; max-age=0; SameSite=Lax';
+          document.cookie = 'token=; path=/; max-age=0; SameSite=Lax';
         }
       } catch {
         // ignore cookie/storage errors

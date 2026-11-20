@@ -176,7 +176,7 @@ export function CommandPalette({
             <CommandShortcut>G D</CommandShortcut>
           </CommandItem>
 
-          {(role === 'admin' || role === 'verification_officer' || role === 'scholarship_officer') && (
+          {role === 'admin' && (
             <>
               <CommandItem
                 onSelect={() => navigateTo('/admin/audit')}
@@ -196,19 +196,16 @@ export function CommandPalette({
                   <span>Operational Reports & Aggregates</span>
                 </div>
               </CommandItem>
+              <CommandItem
+                onSelect={() => navigateTo('/admin/rules')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Sliders className="h-4 w-4 text-purple-500" />
+                  <span>Scholarship Rule Engine Configuration</span>
+                </div>
+              </CommandItem>
             </>
-          )}
-
-          {role === 'admin' && (
-            <CommandItem
-              onSelect={() => navigateTo('/admin/scholarships')}
-              className="flex items-center justify-between"
-            >
-              <div className="flex items-center gap-2.5">
-                <Sliders className="h-4 w-4 text-purple-500" />
-                <span>Scholarship Rule Engine Configuration</span>
-              </div>
-            </CommandItem>
           )}
 
           <CommandItem

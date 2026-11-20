@@ -3,6 +3,7 @@
 import React from 'react';
 import { useParams } from 'next/navigation';
 import { ReviewWorkspace } from '../../../../../components/review/review-workspace';
+import { RoleGuard } from '../../../../../components/auth/role-guard';
 
 export default function DocumentReviewPage() {
   const params = useParams();
@@ -12,5 +13,9 @@ export default function DocumentReviewPage() {
     return null;
   }
 
-  return <ReviewWorkspace documentId={documentId} />;
+  return (
+    <RoleGuard allowedRoles={['verification_officer', 'admin']}>
+      <ReviewWorkspace documentId={documentId} />
+    </RoleGuard>
+  );
 }
