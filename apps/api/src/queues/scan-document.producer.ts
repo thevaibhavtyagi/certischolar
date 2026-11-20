@@ -35,9 +35,14 @@ export class ScanDocumentProducer {
       correlationId: data.correlationId,
     });
 
-    const job = await queue.add('scan-document', data, {
+    const jobPromise = queue.add('scan-document', data, {
       jobId,
     });
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Queue operation timed out')), 8000)
+    );
+
+    const job = await Promise.race([jobPromise, timeoutPromise]);
 
     return job;
   }

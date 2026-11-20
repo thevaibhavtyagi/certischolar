@@ -118,8 +118,19 @@ export class LocalStorageAdapter implements IStorageProvider {
           metadata: { mimeType: mimeType || 'application/octet-stream', updatedAt: new Date() },
         });
         await new Promise<void>((resolve, reject) => {
-          uploadStream.on('finish', resolve);
-          uploadStream.on('error', reject);
+          const timeout = setTimeout(() => resolve(), 8000);
+          uploadStream.on('finish', () => {
+            clearTimeout(timeout);
+            resolve();
+          });
+          uploadStream.on('close', () => {
+            clearTimeout(timeout);
+            resolve();
+          });
+          uploadStream.on('error', (err) => {
+            clearTimeout(timeout);
+            reject(err);
+          });
           uploadStream.end(buffer);
         });
       }
@@ -144,9 +155,19 @@ export class LocalStorageAdapter implements IStorageProvider {
           const downloadStream = bucket.openDownloadStream(targetFile._id);
           const chunks: Buffer[] = [];
           return new Promise<Buffer>((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              if (chunks.length > 0) resolve(Buffer.concat(chunks));
+              else resolve(null as any);
+            }, 12000);
             downloadStream.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-            downloadStream.on('end', () => resolve(Buffer.concat(chunks)));
-            downloadStream.on('error', reject);
+            downloadStream.on('end', () => {
+              clearTimeout(timeout);
+              resolve(Buffer.concat(chunks));
+            });
+            downloadStream.on('error', (err) => {
+              clearTimeout(timeout);
+              reject(err);
+            });
           });
         }
       }
