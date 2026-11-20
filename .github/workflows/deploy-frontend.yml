@@ -29,8 +29,8 @@ jobs:
 
       - name: Override commit author for Vercel Hobby Free Tier
         run: |
-          git config user.name "Meetr"
-          git config user.email "meetrandhawa2885@gmail.com"
+          git config user.name "Parmeet Kaur"
+          git config user.email "parmeet.kaur2024@lpu.in"
           git commit --amend --no-edit --reset-author
 
       - name: Deploy to Vercel
