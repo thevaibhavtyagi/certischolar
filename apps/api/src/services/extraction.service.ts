@@ -20,7 +20,7 @@ export class ExtractionService {
   ): Promise<ExtractedFieldsResponse> {
     const document = await this.resolveAndAuthorizeDocument(documentIdentifier, userId, userRole);
 
-    const extractionResult: IExtractionResult | null = await ExtractionResultModel.findOne({
+    let extractionResult: IExtractionResult | null = await ExtractionResultModel.findOne({
       documentId: document._id,
     });
 
@@ -39,9 +39,30 @@ export class ExtractionService {
       ]);
 
       if (recoverableStatuses.has(document.status)) {
-        inlinePipelineService.processDocumentEndToEnd(document as any).catch(() => {});
+        try {
+          await inlinePipelineService.processDocumentEndToEnd(document as any);
+          extractionResult = await ExtractionResultModel.findOne({
+            documentId: document._id,
+          });
+        } catch (pipeErr) {
+          const msg = pipeErr instanceof Error ? pipeErr.message : String(pipeErr);
+          if (msg === 'PIPELINE_ALREADY_RUNNING') {
+            throw AppError.badRequest(
+              'Document field extraction is currently in progress',
+              'EXTRACTION_IN_PROGRESS'
+            );
+          }
+          if (msg.includes('FILE_NOT_FOUND') || msg.includes('Storage file not found')) {
+            throw AppError.notFound(
+              'Document file is missing from storage and could not be extracted. Please delete and re-upload this document.',
+              'EXTRACTION_FILE_MISSING'
+            );
+          }
+        }
       }
+    }
 
+    if (!extractionResult) {
       if (document.status === DocumentStatus.EXTRACTING) {
         throw AppError.badRequest(
           'Document field extraction is currently in progress',

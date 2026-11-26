@@ -113,243 +113,27 @@ async function seed() {
     }
   }
 
-  // Seed verified documents, M4 extractions, M6 academic calculations and M7 verifications for Aarav Sharma
-  const studentUser = await usersCollection.findOne({ email: 'student@certischolar.com' });
-  if (studentUser) {
-    const studentId = studentUser._id;
-    const documentsCollection = db.collection('documents');
-    const extractionsCollection = db.collection('extractionresults');
-    const academicCalcsCollection = db.collection('academiccalculations');
-    const verificationsCollection = db.collection('verificationresults');
-
-    // 1. Marksheet Document
-    let marksheetDoc: any = await documentsCollection.findOne({
-      owner: studentId,
-      detectedCategory: 'academic_marksheet',
-    });
-    if (!marksheetDoc) {
-      const docInsert = await documentsCollection.insertOne({
-        owner: studentId,
-        publicId: 'seed_marksheet_aarav_sharma',
-        originalFilename: 'CBSE_Class_XII_Marksheet_Aarav_Sharma.pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: 245000,
-        storageKey: 'storage/documents/seed_marksheet.pdf',
-        storageProvider: 'local',
-        documentType: 'marksheet',
-        detectedCategory: 'academic_marksheet',
-        extractionProfileId: 'profile_marksheet_standard_v1',
-        status: 'extracted',
-        checksum: 'e34df3cb6126f52bcdb7d5bfcbf8818f455750e42278e8c10d476a56e44878f2',
-        scanResult: { result: 'clean', scannedAt: new Date(), provider: 'mock-scanner' },
-        description: 'CBSE Class XII Qualifying Marksheet (Physics, Chemistry, Math)',
-        processingHistory: [
-          { status: 'UPLOADED', timestamp: new Date(), actor: 'student', details: 'Document uploaded' },
-          { status: 'SCANNED', timestamp: new Date(), actor: 'system', details: 'Antivirus scan passed' },
-          { status: 'OCR_COMPLETED', timestamp: new Date(), actor: 'system', details: 'Spatial OCR completed' },
-          { status: 'CLASSIFIED', timestamp: new Date(), actor: 'system', details: 'Classified as academic_marksheet' },
-          { status: 'EXTRACTED', timestamp: new Date(), actor: 'system', details: 'Extraction profile applied' },
-        ],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      marksheetDoc = { _id: docInsert.insertedId } as any;
-    }
-
-    // Marksheet Extraction & Calculation
-    await extractionsCollection.updateOne(
-      { documentId: marksheetDoc._id },
-      {
-        $set: {
-          documentId: marksheetDoc._id,
-          profileId: 'profile_marksheet_standard_v1',
-          extractedAt: new Date(),
-          status: 'completed',
-          fields: [
-            { fieldName: 'student_name', value: 'Aarav Sharma', confidence: 0.98, isReviewed: true },
-            { fieldName: 'roll_number', value: 'CBSE-2024-884920', confidence: 0.99, isReviewed: true },
-            { fieldName: 'institution_name', value: 'Delhi Public School R.K. Puram', confidence: 0.95 },
-            { fieldName: 'percentage', value: '84.5', confidence: 0.99, isReviewed: true },
-            { fieldName: 'marks_percentage', value: '84.5', confidence: 0.99, isReviewed: true },
-            { fieldName: 'total_marks_obtained', value: '422.5', confidence: 0.99 },
-            { fieldName: 'maximum_marks', value: '500', confidence: 0.99 },
-          ],
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    await academicCalcsCollection.updateOne(
-      { studentId },
-      {
-        $set: {
-          studentId,
-          documentId: marksheetDoc._id,
-          publicDocumentId: 'seed_marksheet_aarav_sharma',
-          subjectMarks: [
-            { subjectName: 'Mathematics', maximumMarks: 100, obtainedMarks: 88, gradePoint: 9.0, credits: 4 },
-            { subjectName: 'Physics', maximumMarks: 100, obtainedMarks: 85, gradePoint: 9.0, credits: 4 },
-            { subjectName: 'Chemistry', maximumMarks: 100, obtainedMarks: 82, gradePoint: 8.5, credits: 4 },
-            { subjectName: 'English Core', maximumMarks: 100, obtainedMarks: 84, gradePoint: 8.5, credits: 3 },
-            { subjectName: 'Computer Science', maximumMarks: 100, obtainedMarks: 83.5, gradePoint: 8.5, credits: 4 },
-          ],
-          calculatedValues: {
-            totalMarksObtained: 422.5,
-            totalMaximumMarks: 500,
-            calculatedPercentage: 84.5,
-            declaredPercentage: 84.5,
-            sgpa: 8.71,
-            cgpa: 8.71,
-            isPassed: true,
-          },
-          discrepancyFlags: [],
-          overallStatus: 'passed',
-          calculatedAt: new Date(),
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    // 2. Income Certificate Document
-    let incomeDoc: any = await documentsCollection.findOne({
-      owner: studentId,
-      detectedCategory: 'income_certificate',
-    });
-    if (!incomeDoc) {
-      const docInsert = await documentsCollection.insertOne({
-        owner: studentId,
-        publicId: 'seed_income_cert_aarav_sharma',
-        originalFilename: 'Tahsildar_Income_Certificate_Aarav_Sharma.pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: 182000,
-        storageKey: 'storage/documents/seed_income.pdf',
-        storageProvider: 'local',
-        documentType: 'income_certificate',
-        detectedCategory: 'income_certificate',
-        extractionProfileId: 'profile_income_certificate_v1',
-        status: 'extracted',
-        checksum: '42fa91215b9360917d808cd95e9951c1208341d71af671b0a8d9cb6599a5660c',
-        scanResult: { result: 'clean', scannedAt: new Date(), provider: 'mock-scanner' },
-        description: 'Official Tahsildar Annual Family Income Certificate',
-        processingHistory: [
-          { status: 'UPLOADED', timestamp: new Date(), actor: 'student', details: 'Document uploaded' },
-          { status: 'SCANNED', timestamp: new Date(), actor: 'system', details: 'Antivirus scan passed' },
-          { status: 'EXTRACTED', timestamp: new Date(), actor: 'system', details: 'Extraction profile applied' },
-        ],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      incomeDoc = { _id: docInsert.insertedId } as any;
-    }
-
-    await extractionsCollection.updateOne(
-      { documentId: incomeDoc._id },
-      {
-        $set: {
-          documentId: incomeDoc._id,
-          profileId: 'profile_income_certificate_v1',
-          extractedAt: new Date(),
-          status: 'completed',
-          fields: [
-            { fieldName: 'beneficiary_name', value: 'Aarav Sharma', confidence: 0.98 },
-            { fieldName: 'annual_income', value: '120000', confidence: 0.99, isReviewed: true },
-            { fieldName: 'annualincome', value: '120000', confidence: 0.99 },
-            { fieldName: 'issuing_officer', value: 'Tahsildar, Central Delhi', confidence: 0.96 },
-            { fieldName: 'certificate_number', value: 'REV-DEL-2024-99120', confidence: 0.99 },
-          ],
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    await verificationsCollection.updateOne(
-      { documentId: incomeDoc._id },
-      {
-        $set: {
-          documentId: incomeDoc._id,
-          targetAuthority: 'State Revenue Department Tahsildar Registry',
-          status: 'VERIFIED',
-          authenticityConfirmed: true,
-          confidenceScore: 1.0,
-          verifiedAt: new Date(),
-          auditLogId: 'audit_seed_inc_001',
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    // 3. Identity Document (Aadhaar)
-    let identityDoc: any = await documentsCollection.findOne({
-      owner: studentId,
-      detectedCategory: 'identity_document',
-    });
-    if (!identityDoc) {
-      const docInsert = await documentsCollection.insertOne({
-        owner: studentId,
-        publicId: 'seed_identity_aarav_sharma',
-        originalFilename: 'UIDAI_Aadhaar_Card_Aarav_Sharma.pdf',
-        mimeType: 'application/pdf',
-        fileSizeBytes: 154000,
-        storageKey: 'storage/documents/seed_identity.pdf',
-        storageProvider: 'local',
-        documentType: 'identity',
-        detectedCategory: 'identity_document',
-        extractionProfileId: 'profile_identity_aadhaar_v1',
-        status: 'extracted',
-        checksum: '5d5bbd265f0391f08e7b8b32228690d2547e39d7d6163931490b7f8a9a3d3c48',
-        scanResult: { result: 'clean', scannedAt: new Date(), provider: 'mock-scanner' },
-        description: 'Government Identity Proof - UIDAI Aadhaar',
-        processingHistory: [
-          { status: 'UPLOADED', timestamp: new Date(), actor: 'student', details: 'Document uploaded' },
-          { status: 'SCANNED', timestamp: new Date(), actor: 'system', details: 'Antivirus scan passed' },
-          { status: 'EXTRACTED', timestamp: new Date(), actor: 'system', details: 'Extraction profile applied' },
-        ],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      identityDoc = { _id: docInsert.insertedId } as any;
-    }
-
-    await extractionsCollection.updateOne(
-      { documentId: identityDoc._id },
-      {
-        $set: {
-          documentId: identityDoc._id,
-          profileId: 'profile_identity_aadhaar_v1',
-          extractedAt: new Date(),
-          status: 'completed',
-          fields: [
-            { fieldName: 'full_name', value: 'Aarav Sharma', confidence: 0.99 },
-            { fieldName: 'aadhaar_number', value: 'XXXX-XXXX-9182', confidence: 0.99 },
-          ],
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    await verificationsCollection.updateOne(
-      { documentId: identityDoc._id },
-      {
-        $set: {
-          documentId: identityDoc._id,
-          targetAuthority: 'DigiLocker NAD (National Academic Depository)',
-          status: 'VERIFIED',
-          authenticityConfirmed: true,
-          confidenceScore: 1.0,
-          verifiedAt: new Date(),
-          auditLogId: 'audit_seed_id_001',
-          updatedAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-
-    console.log('[Seed] Seeded verified student credentials for Aarav Sharma (84.5% Marks, ₹1,20,000 Income, Verified Identity)');
+  // Clean up any legacy seeded documents so only real user-uploaded documents exist
+  const seedPublicIds = [
+    'seed_marksheet_aarav_sharma',
+    'seed_income_cert_aarav_sharma',
+    'seed_identity_aarav_sharma',
+  ];
+  const existingSeedDocs = await documentsCollection
+    .find({ publicId: { $in: seedPublicIds } })
+    .project({ _id: 1 })
+    .toArray();
+  if (existingSeedDocs.length > 0) {
+    const seedDocIds = existingSeedDocs.map((d) => d._id);
+    await Promise.all([
+      documentsCollection.deleteMany({ _id: { $in: seedDocIds } }),
+      db.collection('extractionresults').deleteMany({ documentId: { $in: seedDocIds } }),
+      db.collection('ocrresults').deleteMany({ documentId: { $in: seedDocIds } }),
+      db.collection('classificationresults').deleteMany({ documentId: { $in: seedDocIds } }),
+      db.collection('academiccalculations').deleteMany({ documentId: { $in: seedDocIds } }),
+      db.collection('verificationresults').deleteMany({ documentId: { $in: seedDocIds } }),
+    ]);
+    console.log(`[Seed] Removed ${seedDocIds.length} legacy seeded document(s).`);
   }
 
   const scholarshipsCollection = db.collection('scholarships');

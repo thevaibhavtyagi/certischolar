@@ -4,11 +4,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import type { IStorageProvider } from './storage.interface.js';
 import { env } from '../../config/env.js';
-import {
-  getSeedMarksheetPdf,
-  getSeedIncomeCertPdf,
-  getSeedIdentityPdf,
-} from './seed-documents.js';
+import { logger } from '../../config/logger.js';
 
 
 export class LocalStorageAdapter implements IStorageProvider {
@@ -109,37 +105,67 @@ export class LocalStorageAdapter implements IStorageProvider {
     return primaryPath;
   }
 
+  private normalizeGridFsKeys(key: string): { normalizedKey: string; strippedKey: string } {
+    const normalizedKey = key.replace(/\\/g, '/').replace(/^\/+/, '');
+    const strippedKey = normalizedKey.replace(/^storage\/+/, '');
+    return { normalizedKey, strippedKey };
+  }
+
   private async syncToGridFS(key: string, buffer: Buffer, mimeType?: string): Promise<void> {
+    if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+      if (env.NODE_ENV === 'production') {
+        throw new Error('MongoDB connection is not ready for durable GridFS storage');
+      }
+      return;
+    }
+
+    try {
+      const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'app_storage' });
+      const { normalizedKey, strippedKey } = this.normalizeGridFsKeys(key);
+      const existing = await bucket.find({ filename: { $in: [key, normalizedKey, strippedKey] } }).toArray();
+      for (const file of existing) {
+        await bucket.delete(file._id).catch(() => {});
+      }
+      const uploadStream = bucket.openUploadStream(strippedKey, {
+        metadata: { mimeType: mimeType || 'application/octet-stream', updatedAt: new Date() },
+      });
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error(`GridFS upload timed out for key: ${strippedKey}`));
+        }, 30000);
+        uploadStream.on('finish', () => {
+          clearTimeout(timeout);
+          resolve();
+        });
+        uploadStream.on('error', (err) => {
+          clearTimeout(timeout);
+          reject(err);
+        });
+        uploadStream.end(buffer);
+      });
+    } catch (err) {
+      logger.error('Worker failed to sync file to MongoDB GridFS', {
+        key,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      if (env.NODE_ENV === 'production') {
+        throw err;
+      }
+    }
+  }
+
+  private async deleteFromGridFS(key: string): Promise<void> {
     try {
       if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
         const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'app_storage' });
-        const strippedKey = key.replace(/^[/\\]+/, '').replace(/^storage[/\\]+/, '');
-        const existing = await bucket.find({ filename: { $in: [key, strippedKey] } }).toArray();
-        for (const file of existing) {
+        const { normalizedKey, strippedKey } = this.normalizeGridFsKeys(key);
+        const files = await bucket.find({ filename: { $in: [key, normalizedKey, strippedKey] } }).toArray();
+        for (const file of files) {
           await bucket.delete(file._id).catch(() => {});
         }
-        const uploadStream = bucket.openUploadStream(strippedKey, {
-          metadata: { mimeType: mimeType || 'application/octet-stream', updatedAt: new Date() },
-        });
-        await new Promise<void>((resolve, reject) => {
-          const timeout = setTimeout(() => resolve(), 8000);
-          uploadStream.on('finish', () => {
-            clearTimeout(timeout);
-            resolve();
-          });
-          uploadStream.on('close', () => {
-            clearTimeout(timeout);
-            resolve();
-          });
-          uploadStream.on('error', (err) => {
-            clearTimeout(timeout);
-            reject(err);
-          });
-          uploadStream.end(buffer);
-        });
       }
     } catch {
-      // Non-fatal
+      // Non-fatal cleanup
     }
   }
 
@@ -147,9 +173,9 @@ export class LocalStorageAdapter implements IStorageProvider {
     try {
       if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
         const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'app_storage' });
-        const strippedKey = key.replace(/^[/\\]+/, '').replace(/^storage[/\\]+/, '');
+        const { normalizedKey, strippedKey } = this.normalizeGridFsKeys(key);
         const files = await bucket
-          .find({ filename: { $in: [key, strippedKey] } })
+          .find({ filename: { $in: [key, normalizedKey, strippedKey] } })
           .sort({ uploadDate: -1 })
           .limit(1)
           .toArray();
@@ -160,9 +186,8 @@ export class LocalStorageAdapter implements IStorageProvider {
           const chunks: Buffer[] = [];
           return new Promise<Buffer>((resolve, reject) => {
             const timeout = setTimeout(() => {
-              if (chunks.length > 0) resolve(Buffer.concat(chunks));
-              else resolve(null as any);
-            }, 12000);
+              reject(new Error(`GridFS download timed out for key: ${strippedKey}`));
+            }, 30000);
             downloadStream.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
             downloadStream.on('end', () => {
               clearTimeout(timeout);
@@ -175,8 +200,11 @@ export class LocalStorageAdapter implements IStorageProvider {
           });
         }
       }
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      logger.warn('Worker failed to fetch file from MongoDB GridFS', {
+        key,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
     return null;
   }
@@ -204,24 +232,6 @@ export class LocalStorageAdapter implements IStorageProvider {
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       await fs.promises.writeFile(fullPath, gridFsBuffer).catch(() => {});
       return gridFsBuffer;
-    }
-
-    // Genuine fallback for official demo/seed documents
-    const normalizedKey = key.toLowerCase();
-    if (normalizedKey.includes('seed_marksheet')) {
-      const seedBuffer = getSeedMarksheetPdf();
-      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
-      return seedBuffer;
-    }
-    if (normalizedKey.includes('seed_income')) {
-      const seedBuffer = getSeedIncomeCertPdf();
-      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
-      return seedBuffer;
-    }
-    if (normalizedKey.includes('seed_identity')) {
-      const seedBuffer = getSeedIdentityPdf();
-      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
-      return seedBuffer;
     }
 
     throw new Error(`Storage file not found: ${key}`);
@@ -254,9 +264,15 @@ export class LocalStorageAdapter implements IStorageProvider {
       }
     }
 
-    if (movedBuffer) {
-      await this.syncToGridFS(destKey, movedBuffer);
+    if (!movedBuffer) {
+      if (await this.exists(destKey)) {
+        return;
+      }
+      throw new Error(`Storage file not found during move: ${sourceKey}`);
     }
+
+    await this.syncToGridFS(destKey, movedBuffer);
+    await this.deleteFromGridFS(sourceKey);
   }
 
   async delete(key: string): Promise<void> {
@@ -265,18 +281,7 @@ export class LocalStorageAdapter implements IStorageProvider {
       await fs.promises.unlink(fullPath).catch(() => {});
     }
 
-    try {
-      if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
-        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'app_storage' });
-        const strippedKey = key.replace(/^[/\\]+/, '').replace(/^storage[/\\]+/, '');
-        const files = await bucket.find({ filename: { $in: [key, strippedKey] } }).toArray();
-        for (const file of files) {
-          await bucket.delete(file._id).catch(() => {});
-        }
-      }
-    } catch {
-      // Non-fatal
-    }
+    await this.deleteFromGridFS(key);
   }
 
   async exists(key: string): Promise<boolean> {
@@ -286,8 +291,8 @@ export class LocalStorageAdapter implements IStorageProvider {
     try {
       if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
         const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'app_storage' });
-        const strippedKey = key.replace(/^[/\\]+/, '').replace(/^storage[/\\]+/, '');
-        const count = await bucket.find({ filename: { $in: [key, strippedKey] } }).count();
+        const { normalizedKey, strippedKey } = this.normalizeGridFsKeys(key);
+        const count = await bucket.find({ filename: { $in: [key, normalizedKey, strippedKey] } }).count();
         return count > 0;
       }
     } catch {

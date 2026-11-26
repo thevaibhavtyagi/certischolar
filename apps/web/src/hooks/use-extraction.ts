@@ -9,9 +9,29 @@ export function useExtractedFields(documentId: string, enabled = true) {
     enabled: Boolean(documentId) && enabled,
     staleTime: 5000,
     refetchInterval: (query) => {
-      if (query.state.data && query.state.data.fields && query.state.data.fields.length > 0) return false;
-      return 2000;
+      if (query.state.data) return false;
+      if (query.state.status === 'error') {
+        const msg = query.state.error?.message?.toLowerCase() || '';
+        const isTransient =
+          msg.includes('in progress') ||
+          msg.includes('not yet reached') ||
+          msg.includes('extraction_in_progress') ||
+          msg.includes('extraction_not_started');
+        return isTransient ? 2500 : false;
+      }
+      return 2500;
     },
-    retry: 2,
+    retry: (failureCount, error) => {
+      const msg = error?.message?.toLowerCase() || '';
+      if (
+        msg.includes('not found') ||
+        msg.includes('missing from storage') ||
+        msg.includes('not available') ||
+        msg.includes('forbidden')
+      ) {
+        return false;
+      }
+      return failureCount < 2;
+    },
   });
 }

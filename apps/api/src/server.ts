@@ -1,9 +1,45 @@
+import mongoose from 'mongoose';
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { connectRedis, disconnectRedis } from './config/redis.js';
+
+async function cleanupLegacySeedDocuments(): Promise<void> {
+  if (env.NODE_ENV === 'test' || mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+    return;
+  }
+  try {
+    const db = mongoose.connection.db;
+    const seedPublicIds = [
+      'seed_marksheet_aarav_sharma',
+      'seed_income_cert_aarav_sharma',
+      'seed_identity_aarav_sharma',
+    ];
+    const docs = await db
+      .collection('documents')
+      .find({ publicId: { $in: seedPublicIds } })
+      .project({ _id: 1 })
+      .toArray();
+    if (docs.length > 0) {
+      const ids = docs.map((d) => d._id);
+      await Promise.all([
+        db.collection('documents').deleteMany({ _id: { $in: ids } }),
+        db.collection('extractionresults').deleteMany({ documentId: { $in: ids } }),
+        db.collection('ocrresults').deleteMany({ documentId: { $in: ids } }),
+        db.collection('classificationresults').deleteMany({ documentId: { $in: ids } }),
+        db.collection('academiccalculations').deleteMany({ documentId: { $in: ids } }),
+        db.collection('verificationresults').deleteMany({ documentId: { $in: ids } }),
+      ]);
+      logger.info(`Cleaned up ${ids.length} legacy seeded document(s) from database.`);
+    }
+  } catch (err) {
+    logger.warn('Legacy seed document cleanup skipped:', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
 
 let server: Server | null = null;
 
@@ -16,6 +52,7 @@ async function startServer(): Promise<void> {
 
     // 1. Connect to MongoDB
     await connectDatabase();
+    await cleanupLegacySeedDocuments();
 
     // 2. Connect to Redis (optional/graceful in dev if not yet spun up)
     try {
