@@ -368,17 +368,17 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
   const previewImgUrl = rawStorageUrl
     ? (() => {
         try {
+          const isAbsolute = /^https?:\/\//i.test(rawStorageUrl);
           const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
           const urlObj = new URL(rawStorageUrl, origin);
           urlObj.searchParams.set('renderImage', 'true');
           urlObj.searchParams.set('page', String(currentPage));
-          return `${urlObj.pathname}${urlObj.search}`;
+          return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
         } catch {
           let cleaned = rawStorageUrl.replace(/([?&])renderImage=[^&]*/g, '').replace(/([?&])page=[^&]*/g, '');
           cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
           const sep = cleaned.includes('?') ? '&' : '?';
-          const full = `${cleaned}${sep}renderImage=true&page=${currentPage}`;
-          return full.includes('/api/v1/') ? full.substring(full.indexOf('/api/v1/')) : full;
+          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
         }
       })()
     : null;

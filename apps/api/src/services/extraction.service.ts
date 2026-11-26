@@ -7,6 +7,7 @@ import {
 import { DocumentModel } from '../models/document.model.js';
 import { ExtractionResultModel, type IExtractionResult } from '../models/extraction-result.model.js';
 import { AppError } from '../utils/app-error.js';
+import { inlinePipelineService } from './inline-pipeline.service.js';
 
 export class ExtractionService {
   /**
@@ -24,6 +25,23 @@ export class ExtractionService {
     });
 
     if (!extractionResult) {
+      // Self-heal stalled/pending documents when details are opened
+      const recoverableStatuses = new Set<string>([
+        DocumentStatus.QUARANTINED,
+        DocumentStatus.SCANNING,
+        DocumentStatus.READY_FOR_OCR,
+        DocumentStatus.OCR_PROCESSING,
+        DocumentStatus.OCR_COMPLETE,
+        DocumentStatus.CLASSIFYING,
+        DocumentStatus.CLASSIFIED,
+        DocumentStatus.EXTRACTING,
+        DocumentStatus.OCR_FAILED,
+      ]);
+
+      if (recoverableStatuses.has(document.status)) {
+        inlinePipelineService.processDocumentEndToEnd(document as any).catch(() => {});
+      }
+
       if (document.status === DocumentStatus.EXTRACTING) {
         throw AppError.badRequest(
           'Document field extraction is currently in progress',
@@ -31,6 +49,8 @@ export class ExtractionService {
         );
       }
       if (
+        document.status === DocumentStatus.QUARANTINED ||
+        document.status === DocumentStatus.SCANNING ||
         document.status === DocumentStatus.CLASSIFYING ||
         document.status === DocumentStatus.CLASSIFIED ||
         document.status === DocumentStatus.OCR_COMPLETE ||

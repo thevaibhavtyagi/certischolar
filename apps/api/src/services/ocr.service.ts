@@ -12,6 +12,7 @@ import { OcrResultModel } from '../models/ocr-result.model.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 import { getRedisClient } from '../config/redis.js';
+import { inlinePipelineService } from './inline-pipeline.service.js';
 
 let readyForOcrQueueInstance: Queue | null = null;
 
@@ -60,7 +61,8 @@ export class OcrService {
   }
 
   /**
-   * Re-enqueues OCR processing for a document
+   * Re-enqueues OCR processing for a document, with automatic quarantine recovery
+   * and direct inline OCR -> Classification -> Extraction execution.
    */
   async retryOcr(
     documentIdentifier: string,
@@ -69,45 +71,74 @@ export class OcrService {
   ): Promise<OcrRetryResponse> {
     const document = await this.resolveAndAuthorizeDocument(documentIdentifier, userId, userRole);
 
-    if (!document.storageKey) {
-      throw AppError.badRequest('Document does not have a permanent storage location', 'MISSING_STORAGE_KEY');
+    if (!document.storageKey && !document.quarantineKey) {
+      throw AppError.badRequest('Document does not have a storage location', 'MISSING_STORAGE_KEY');
     }
 
-    // Update status to READY_FOR_OCR
-    document.status = DocumentStatus.READY_FOR_OCR;
-    document.processingHistory.push({
-      status: DocumentStatus.READY_FOR_OCR,
-      timestamp: new Date(),
-      actor: userId,
-      details: 'Manual OCR retry triggered',
-    });
-    await document.save();
+    // Run end-to-end inline recovery + OCR + Classification + Extraction directly
+    // so both students and reviewers get immediate results even if the worker is asleep.
+    try {
+      const result = await inlinePipelineService.processDocumentEndToEnd(document);
+      logger.info(
+        `Inline OCR/Classification/Extraction completed for document ${document.publicId} by user ${userId}: status=${result.status}`
+      );
+      return {
+        documentId: document.publicId,
+        status: result.status,
+        message: 'Document successfully processed through OCR, classification, and field extraction',
+      };
+    } catch (inlineErr) {
+      const errMsg = (inlineErr as Error).message;
+      if (errMsg === 'PIPELINE_ALREADY_RUNNING') {
+        return {
+          documentId: document.publicId,
+          status: document.status,
+          message: 'Document processing is already in progress',
+        };
+      }
 
-    const m1ToM2Payload: M1ToM2Payload = {
-      version: '1.0',
-      documentId: document._id.toString(),
-      storageKey: document.storageKey,
-      requestedType: document.documentType,
-      mimeType: document.mimeType,
-      checksum: document.checksum,
-      originalFilename: document.originalFilename,
-      uploadedBy: document.owner.toString(),
-      uploadedAt: new Date().toISOString(),
-    };
+      logger.warn(`Inline pipeline fallback failed for ${document.publicId}, attempting BullMQ queue: ${errMsg}`);
 
-    const queue = getReadyForOcrQueue();
-    await queue.add('ready-for-ocr', m1ToM2Payload, {
-      jobId: `ocr-retry-${document._id}-${Date.now()}`,
-      removeOnComplete: true,
-    });
+      if (!document.storageKey) {
+        throw AppError.badRequest('Document does not have a permanent storage location', 'MISSING_STORAGE_KEY');
+      }
 
-    logger.info(`Re-enqueued OCR processing job for document ${document.publicId} by user ${userId}`);
+      // Update status to READY_FOR_OCR and enqueue via BullMQ as secondary fallback
+      document.status = DocumentStatus.READY_FOR_OCR;
+      document.processingHistory.push({
+        status: DocumentStatus.READY_FOR_OCR,
+        timestamp: new Date(),
+        actor: userId,
+        details: 'Manual OCR retry triggered',
+      });
+      await document.save();
 
-    return {
-      documentId: document.publicId,
-      status: DocumentStatus.READY_FOR_OCR,
-      message: 'Document successfully re-enqueued for OCR text extraction',
-    };
+      const m1ToM2Payload: M1ToM2Payload = {
+        version: '1.0',
+        documentId: document._id.toString(),
+        storageKey: document.storageKey,
+        requestedType: document.documentType,
+        mimeType: document.mimeType,
+        checksum: document.checksum,
+        originalFilename: document.originalFilename,
+        uploadedBy: document.owner.toString(),
+        uploadedAt: new Date().toISOString(),
+      };
+
+      const queue = getReadyForOcrQueue();
+      await queue.add('ready-for-ocr', m1ToM2Payload, {
+        jobId: `ocr-retry-${document._id}-${Date.now()}`,
+        removeOnComplete: true,
+      });
+
+      logger.info(`Re-enqueued OCR processing job for document ${document.publicId} by user ${userId}`);
+
+      return {
+        documentId: document.publicId,
+        status: DocumentStatus.READY_FOR_OCR,
+        message: 'Document successfully re-enqueued for OCR text extraction',
+      };
+    }
   }
 
   private async resolveAndAuthorizeDocument(

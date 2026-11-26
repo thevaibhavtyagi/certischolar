@@ -18,7 +18,16 @@ export function getRedisClient(): Redis {
     };
 
     if (env.REDIS_URL) {
-      redisClient = new Redis(env.REDIS_URL, redisOptions);
+      try {
+        const parsed = new URL(env.REDIS_URL);
+        redisClient = new Redis(env.REDIS_URL, {
+          ...redisOptions,
+          connectTimeout: 8000,
+          tls: parsed.protocol === 'rediss:' ? { servername: parsed.hostname } : undefined,
+        });
+      } catch {
+        redisClient = new Redis(env.REDIS_URL, redisOptions);
+      }
     } else {
       redisClient = new Redis({
         ...redisOptions,

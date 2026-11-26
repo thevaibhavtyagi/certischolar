@@ -24,6 +24,7 @@ import { scanDocumentProducer } from '../queues/scan-document.producer.js';
 import { computeChecksum, generatePublicId, sanitizeFilename } from '../utils/crypto.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
+import { inlinePipelineService } from './inline-pipeline.service.js';
 
 export function mapToDocumentResponse(doc: IDocument & { _id: unknown }): DocumentResponse {
   const anyDoc = doc as any;
@@ -302,6 +303,12 @@ export class DocumentService {
             metadata: { storageKey: destKey },
             correlationId,
           });
+
+          // Kick off inline OCR -> Classification -> Extraction asynchronously so the document
+          // completes end-to-end processing even if Redis/Worker is unavailable
+          inlinePipelineService.processDocumentEndToEnd(document, correlationId).catch((pipeErr) => {
+            logger.warn(`Background inline pipeline error for ${publicId}: ${(pipeErr as Error).message}`);
+          });
         } else {
           document.status = DocumentStatus.SCAN_INFECTED;
           document.scanResult = {
@@ -404,20 +411,17 @@ export class DocumentService {
       DocumentModel.countDocuments(filter),
     ]);
 
-    // Self-healing: if any documents are stuck in QUARANTINED for > 15s, automatically re-enqueue
+    // Self-healing: if any documents are stuck in QUARANTINED / SCANNING / READY_FOR_OCR for > 20s,
+    // automatically advance them through the inline pipeline so students & reviewers never wait forever
     for (const doc of documents) {
       if (
-        doc.status === DocumentStatus.QUARANTINED &&
+        (doc.status === DocumentStatus.QUARANTINED ||
+          doc.status === DocumentStatus.SCANNING ||
+          doc.status === DocumentStatus.READY_FOR_OCR) &&
         doc.createdAt &&
-        Date.now() - new Date(doc.createdAt).getTime() > 15000
+        Date.now() - new Date(doc.createdAt).getTime() > 20000
       ) {
-        scanDocumentProducer
-          .enqueueScanJob({
-            documentId: doc.publicId,
-            quarantineKey: doc.quarantineKey || `quarantine/${doc.publicId}/${doc.sanitizedFilename}`,
-            filename: doc.sanitizedFilename || doc.originalFilename,
-          })
-          .catch(() => {});
+        inlinePipelineService.processDocumentEndToEnd(doc as unknown as DocumentDocument).catch(() => {});
       }
     }
 
