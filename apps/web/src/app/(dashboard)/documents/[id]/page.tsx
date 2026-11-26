@@ -14,6 +14,8 @@ import {
   Upload,
   RefreshCw,
   Lock,
+  ExternalLink,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocument } from '../../../../hooks/use-documents';
@@ -66,10 +68,7 @@ export default function DocumentDetailPage() {
     documentService
       .requestAccess(documentId, 'view')
       .then((res: any) => {
-        let rawUrl = res.url || res.accessUrl || null;
-        if (rawUrl && typeof rawUrl === 'string' && rawUrl.includes('/api/v1/')) {
-          rawUrl = rawUrl.substring(rawUrl.indexOf('/api/v1/'));
-        }
+        const rawUrl = res.url || res.accessUrl || null;
         setPreviewUrl(rawUrl);
       })
       .catch(() => {
@@ -150,6 +149,9 @@ export default function DocumentDetailPage() {
   }
 
   const fields = extraction?.fields || [];
+  const isPdf =
+    document.mimeType === 'application/pdf' ||
+    Boolean(document.originalFilename && document.originalFilename.toLowerCase().endsWith('.pdf'));
 
   return (
     <div className="space-y-6">
@@ -248,9 +250,34 @@ export default function DocumentDetailPage() {
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
           {/* Canvas Toolbar */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 text-xs text-slate-600">
-            <div className="flex items-center gap-1.5 font-medium">
-              <FileText className="h-4 w-4 text-slate-400" />
-              <span>Document Canvas</span>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 font-medium">
+                <FileText className="h-4 w-4 text-slate-400" />
+                <span>Document Canvas</span>
+              </div>
+              {previewUrl && (
+                <div className="flex items-center gap-1.5 ml-2">
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-lens-700 hover:text-lens-800 bg-lens-50 hover:bg-lens-100 px-2 py-0.5 rounded transition-colors"
+                    title="Open original document in new tab"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>View original</span>
+                  </a>
+                  <a
+                    href={`${previewUrl}${previewUrl.includes('?') ? '&' : '?'}download=true`}
+                    download={document.originalFilename}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded transition-colors"
+                    title="Download original file"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>Download</span>
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-1">
@@ -298,6 +325,17 @@ export default function DocumentDetailPage() {
               <div className="text-center p-8 text-slate-400 space-y-2">
                 <FileText className="h-12 w-12 mx-auto text-slate-300" />
                 <p className="text-xs">Visual preview not available for this file type.</p>
+              </div>
+            ) : isPdf ? (
+              <div
+                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center', width: '100%' }}
+                className="transition-transform duration-150 relative bg-white shadow-md rounded-xs w-full h-[600px]"
+              >
+                <iframe
+                  src={previewUrl}
+                  title={document.originalFilename}
+                  className="w-full h-full border-0 rounded-xs"
+                />
               </div>
             ) : (
               <div

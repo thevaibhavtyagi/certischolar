@@ -236,6 +236,7 @@ export function DocumentList() {
       await deleteMutation.mutateAsync(documentToDelete.id);
       toast.success('Document deleted successfully');
       setDocumentToDelete(null);
+      refetch();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to delete document');
     }

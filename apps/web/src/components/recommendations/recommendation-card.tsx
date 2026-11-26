@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import type {
   ScholarshipRecommendationItem,
   RecommendationCategory,
@@ -258,13 +259,13 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
 
           {/* Primary Action Button */}
           {recommendationCategory === 'ALREADY_APPLIED' ? (
-            <a
+            <Link
               href="/applications"
               className="flex-1 rounded-lg bg-emerald-50 border border-emerald-200 py-2 px-3 text-center text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 flex items-center justify-center gap-1 shadow-2xs"
             >
               <span>Track Application Status</span>
               <span>&rarr;</span>
-            </a>
+            </Link>
           ) : safeNextAction.actionType === 'APPLY_NOW' ? (
             <button
               type="button"

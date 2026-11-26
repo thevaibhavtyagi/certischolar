@@ -14,8 +14,9 @@ function getRedisConnectionOptions(): ConnectionOptions {
         port: Number(parsed.port) || 6379,
         username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
         password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
-        tls: parsed.protocol === 'rediss:' ? {} : undefined,
+        tls: parsed.protocol === 'rediss:' ? { servername: parsed.hostname } : undefined,
         maxRetriesPerRequest: null,
+        connectTimeout: 8000,
       };
     } catch {
       // Fallback if URL parsing fails

@@ -1,9 +1,11 @@
+import path from 'node:path';
 import {
   AuditAction,
   DocumentStatus,
   NotificationType,
   NotificationPriority,
   UserRole,
+  ScanResult,
   type DocumentAccessResponse,
   type DocumentListResponse,
   type DocumentQueryInput,
@@ -15,6 +17,7 @@ import { OcrResultModel } from '../models/ocr-result.model.js';
 import type { UserDocument } from '../models/user.model.js';
 import { fileValidationService } from './file-validation.service.js';
 import { storageService } from './storage.service.js';
+import { scannerService } from './scanner.service.js';
 import { auditService } from './audit.service.js';
 import { notificationService } from './notification.service.js';
 import { scanDocumentProducer } from '../queues/scan-document.producer.js';
@@ -115,14 +118,38 @@ export class DocumentService {
     const existingDoc = await DocumentModel.findOne({
       owner: user._id,
       checksum,
-      status: { $ne: DocumentStatus.DELETED },
+      status: {
+        $nin: [
+          'deleted',
+          'DELETED',
+          DocumentStatus.DELETED,
+          DocumentStatus.REJECTED,
+          DocumentStatus.SCAN_FAILED,
+        ],
+      },
     });
 
     if (existingDoc) {
-      throw AppError.conflict(
-        'An identical document has already been uploaded by your account',
-        'DUPLICATE_DOCUMENT'
-      );
+      // If a previous upload attempt was left in quarantine or incomplete scanning, clean it up and allow re-upload
+      if (
+        existingDoc.status === DocumentStatus.QUARANTINED ||
+        existingDoc.status === DocumentStatus.UPLOADED ||
+        (existingDoc.status === DocumentStatus.SCANNING &&
+          Date.now() - new Date(existingDoc.createdAt).getTime() > 30000)
+      ) {
+        logger.warn(
+          `Cleaning up stale/abandoned document ${existingDoc.publicId} (status: ${existingDoc.status}) before accepting fresh upload.`
+        );
+        await DocumentModel.deleteOne({ _id: existingDoc._id }).catch(() => {});
+        if (existingDoc.quarantineKey) {
+          await storageService.deleteFile(existingDoc.quarantineKey).catch(() => {});
+        }
+      } else {
+        throw AppError.conflict(
+          'An identical document has already been uploaded by your account',
+          'DUPLICATE_DOCUMENT'
+        );
+      }
     }
 
     // 4. Sanitize filename
@@ -167,7 +194,7 @@ export class DocumentService {
 
     await document.save();
 
-    // 7. Enqueue scan job via BullMQ
+    // 7. Enqueue scan job via BullMQ (with automatic inline fallback if Redis queue is unavailable)
     try {
       await scanDocumentProducer.enqueueScanJob({
         documentId: publicId,
@@ -186,14 +213,83 @@ export class DocumentService {
         correlationId,
       });
     } catch (queueErr) {
-      logger.error('CRITICAL: Failed to enqueue BullMQ scan job. Document will remain QUARANTINED.', {
+      logger.warn('BullMQ scan queue dispatch unavailable or timed out. Executing inline security scan fallback.', {
         documentId: publicId,
         error: (queueErr as Error).message,
       });
-      throw AppError.internal(
-        'Document was uploaded and quarantined but could not be queued for security scanning. Please retry the upload.',
-        'QUEUE_DISPATCH_FAILED'
-      );
+
+      try {
+        const scanRes = await scannerService.scan(file.buffer, sanitizedFilename);
+        if (scanRes.clean) {
+          const ext = path.extname(sanitizedFilename) || '.bin';
+          const destKey = `documents/${user._id}/${publicId}${ext}`;
+          await storageService.moveToStorage(quarantineKey, destKey);
+
+          document.scanResult = {
+            result: ScanResult.CLEAN,
+            scannedAt: scanRes.scannedAt,
+            provider: scanRes.provider,
+          };
+          document.storageKey = destKey;
+          document.quarantineKey = undefined;
+          document.status = DocumentStatus.READY_FOR_OCR;
+          document.processingHistory.push({
+            status: DocumentStatus.SCAN_CLEAN,
+            timestamp: new Date(),
+            actor: 'system',
+            details: { provider: scanRes.provider, fallback: true },
+          });
+          document.processingHistory.push({
+            status: DocumentStatus.STORED,
+            timestamp: new Date(),
+            actor: 'system',
+            details: { storageKey: destKey, fallback: true },
+          });
+          document.processingHistory.push({
+            status: DocumentStatus.READY_FOR_OCR,
+            timestamp: new Date(),
+            actor: 'system',
+            details: { fallback: true },
+          });
+          await document.save();
+
+          await auditService.createEntry({
+            action: AuditAction.DOCUMENT_SCAN_COMPLETED,
+            actor: null,
+            actorRole: 'system',
+            resourceType: 'document',
+            resourceId: publicId,
+            metadata: { provider: scanRes.provider, result: ScanResult.CLEAN },
+            correlationId,
+          });
+          await auditService.createEntry({
+            action: AuditAction.DOCUMENT_STORED,
+            actor: null,
+            actorRole: 'system',
+            resourceType: 'document',
+            resourceId: publicId,
+            metadata: { storageKey: destKey },
+            correlationId,
+          });
+        } else {
+          document.status = DocumentStatus.SCAN_INFECTED;
+          document.scanResult = {
+            result: ScanResult.INFECTED,
+            scannedAt: scanRes.scannedAt,
+            provider: scanRes.provider,
+            virusName: scanRes.virusName,
+          };
+          await document.save();
+        }
+      } catch (inlineErr) {
+        // Roll back immediately so we never leave a broken zombie record
+        await DocumentModel.deleteOne({ _id: document._id }).catch(() => {});
+        await storageService.deleteFile(quarantineKey).catch(() => {});
+        throw AppError.internal(
+          'Document intake processing encountered an error. Please retry the upload.',
+          'INTAKE_FAILED'
+        );
+      }
     }
 
     // 8. Create audit entry for upload
@@ -440,6 +536,23 @@ export class DocumentService {
 
     await document.save();
 
+    // Mark ALL records with this checksum for this owner as DELETED to ensure re-upload is always permitted
+    if (document.checksum) {
+      await DocumentModel.updateMany(
+        {
+          owner: user._id,
+          checksum: document.checksum,
+          status: { $ne: DocumentStatus.DELETED },
+        },
+        {
+          $set: {
+            status: DocumentStatus.DELETED,
+            updatedAt: new Date(),
+          },
+        }
+      ).catch(() => {});
+    }
+
     await auditService.createEntry({
       action: AuditAction.DOCUMENT_DELETED,
       actor: user._id,
@@ -460,7 +573,7 @@ export class DocumentService {
         { publicId: documentId },
         ...(documentId.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: documentId }] : []),
       ],
-      status: { $ne: DocumentStatus.DELETED },
+      status: { $nin: ['deleted', 'DELETED', DocumentStatus.DELETED] },
     });
 
     if (!document) {

@@ -44,6 +44,8 @@ temp/
 dump.rdb
 *.rdb
 *.aof
+data/
+week5_report_text.txt
 
 # 6. Windows & Pre-compiled Binaries (e.g. Local Redis Binaries)
 *.exe

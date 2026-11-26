@@ -5,6 +5,11 @@ import type { IStorageProvider } from './storage.interface.js';
 import { env } from '../../config/env.js';
 import { generateSignedUrl } from '../../utils/crypto.js';
 import { AppError } from '../../utils/app-error.js';
+import {
+  getSeedMarksheetPdf,
+  getSeedIncomeCertPdf,
+  getSeedIdentityPdf,
+} from './seed-documents.js';
 
 
 export class LocalStorageAdapter implements IStorageProvider {
@@ -200,6 +205,24 @@ export class LocalStorageAdapter implements IStorageProvider {
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       await fs.promises.writeFile(fullPath, gridFsBuffer).catch(() => {});
       return gridFsBuffer;
+    }
+
+    // Genuine fallback for official demo/seed documents
+    const normalizedKey = key.toLowerCase();
+    if (normalizedKey.includes('seed_marksheet')) {
+      const seedBuffer = getSeedMarksheetPdf();
+      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
+      return seedBuffer;
+    }
+    if (normalizedKey.includes('seed_income')) {
+      const seedBuffer = getSeedIncomeCertPdf();
+      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
+      return seedBuffer;
+    }
+    if (normalizedKey.includes('seed_identity')) {
+      const seedBuffer = getSeedIdentityPdf();
+      await this.upload(key, seedBuffer, 'application/pdf').catch(() => {});
+      return seedBuffer;
     }
 
     throw AppError.notFound(`Storage file not found: ${key}`, 'FILE_NOT_FOUND');
