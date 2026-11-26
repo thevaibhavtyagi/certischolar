@@ -24,6 +24,7 @@ import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 import { scanDocumentProducer } from '../queues/scan-document.producer.js';
 import { computeChecksum } from '../utils/crypto.js';
+import { inlinePipelineService } from './inline-pipeline.service.js';
 
 export class ReviewService {
   /**
@@ -194,12 +195,39 @@ export class ReviewService {
     const owner = await User.findById(document.owner).select('email firstName lastName');
 
     // Fetch related outputs in parallel
-    const [ocrResult, classificationResult, extractionResult, reviewRecords] = await Promise.all([
+    let [ocrResult, classificationResult, extractionResult, reviewRecords] = await Promise.all([
       OcrResultModel.findOne({ documentId: document._id }),
       ClassificationResultModel.findOne({ documentId: document._id }),
       ExtractionResultModel.findOne({ documentId: document._id }),
       ReviewRecordModel.find({ documentId: document._id }).sort({ reviewedAt: -1 }),
     ]);
+
+    // Self-heal if extraction is missing or used the old dummy fallback ("Document: <filename>")
+    const isDummyOcr =
+      ocrResult?.provider === 'node-pdf-text-fallback' &&
+      (ocrResult.average_confidence ?? 0) <= 0.3 &&
+      (ocrResult.full_text || '').startsWith('Document: ');
+    const hasNoFields = !extractionResult || (extractionResult.fields?.length ?? 0) === 0;
+
+    if ((!extractionResult || (isDummyOcr && hasNoFields)) && (document.storageKey || document.quarantineKey)) {
+      const priorStatus = document.status;
+      try {
+        await inlinePipelineService.processDocumentEndToEnd(document, correlationId);
+        if (priorStatus === DocumentStatus.REVIEW_IN_PROGRESS && document.status !== priorStatus) {
+          document.status = priorStatus;
+          await document.save();
+        }
+        [ocrResult, classificationResult, extractionResult] = await Promise.all([
+          OcrResultModel.findOne({ documentId: document._id }),
+          ClassificationResultModel.findOne({ documentId: document._id }),
+          ExtractionResultModel.findOne({ documentId: document._id }),
+        ]);
+      } catch (healErr) {
+        logger.warn(
+          `Review dossier inline self-heal skipped for ${document.publicId}: ${(healErr as Error).message}`
+        );
+      }
+    }
 
     // Signed access URL for original document preview
     let storageUrl = '';

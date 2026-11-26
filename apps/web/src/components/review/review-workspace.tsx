@@ -20,6 +20,7 @@ import {
   FileText,
   Clock,
   Save,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -364,7 +365,14 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
   };
 
   // Signed access URL for real raster preview
+  const [previewImgError, setPreviewImgError] = useState<boolean>(false);
   const rawStorageUrl = doc?.storageUrl || null;
+  const isPdf = Boolean(doc?.originalFilename?.toLowerCase().endsWith('.pdf'));
+
+  useEffect(() => {
+    setPreviewImgError(false);
+  }, [documentId, currentPage, rawStorageUrl]);
+
   const previewImgUrl = rawStorageUrl
     ? (() => {
         try {
@@ -584,14 +592,20 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 >
                   {/* Thumbnail Container */}
                   <div className="aspect-[3/4] w-full rounded bg-white overflow-hidden border border-slate-100 flex items-center justify-center relative">
-                    {previewImgUrl ? (
+                    {previewImgUrl && !previewImgError ? (
                       <img
                         src={previewImgUrl}
                         alt={`Page ${pageNum}`}
+                        onError={() => setPreviewImgError(true)}
                         className="w-full h-full object-contain pointer-events-none"
                       />
                     ) : (
-                      <FileText className="h-8 w-8 text-slate-300" />
+                      <div className="flex flex-col items-center justify-center gap-1 text-slate-400">
+                        <FileText className="h-7 w-7 text-lens-600/80" />
+                        <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500">
+                          {isPdf ? 'PDF' : 'DOC'}
+                        </span>
+                      </div>
                     )}
 
                     {/* Attention Flag Dot */}
@@ -632,14 +646,21 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 transform: `scale(${zoom}) rotate(${rotation}deg)`,
               }}
             >
-              {/* The Actual Rendered Document Image */}
-              {previewImgUrl ? (
+              {/* The Actual Rendered Document Image (or native PDF iframe fallback) */}
+              {previewImgUrl && !previewImgError ? (
                 <img
                   ref={imageRef}
                   src={previewImgUrl}
                   alt={doc.originalFilename}
                   onLoad={updateTetherPoints}
+                  onError={() => setPreviewImgError(true)}
                   className="max-h-[82vh] w-auto max-w-none object-contain rounded-md shadow-2xl block border border-slate-300 bg-white pointer-events-auto select-none"
+                />
+              ) : rawStorageUrl && isPdf ? (
+                <iframe
+                  src={rawStorageUrl}
+                  title={doc.originalFilename}
+                  className="w-[780px] max-w-[75vw] h-[80vh] rounded-md shadow-2xl border border-slate-300 bg-white"
                 />
               ) : (
                 <div className="h-[700px] w-[500px] bg-white rounded-md shadow-xl flex items-center justify-center text-slate-400">
@@ -787,6 +808,19 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
               >
                 Change type
               </button>
+
+              {rawStorageUrl && (
+                <a
+                  href={rawStorageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-lens-700 hover:text-lens-800 hover:bg-lens-50 px-2.5 py-1 rounded transition-colors font-medium"
+                  title="Open raw document in new tab"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open raw</span>
+                </a>
+              )}
             </div>
 
             {/* Sovereign View Audit Notice (Blueprint Page 75) */}

@@ -59,6 +59,63 @@ function extractLinesFromPdfStream(streamContent: string): string[] {
   return lines;
 }
 
+function decodeAscii85(input: string): Buffer | null {
+  let s = input.trim();
+  if (s.startsWith('<~')) s = s.slice(2);
+  const endIdx = s.indexOf('~>');
+  if (endIdx !== -1) {
+    s = s.slice(0, endIdx);
+  } else {
+    return null;
+  }
+
+  const out: number[] = [];
+  let group: number[] = [];
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    // Skip whitespace
+    if (ch <= 32) continue;
+
+    if (ch === 122) {
+      // 'z' represents 4 zero bytes (only valid at group boundary)
+      if (group.length !== 0) return null;
+      out.push(0, 0, 0, 0);
+      continue;
+    }
+
+    if (ch < 33 || ch > 117) {
+      return null;
+    }
+
+    group.push(ch - 33);
+    if (group.length === 5) {
+      let val = 0;
+      for (let j = 0; j < 5; j++) {
+        val = val * 85 + group[j]!;
+      }
+      out.push((val >>> 24) & 0xff, (val >>> 16) & 0xff, (val >>> 8) & 0xff, val & 0xff);
+      group = [];
+    }
+  }
+
+  if (group.length > 0) {
+    if (group.length === 1) return null;
+    const count = group.length;
+    while (group.length < 5) group.push(84); // pad with 'u' (84)
+    let val = 0;
+    for (let j = 0; j < 5; j++) {
+      val = val * 85 + group[j]!;
+    }
+    const bytes = [(val >>> 24) & 0xff, (val >>> 16) & 0xff, (val >>> 8) & 0xff, val & 0xff];
+    for (let j = 0; j < count - 1; j++) {
+      out.push(bytes[j]!);
+    }
+  }
+
+  return Buffer.from(out);
+}
+
 /**
  * Pure-Node fallback PDF text extractor used when the Python OCR microservice
  * is sleeping or unreachable on Render free tier.
@@ -70,19 +127,27 @@ export function extractTextFromPdfBuffer(buffer: Buffer): {
   const rawLatin1 = buffer.toString('latin1');
   const collectedLines: string[] = [];
 
-  // Scan stream...endstream blocks (both uncompressed and FlateDecode compressed)
-  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  // Scan stream...endstream blocks (uncompressed, FlateDecode, or ASCII85Decode + FlateDecode)
+  const streamRegex = /stream\r?\n([\s\S]*?)(?:\r?\n)?endstream/g;
   let streamMatch: RegExpExecArray | null;
   while ((streamMatch = streamRegex.exec(rawLatin1)) !== null) {
     const streamBody = streamMatch[1];
     if (!streamBody) continue;
 
-    const streamBuf = Buffer.from(streamBody, 'latin1');
+    let candidateBuf = Buffer.from(streamBody, 'latin1');
+    // ReportLab and many PDF generators wrap FlateDecode streams in ASCII85 (~> terminated)
+    if (streamBody.trimEnd().endsWith('~>')) {
+      const a85 = decodeAscii85(streamBody);
+      if (a85) {
+        candidateBuf = a85;
+      }
+    }
+
     let decodedText = '';
     try {
-      decodedText = zlib.inflateSync(streamBuf).toString('latin1');
+      decodedText = zlib.inflateSync(candidateBuf).toString('latin1');
     } catch {
-      decodedText = streamBody;
+      decodedText = candidateBuf.toString('latin1');
     }
 
     const lines = extractLinesFromPdfStream(decodedText);
@@ -191,10 +256,14 @@ export class InlinePipelineService {
         await document.save();
       }
 
-      // 1. M2: OCR (reuse existing OcrResultModel if already persisted, otherwise run OCR)
+      // 1. M2: OCR (reuse existing OcrResultModel if already persisted with real text, otherwise run OCR)
       let ocrResult: IOcrResult | null = await OcrResultModel.findOne({ documentId: document._id });
+      const isDummyFallbackOcr =
+        ocrResult?.provider === 'node-pdf-text-fallback' &&
+        (ocrResult.average_confidence ?? 0) <= 0.3 &&
+        (ocrResult.full_text || '').startsWith('Document: ');
 
-      if (!ocrResult || !ocrResult.full_text?.trim()) {
+      if (!ocrResult || !ocrResult.full_text?.trim() || isDummyFallbackOcr) {
         const startedAt = Date.now();
         document.status = DocumentStatus.OCR_PROCESSING;
         await document.save();
