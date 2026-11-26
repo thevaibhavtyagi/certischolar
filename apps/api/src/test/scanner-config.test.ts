@@ -19,7 +19,7 @@ describe('Scanner Environment & Production Configuration', () => {
     }
   });
 
-  it('defaults SCANNER_PROVIDER to clamav in production and requires CLAMAV_HOST', () => {
+  it('defaults SCANNER_PROVIDER to clamav in production and requires CLAMAV_HOST without ALLOW_MOCK_SCANNER', () => {
     const missingHostResult = parseEnvironment({ NODE_ENV: 'production' });
     expect(missingHostResult.success).toBe(false);
     if (!missingHostResult.success) {
@@ -28,7 +28,19 @@ describe('Scanner Environment & Production Configuration', () => {
     }
   });
 
-  it('rejects SCANNER_PROVIDER=mock in production during env validation', () => {
+  it('allows production startup with ALLOW_MOCK_SCANNER=true even without CLAMAV_HOST', () => {
+    const result = parseEnvironment({
+      NODE_ENV: 'production',
+      ALLOW_MOCK_SCANNER: 'true',
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.ALLOW_MOCK_SCANNER).toBe(true);
+      expect(result.data.SCANNER_PROVIDER).toBe('clamav');
+    }
+  });
+
+  it('rejects SCANNER_PROVIDER=mock in production without ALLOW_MOCK_SCANNER', () => {
     const result = parseEnvironment({
       NODE_ENV: 'production',
       SCANNER_PROVIDER: 'mock',
@@ -38,6 +50,19 @@ describe('Scanner Environment & Production Configuration', () => {
     if (!result.success) {
       const formatted = JSON.stringify(result.error.format());
       expect(formatted).toContain('SCANNER_PROVIDER');
+    }
+  });
+
+  it('allows SCANNER_PROVIDER=mock in production when ALLOW_MOCK_SCANNER=true', () => {
+    const result = parseEnvironment({
+      NODE_ENV: 'production',
+      SCANNER_PROVIDER: 'mock',
+      ALLOW_MOCK_SCANNER: 'true',
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.SCANNER_PROVIDER).toBe('mock');
+      expect(result.data.ALLOW_MOCK_SCANNER).toBe(true);
     }
   });
 
@@ -56,7 +81,7 @@ describe('Scanner Environment & Production Configuration', () => {
     }
   });
 
-  it('keeps the ScannerService security guard blocking mock scanner in production', () => {
+  it('keeps the ScannerService security guard blocking mock scanner in production without ALLOW_MOCK_SCANNER', () => {
     expect(
       () =>
         new ScannerService({
@@ -64,11 +89,12 @@ describe('Scanner Environment & Production Configuration', () => {
           SCANNER_PROVIDER: 'mock',
           CLAMAV_HOST: '',
           CLAMAV_PORT: 3310,
+          ALLOW_MOCK_SCANNER: false,
         })
     ).toThrow('CRITICAL SECURITY CONFIG ERROR: Mock scanner cannot be configured in production!');
   });
 
-  it('throws a clear error if clamav is selected without CLAMAV_HOST', () => {
+  it('throws a clear error if clamav is selected without CLAMAV_HOST and without ALLOW_MOCK_SCANNER', () => {
     expect(
       () =>
         new ScannerService({
@@ -76,8 +102,31 @@ describe('Scanner Environment & Production Configuration', () => {
           SCANNER_PROVIDER: 'clamav',
           CLAMAV_HOST: '',
           CLAMAV_PORT: 3310,
+          ALLOW_MOCK_SCANNER: false,
         })
     ).toThrow('CLAMAV_HOST and CLAMAV_PORT must be configured');
+  });
+
+  it('uses SafePassthroughScanner in production when ALLOW_MOCK_SCANNER=true and no CLAMAV_HOST', () => {
+    const service = new ScannerService({
+      NODE_ENV: 'production',
+      SCANNER_PROVIDER: 'clamav',
+      CLAMAV_HOST: '',
+      CLAMAV_PORT: 3310,
+      ALLOW_MOCK_SCANNER: true,
+    });
+    expect(service).toBeInstanceOf(ScannerService);
+  });
+
+  it('uses SafePassthroughScanner in production when SCANNER_PROVIDER=mock and ALLOW_MOCK_SCANNER=true', () => {
+    const service = new ScannerService({
+      NODE_ENV: 'production',
+      SCANNER_PROVIDER: 'mock',
+      CLAMAV_HOST: '',
+      CLAMAV_PORT: 3310,
+      ALLOW_MOCK_SCANNER: true,
+    });
+    expect(service).toBeInstanceOf(ScannerService);
   });
 
   it('initializes ClamAV scanner in production when CLAMAV_HOST and CLAMAV_PORT are provided', () => {

@@ -33,6 +33,14 @@ const rawEnvSchema = z.object({
   SCANNER_PROVIDER: z.enum(['mock', 'clamav']).optional(),
   CLAMAV_HOST: z.string().trim().optional(),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+  /**
+   * ALLOW_MOCK_SCANNER=true is a production escape hatch for when no ClamAV
+   * daemon is available.  When set, the API uses an inline signature-based
+   * passthrough scanner (same SafePassthroughScanner as the worker) instead of
+   * a real ClamAV connection.  It still detects EICAR test files so it is NOT
+   * a no-op.  CLAMAV_HOST is NOT required when this flag is true.
+   */
+  ALLOW_MOCK_SCANNER: z.coerce.boolean().default(false),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().positive().default(12),
   UPLOAD_MAX_SIZE_MB: z.coerce.number().int().positive().default(10),
@@ -45,23 +53,29 @@ const rawEnvSchema = z.object({
 
 export const envSchema = rawEnvSchema.transform((data, ctx) => {
   const isProd = data.NODE_ENV === 'production';
+  const allowMockScanner = data.ALLOW_MOCK_SCANNER;
   const scannerProvider = data.SCANNER_PROVIDER ?? (isProd ? 'clamav' : 'mock');
   const clamavHost = data.CLAMAV_HOST || (isProd ? '' : 'localhost');
 
-  if (isProd && scannerProvider === 'mock') {
+  // mock is prohibited in production UNLESS ALLOW_MOCK_SCANNER=true is explicitly set
+  // (the SafePassthroughScanner still checks EICAR signatures so it is NOT a full bypass)
+  if (isProd && scannerProvider === 'mock' && !allowMockScanner) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['SCANNER_PROVIDER'],
-      message: 'SCANNER_PROVIDER="mock" is prohibited in production. Set SCANNER_PROVIDER="clamav".',
+      message:
+        'SCANNER_PROVIDER="mock" is prohibited in production. Set SCANNER_PROVIDER="clamav" or set ALLOW_MOCK_SCANNER="true" to use the inline signature scanner.',
     });
   }
 
-  if (isProd && scannerProvider === 'clamav' && !clamavHost) {
+  // CLAMAV_HOST is only required when actually trying to connect to a real ClamAV daemon.
+  // When ALLOW_MOCK_SCANNER=true the runtime falls back to SafePassthroughScanner, so no host needed.
+  if (isProd && scannerProvider === 'clamav' && !clamavHost && !allowMockScanner) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['CLAMAV_HOST'],
       message:
-        'CLAMAV_HOST is required in production when using ClamAV scanner (set CLAMAV_HOST and CLAMAV_PORT).',
+        'CLAMAV_HOST is required in production when using ClamAV scanner and ALLOW_MOCK_SCANNER is not set (configure CLAMAV_HOST and CLAMAV_PORT, or set ALLOW_MOCK_SCANNER=true to use the inline signature scanner).',
     });
   }
 
