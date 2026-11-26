@@ -4,16 +4,28 @@ import { ClamAVScannerAdapter } from '../adapters/scanner/clamav-scanner.adapter
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 
+export interface ScannerConfig {
+  NODE_ENV: 'development' | 'test' | 'production';
+  SCANNER_PROVIDER: 'mock' | 'clamav';
+  CLAMAV_HOST: string;
+  CLAMAV_PORT: number;
+}
+
 export class ScannerService {
   private static instance: ScannerService;
   private readonly provider: IScannerProvider;
 
-  private constructor() {
-    if (env.SCANNER_PROVIDER === 'clamav') {
-      logger.info('Initializing ClamAV scanner adapter...');
-      this.provider = new ClamAVScannerAdapter(env.CLAMAV_HOST, env.CLAMAV_PORT);
+  constructor(config: ScannerConfig = env) {
+    if (config.SCANNER_PROVIDER === 'clamav') {
+      if (!config.CLAMAV_HOST || !config.CLAMAV_PORT) {
+        throw new Error(
+          'CRITICAL SCANNER CONFIG ERROR: CLAMAV_HOST and CLAMAV_PORT must be configured when SCANNER_PROVIDER="clamav".'
+        );
+      }
+      logger.info(`Initializing ClamAV scanner adapter (${config.CLAMAV_HOST}:${config.CLAMAV_PORT})...`);
+      this.provider = new ClamAVScannerAdapter(config.CLAMAV_HOST, config.CLAMAV_PORT);
     } else {
-      if (env.NODE_ENV === 'production') {
+      if (config.NODE_ENV === 'production') {
         throw new Error('CRITICAL SECURITY CONFIG ERROR: Mock scanner cannot be configured in production!');
       }
       logger.info('Initializing Mock scanner adapter for non-production environment...');

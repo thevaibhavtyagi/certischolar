@@ -6,7 +6,7 @@ import { z } from 'zod';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 
-const envSchema = z.object({
+const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGO_URI: z
     .string()
@@ -30,8 +30,8 @@ const envSchema = z.object({
   STORAGE_S3_REGION: z.string().optional().default(''),
   STORAGE_S3_ACCESS_KEY: z.string().optional().default(''),
   STORAGE_S3_SECRET_KEY: z.string().optional().default(''),
-  SCANNER_PROVIDER: z.enum(['mock', 'clamav']).default('mock'),
-  CLAMAV_HOST: z.string().default('localhost'),
+  SCANNER_PROVIDER: z.enum(['mock', 'clamav']).optional(),
+  CLAMAV_HOST: z.string().trim().optional(),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().positive().default(12),
@@ -43,8 +43,41 @@ const envSchema = z.object({
   OCR_SERVICE_URL: z.string().default('http://localhost:8000'),
 });
 
+export const envSchema = rawEnvSchema.transform((data, ctx) => {
+  const isProd = data.NODE_ENV === 'production';
+  const scannerProvider = data.SCANNER_PROVIDER ?? (isProd ? 'clamav' : 'mock');
+  const clamavHost = data.CLAMAV_HOST || (isProd ? '' : 'localhost');
+
+  if (isProd && scannerProvider === 'mock') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['SCANNER_PROVIDER'],
+      message: 'SCANNER_PROVIDER="mock" is prohibited in production. Set SCANNER_PROVIDER="clamav".',
+    });
+  }
+
+  if (isProd && scannerProvider === 'clamav' && !clamavHost) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['CLAMAV_HOST'],
+      message:
+        'CLAMAV_HOST is required in production when using ClamAV scanner (set CLAMAV_HOST and CLAMAV_PORT).',
+    });
+  }
+
+  return {
+    ...data,
+    SCANNER_PROVIDER: scannerProvider as 'mock' | 'clamav',
+    CLAMAV_HOST: clamavHost,
+  };
+});
+
+export function parseEnvironment(source: Record<string, string | undefined> = process.env) {
+  return envSchema.safeParse(source);
+}
+
 const parseEnv = () => {
-  const result = envSchema.safeParse(process.env);
+  const result = parseEnvironment(process.env);
   if (!result.success) {
     console.error('❌ Invalid environment variables configuration:');
     console.error(JSON.stringify(result.error.format(), null, 2));
