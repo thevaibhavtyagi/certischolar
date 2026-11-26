@@ -31,8 +31,12 @@ export class StorageService {
   }
 
   async moveToStorage(quarantineKey: string, storageKey: string): Promise<void> {
-    const qKey = quarantineKey.startsWith('quarantine/') ? quarantineKey : `quarantine/${quarantineKey}`;
-    const sKey = storageKey.startsWith('documents/') ? storageKey : `documents/${storageKey}`;
+    // Normalise – never double-prefix
+    const qKey = quarantineKey.startsWith('quarantine/')
+      ? quarantineKey
+      : `quarantine/${quarantineKey}`;
+    // storageKey passed in is already `documents/<userId>/<publicId>.ext` – do NOT add another prefix
+    const sKey = storageKey;
     await this.provider.move(qKey, sKey);
   }
 
