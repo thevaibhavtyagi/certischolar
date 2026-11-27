@@ -19,7 +19,7 @@ export function AccessDeniedView({
 }: AccessDeniedViewProps) {
   const { user, logout } = useAuth();
 
-  const activeRole = userRole || user?.role;
+  const activeRole = user?.role || userRole;
 
   const getRoleLabel = (role?: string | null) => {
     switch (role?.toLowerCase()) {

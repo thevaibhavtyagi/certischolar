@@ -64,6 +64,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, [initAuth]);
 
+  // Keep auth state synchronized if user logs in/out or switches accounts in another tab
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'certischolar_access_token' || e.key === 'accessToken' || e.key === null) {
+        const storedToken = apiClient.getAccessToken();
+        if (!storedToken) {
+          setUser(null);
+          setToken(null);
+        } else if (storedToken !== token) {
+          initAuth();
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [token, initAuth]);
+
   const login = async (data: LoginPayload): Promise<AuthResponse> => {
     setIsLoading(true);
     try {
