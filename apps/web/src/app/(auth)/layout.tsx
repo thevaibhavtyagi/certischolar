@@ -12,7 +12,7 @@ export default function AuthRouteLayout({
       {/* Mobile / Tablet Slim Brand Header (< 1024px — Blueprint p. 60 item 1) */}
       <header className="lg:hidden bg-ink-900 text-white px-6 py-4 flex items-center justify-between select-none">
         <Link href="/" className="inline-flex items-center gap-2.5">
-          <ScanFrameMark size={24} frameColor="#FFFFFF" dotColor="#6FD0D8" ringColor="#6FD0D8" />
+          <ScanFrameMark size={24} frameColor="#FFFFFF" dotColor="#E27335" ringColor="#EA8B54" />
           <span className="font-serif font-medium text-[20px] tracking-tight text-white">CertiScholar</span>
         </Link>
         <span className="text-[12px] text-[#AEBBD0]">Every decision, traceable.</span>
@@ -23,7 +23,7 @@ export default function AuthRouteLayout({
         {/* Top Brand Lockup */}
         <div className="relative z-10">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <ScanFrameMark size={28} frameColor="#FFFFFF" dotColor="#6FD0D8" ringColor="#6FD0D8" />
+            <ScanFrameMark size={28} frameColor="#FFFFFF" dotColor="#E27335" ringColor="#EA8B54" />
             <span className="font-serif font-medium text-[22px] tracking-tight text-white group-hover:text-slate-100 transition-colors">
               CertiScholar
             </span>
