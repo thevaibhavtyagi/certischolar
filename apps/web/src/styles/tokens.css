@@ -22,12 +22,12 @@
   --slate-50: 244 246 249;  /* #F4F6F9 - App canvas (page background) */
 
   /* --- Lens: Action, machine reading, evidence boxes, focus --- */
-  --lens-700: 11 100 112;   /* #0B6470 - Link hover, active action, chip text */
-  --lens-600: 14 124 134;   /* #0E7C86 - Primary button, primary links, focus ring */
-  --lens-500: 18 160 171;   /* #12A0AB - Bounding boxes, scan charts */
-  --lens-300: 111 208 216;  /* #6FD0D8 - On ink, scan beam, highlight */
-  --lens-100: 221 242 244;  /* #DDF2F4 - Machine chip bg */
-  --lens-50: 238 249 250;   /* #EEF9FA - Active row tint, light lens highlight */
+  --lens-700: 204 99 40;    /* #CC6328 - Link hover, active action, chip text */
+  --lens-600: 226 115 53;   /* #E27335 - Primary button, primary links, focus ring */
+  --lens-500: 234 139 84;   /* #EA8B54 - Bounding boxes, scan charts */
+  --lens-300: 245 184 149;  /* #F5B895 - On ink, scan beam, highlight */
+  --lens-100: 253 238 229;  /* #FDEEE5 - Machine chip bg */
+  --lens-50: 255 247 242;   /* #FFF7F2 - Active row tint, light lens highlight */
 
   /* --- Indigo: Human review, checked states, audited corrections --- */
   --indigo-700: 46 63 158;  /* #2E3F9E - Corrected chip text */
@@ -123,9 +123,9 @@
   --text: 230 236 245;
   --text-body: 200 211 227;
   --text-muted: 154 168 191;
-  --action: 76 195 204;
-  --action-hover: 111 208 216;
-  --focus: 111 208 216;
+  --action: 226 115 53;
+  --action-hover: 234 139 84;
+  --focus: 234 139 84;
   --human: 142 160 255;
   --authority: 52 195 138;
   --attention: 242 176 74;

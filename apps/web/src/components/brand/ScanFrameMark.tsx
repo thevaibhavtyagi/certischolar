@@ -20,9 +20,9 @@ export interface ScanFrameMarkProps extends React.SVGProps<SVGSVGElement> {
  */
 export function ScanFrameMark({
   size = 32,
-  dotColor = '#0E7C86', // Lens 600 (Strictly Lens Teal, never green)
+  dotColor = '#E27335', // Warm Orange (matches primary action buttons)
   frameColor = 'currentColor',
-  ringColor = '#12A0AB', // Lens 500
+  ringColor = '#EA8B54', // Soft Warm Orange ring
   className,
   ...props
 }: ScanFrameMarkProps) {
