@@ -298,7 +298,7 @@ export function NotificationDetailModal({
             <Button
               size="sm"
               onClick={handleActionClick}
-              className="text-xs font-bold flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-sm"
+              className="text-xs font-bold flex-1 sm:flex-none bg-lens-600 hover:bg-lens-700 text-white gap-1.5 shadow-sm"
             >
               <span>Go to Relevant Workspace</span>
               <ArrowRight className="w-3.5 h-3.5" />

@@ -328,7 +328,7 @@ export function AuthorityPanel({ documentId }: AuthorityPanelProps) {
                 size="sm"
                 onClick={handleManualSubmit}
                 disabled={!manualNote.trim() || manualFallbackMutation.isPending}
-                className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+                className="text-xs h-8 bg-lens-600 hover:bg-lens-700 text-white font-medium"
               >
                 {manualFallbackMutation.isPending ? 'Recording...' : 'Commit manual verification'}
               </Button>

@@ -18,7 +18,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
           <div className="w-5 h-5 rounded-full border border-slate-400/60" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-serif-brand font-semibold text-[12.5px] sm:text-[13.5px] tracking-[0.04em] uppercase text-[#0A0A0A]">
+          <div className="font-serif-brand font-semibold text-[12.5px] sm:text-[13.5px] tracking-[0.04em] uppercase text-ink-900">
             State Board of Secondary Education
           </div>
           <div className="font-serif-brand italic text-[11.5px] text-slate-600 mt-0.5">
@@ -30,7 +30,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
               className={cn(
                 'font-mono font-medium text-[11px] px-1.5 py-0.2 rounded-[3px] border transition-all duration-200',
                 revealedBoxes.includes(0)
-                  ? 'border-[#12A0AB] bg-[#EEF9FA] text-[#0A0A0A]'
+                  ? 'border-[#EA8B54] bg-[#FFF7F2] text-ink-900'
                   : 'border-transparent text-slate-700'
               )}
             >
@@ -46,14 +46,14 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'relative inline-block w-full px-2 py-0.5 rounded-[3px] border font-semibold tracking-wide text-[#0A0A0A] transition-all duration-200',
+              'relative inline-block w-full px-2 py-0.5 rounded-[3px] border font-semibold tracking-wide text-ink-900 transition-all duration-200',
               revealedBoxes.includes(1)
-                ? 'border-[#12A0AB] bg-[#EEF9FA]/85 shadow-xs'
+                ? 'border-[#EA8B54] bg-[#FFF7F2]/90 shadow-xs'
                 : 'border-transparent'
             )}
           >
             {revealedBoxes.includes(1) && (
-              <span className="absolute -top-3.5 left-0 px-1.5 py-[1px] bg-[#0E7C86] text-white text-[8.5px] font-sans font-medium rounded-t-sm">
+              <span className="absolute -top-3.5 left-0 px-1.5 py-[1px] bg-[#E27335] text-white text-[8.5px] font-sans font-medium rounded-t-sm">
                 Student name
               </span>
             )}
@@ -65,9 +65,9 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block px-2 py-0.5 rounded-[3px] border font-mono font-medium text-[#0A0A0A] transition-all duration-200',
+              'inline-block px-2 py-0.5 rounded-[3px] border font-mono font-medium text-ink-900 transition-all duration-200',
               revealedBoxes.includes(2)
-                ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                ? 'border-[#EA8B54] bg-[#FFF7F2]/90'
                 : 'border-transparent'
             )}
           >
@@ -79,9 +79,9 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block px-2 py-0.5 rounded-[3px] border font-mono text-[#0A0A0A] transition-all duration-200',
+              'inline-block px-2 py-0.5 rounded-[3px] border font-mono text-ink-900 transition-all duration-200',
               revealedBoxes.includes(3)
-                ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                ? 'border-[#EA8B54] bg-[#FFF7F2]/90'
                 : 'border-transparent'
             )}
           >
@@ -93,9 +93,9 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block w-full px-2 py-0.5 rounded-[3px] border text-[#0A0A0A] truncate transition-all duration-200',
+              'inline-block w-full px-2 py-0.5 rounded-[3px] border text-ink-900 truncate transition-all duration-200',
               revealedBoxes.includes(4)
-                ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
+                ? 'border-[#EA8B54] bg-[#FFF7F2]/90'
                 : 'border-transparent'
             )}
           >
@@ -130,7 +130,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
                   className={cn(
                     'font-mono text-[11px] px-1.5 rounded-[2px] border transition-all duration-200',
                     revealedBoxes.includes(row.idx)
-                      ? 'border-[#12A0AB] bg-[#EEF9FA]/80'
+                      ? 'border-[#EA8B54] bg-[#FFF7F2]/85'
                       : 'border-transparent text-slate-700'
                   )}
                 >
@@ -152,7 +152,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
               className={cn(
                 'font-mono px-1.5 rounded-[2px] border transition-all duration-200',
                 revealedBoxes.includes(11)
-                  ? 'border-[#12A0AB] bg-[#EEF9FA]'
+                  ? 'border-[#EA8B54] bg-[#FFF7F2]'
                   : 'border-transparent text-slate-700'
               )}
             >
@@ -186,7 +186,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
 
         <div className="grid grid-cols-12 items-center pt-1 text-[10.5px]">
           <div className="col-span-4 text-slate-500">Result</div>
-          <div className="col-span-8 font-semibold tracking-wide text-[#0A0A0A]">
+          <div className="col-span-8 font-semibold tracking-wide text-ink-900">
             PASS · FIRST DIVISION
           </div>
         </div>
@@ -439,7 +439,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
           id="hero-doc-card"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          className="relative bg-[#FDFCFA] text-[#0A0A0A] rounded-xl shadow-cs-3 border border-slate-200 p-4 sm:p-5 overflow-hidden cursor-zoom-in"
+          className="relative bg-[#FDFCFA] text-ink-900 rounded-xl shadow-cs-3 border border-slate-200 p-4 sm:p-5 overflow-hidden cursor-zoom-in"
         >
           <MarksheetDocumentBody revealedBoxes={revealedBoxes} flaggedBoxRef={flaggedBoxRef} />
         </div>
@@ -453,7 +453,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
             top: `${lensCenterY - LENS_RADIUS}px`,
             width: `${LENS_DIAMETER}px`,
             height: `${LENS_DIAMETER}px`,
-            filter: 'drop-shadow(10px 18px 22px rgba(14, 31, 56, 0.28)) drop-shadow(2px 4px 6px rgba(14, 31, 56, 0.16))',
+            filter: 'drop-shadow(10px 18px 22px rgba(24, 24, 27, 0.25)) drop-shadow(2px 4px 6px rgba(24, 24, 27, 0.14))',
           }}
         >
           {/* Angled Ergonomic Handle & Brushed Steel Ferrule (42deg bottom-right) */}
@@ -473,16 +473,16 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
               className="absolute left-[64px] top-[4px] w-[18px] h-[18px] rounded-l-[2px]"
               style={{
                 background:
-                  'linear-gradient(180deg, #94a3b8 0%, #f8fafc 28%, #64748b 58%, #cbd5e1 82%, #334155 100%)',
+                  'linear-gradient(180deg, #a1a1aa 0%, #fafafa 28%, #71717a 58%, #d4d4d8 82%, #3f3f46 100%)',
                 boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.8), 1px 0 2px rgba(0,0,0,0.35)',
               }}
             />
-            {/* Contoured Dark Anodized / Walnut-Slate Grip */}
+            {/* Contoured Matte Carbon Grip */}
             <div
               className="absolute left-[80px] top-[1px] w-[96px] h-[24px] rounded-r-full rounded-l-[4px]"
               style={{
                 background:
-                  'linear-gradient(180deg, #334155 0%, #64748b 16%, #1e293b 42%, #0f172a 76%, #020617 100%)',
+                  'linear-gradient(180deg, #3f3f46 0%, #71717a 16%, #27272a 42%, #18181b 76%, #0f0f11 100%)',
                 boxShadow:
                   'inset 0 1.5px 2px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(0,0,0,0.7)',
               }}
@@ -498,7 +498,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
               <div
                 className="absolute right-[6px] top-[2px] bottom-[2px] w-[4px] rounded-full opacity-80"
                 style={{
-                  background: 'linear-gradient(180deg, #f8fafc 0%, #64748b 55%, #1e293b 100%)',
+                  background: 'linear-gradient(180deg, #fafafa 0%, #71717a 55%, #27272a 100%)',
                 }}
               />
             </div>
@@ -509,9 +509,9 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
             className="relative w-full h-full rounded-full p-[6px]"
             style={{
               background:
-                'conic-gradient(from 315deg, #e2e8f0 0deg, #475569 55deg, #f8fafc 115deg, #334155 175deg, #94a3b8 235deg, #1e293b 295deg, #e2e8f0 360deg)',
+                'conic-gradient(from 315deg, #e4e4e7 0deg, #52525b 55deg, #fafafa 115deg, #3f3f46 175deg, #a1a1aa 235deg, #27272a 295deg, #e4e4e7 360deg)',
               boxShadow:
-                'inset 0 1px 2px rgba(255,255,255,0.9), inset 0 -1px 3px rgba(15,23,42,0.75)',
+                'inset 0 1px 2px rgba(255,255,255,0.9), inset 0 -1px 3px rgba(24,24,27,0.75)',
             }}
           >
             {/* Inner Chamfered Lip & Optical Glass Viewport */}
@@ -519,12 +519,12 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
               className="relative w-full h-full rounded-full overflow-hidden bg-[#FDFCFA]"
               style={{
                 boxShadow:
-                  'inset 0 0 0 1.5px rgba(15,23,42,0.45), inset 0 4px 12px rgba(14,31,56,0.18)',
+                  'inset 0 0 0 1.5px rgba(24,24,27,0.45), inset 0 4px 12px rgba(24,24,27,0.16)',
               }}
             >
               {/* Real 1.42x Optically Magnified Document Clone */}
               <div
-                className="absolute top-0 left-0 bg-[#FDFCFA] text-[#0A0A0A] p-4 sm:p-5 pointer-events-none"
+                className="absolute top-0 left-0 bg-[#FDFCFA] text-ink-900 p-4 sm:p-5 pointer-events-none"
                 style={{
                   width: `${cardSize.width}px`,
                   height: `${cardSize.height}px`,
@@ -540,9 +540,9 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
                 className="absolute inset-0 rounded-full pointer-events-none"
                 style={{
                   background:
-                    'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 38%, rgba(186,230,253,0.06) 72%, rgba(14,31,56,0.18) 100%)',
+                    'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 38%, rgba(255,247,242,0.08) 72%, rgba(24,24,27,0.16) 100%)',
                   boxShadow:
-                    'inset 3px 4px 10px rgba(255,255,255,0.65), inset -4px -5px 14px rgba(14,31,56,0.22)',
+                    'inset 3px 4px 10px rgba(255,255,255,0.65), inset -4px -5px 14px rgba(24,24,27,0.2)',
                 }}
               />
               {/* Crisp Curved Top-Left Glass Specular Arc */}

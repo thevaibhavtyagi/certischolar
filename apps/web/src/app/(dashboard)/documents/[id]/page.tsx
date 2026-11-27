@@ -354,7 +354,7 @@ export default function DocumentDetailPage() {
                   <motion.div
                     animate={{ y: [0, 480, 0] }}
                     transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}
-                    className="absolute left-0 right-0 h-1 bg-lens-500/80 shadow-[0_0_12px_#0E7C86] pointer-events-none"
+                    className="absolute left-0 right-0 h-1 bg-lens-500/80 shadow-[0_0_12px_#E27335] pointer-events-none"
                   />
                 )}
               </div>

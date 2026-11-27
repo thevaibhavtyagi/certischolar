@@ -203,7 +203,7 @@ export function ExtractedFieldsViewer({
                       });
                     }}
                     disabled={retryOcrMutation.isPending}
-                    className="gap-1.5 text-xs text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                    className="gap-1.5 text-xs text-lens-700 border-lens-200 hover:bg-lens-50"
                   >
                     {retryOcrMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -230,18 +230,18 @@ export function ExtractedFieldsViewer({
 
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center space-y-4">
-            <Loader2 className="h-10 w-10 animate-spin text-indigo-600" />
+            <Loader2 className="h-10 w-10 animate-spin text-lens-600" />
             <p className="text-sm font-medium text-slate-600">
               Retrieving extracted parameters and spatial bounding coordinates...
             </p>
           </div>
         ) : isError ? (
           <div className="py-12 flex flex-col items-center justify-center space-y-4 text-center max-w-md mx-auto">
-            <div className="h-12 w-12 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
+            <div className="h-12 w-12 rounded-full bg-lens-50 border border-lens-200 flex items-center justify-center text-lens-600">
               <Sparkles className="h-6 w-6 animate-pulse" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-ink-900">
                 Extraction In Progress or Pending
               </h3>
               <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
@@ -249,7 +249,7 @@ export function ExtractedFieldsViewer({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-              <Button variant="default" size="sm" onClick={() => refetch()} className="gap-2 bg-indigo-600 hover:bg-indigo-700">
+              <Button variant="default" size="sm" onClick={() => refetch()} className="gap-2 bg-lens-600 hover:bg-lens-700 text-white">
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Check Status & Refresh</span>
               </Button>
@@ -265,7 +265,7 @@ export function ExtractedFieldsViewer({
                   });
                 }}
                 disabled={retryOcrMutation.isPending}
-                className="gap-2 text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                className="gap-2 text-lens-700 border-lens-200 hover:bg-lens-50"
               >
                 {retryOcrMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
                 <span>Trigger OCR Analysis</span>

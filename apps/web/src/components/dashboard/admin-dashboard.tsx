@@ -105,13 +105,13 @@ export function AdminDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Badge className="bg-purple-600 hover:bg-purple-700 text-white text-xs px-2.5 py-0.5 gap-1">
-              <Server className="h-3.5 w-3.5" />
+            <Badge className="bg-ink-900 hover:bg-ink-800 border-ink-800 text-white text-xs px-2.5 py-0.5 gap-1">
+              <Server className="h-3.5 w-3.5 text-lens-500" />
               Administrator Hub
             </Badge>
             <span className="text-xs text-slate-500 font-mono">{user?.email}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900">
             System Administration & Telemetry
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -121,7 +121,7 @@ export function AdminDashboard({
 
         <div className="flex gap-2">
           <Link href="/admin/scholarships">
-            <Button className="bg-purple-600 hover:bg-purple-700 text-white gap-2 shadow-sm shrink-0">
+            <Button className="bg-lens-600 hover:bg-lens-700 text-white gap-2 shadow-sm shrink-0">
               <Sliders className="h-4 w-4" />
               <span>Scholarship Rules (M8)</span>
             </Button>
@@ -136,11 +136,11 @@ export function AdminDashboard({
           onClick={() => setAdminTab('governance')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
             adminTab === 'governance'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              ? 'bg-white dark:bg-slate-800 text-ink-900 dark:text-white shadow-xs'
               : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <Activity className="w-3.5 h-3.5 text-purple-600" />
+          <Activity className="w-3.5 h-3.5 text-lens-600" />
           <span>Governance &amp; Pulse</span>
         </button>
 
@@ -149,11 +149,11 @@ export function AdminDashboard({
           onClick={() => setAdminTab('repository')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
             adminTab === 'repository'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              ? 'bg-white dark:bg-slate-800 text-ink-900 dark:text-white shadow-xs'
               : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <FolderGit2 className="w-3.5 h-3.5 text-purple-600" />
+          <FolderGit2 className="w-3.5 h-3.5 text-lens-600" />
           <span>Document Repository</span>
         </button>
 
@@ -162,11 +162,11 @@ export function AdminDashboard({
           onClick={() => setAdminTab('staff')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
             adminTab === 'staff'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              ? 'bg-white dark:bg-slate-800 text-ink-900 dark:text-white shadow-xs'
               : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <UserCheck className="w-3.5 h-3.5 text-purple-600" />
+          <UserCheck className="w-3.5 h-3.5 text-lens-600" />
           <span>Staff &amp; Officers</span>
         </button>
 
@@ -175,11 +175,11 @@ export function AdminDashboard({
           onClick={() => setAdminTab('adapters')}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
             adminTab === 'adapters'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              ? 'bg-white dark:bg-slate-800 text-ink-900 dark:text-white shadow-xs'
               : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <Building2 className="w-3.5 h-3.5 text-purple-600" />
+          <Building2 className="w-3.5 h-3.5 text-lens-600" />
           <span>Authority Adapters (M7)</span>
         </button>
       </div>

@@ -823,7 +823,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                               size="sm"
                               onClick={handleSaveCorrection}
                               disabled={!correctionReason.trim() || correctFieldMutation.isPending}
-                              className="text-xs h-6 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-1"
+                              className="text-xs h-6 px-2.5 bg-lens-600 hover:bg-lens-700 text-white font-medium gap-1"
                             >
                               <Save className="h-3 w-3" />
                               <span>Save correction</span>

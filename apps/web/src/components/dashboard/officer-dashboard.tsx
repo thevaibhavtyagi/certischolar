@@ -156,12 +156,12 @@ export function OfficerDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Badge className="bg-[#E27335] hover:bg-[#CC6328] text-white text-xs px-2.5 py-0.5 gap-1">
+            <Badge className="bg-lens-600 hover:bg-lens-700 border-lens-600 text-white text-xs px-2.5 py-0.5 gap-1">
               <FileCheck2 className="h-3.5 w-3.5" />
               Verification Officer Console
             </Badge>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink-900">
             Human Review & Exception Queue
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -171,7 +171,7 @@ export function OfficerDashboard({
 
         <div className="flex gap-2">
           <Link href="/documents?status=review_pending">
-            <Button className="bg-[#E27335] hover:bg-[#CC6328] text-white gap-2 shadow-sm shrink-0">
+            <Button className="bg-lens-600 hover:bg-lens-700 text-white gap-2 shadow-sm shrink-0">
               <AlertTriangle className="h-4 w-4" />
               <span>Pending Reviews ({pendingReviewCount})</span>
             </Button>
@@ -252,13 +252,13 @@ export function OfficerDashboard({
 
       {/* Two Column Layout: Issuing Registry Health & Mandate Notice */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 p-4 bg-slate-900 text-white rounded-2xl flex items-start gap-3.5 shadow-sm border border-slate-800">
-          <ShieldAlert className="h-5 w-5 text-orange-400 shrink-0 mt-0.5" />
+        <div className="lg:col-span-8 p-4 bg-ink-900 text-white rounded-2xl flex items-start gap-3.5 shadow-sm border border-ink-800">
+          <ShieldAlert className="h-5 w-5 text-lens-500 shrink-0 mt-0.5" />
           <div className="text-xs leading-relaxed space-y-1">
-            <div className="font-bold text-orange-300 uppercase tracking-wider text-[11px]">
+            <div className="font-bold text-lens-300 uppercase tracking-wider text-[11px]">
               EduRev Core Authenticity Mandate
             </div>
-            <p className="text-slate-300">
+            <p className="text-zinc-300">
               OCR and consistency checks assess extraction quality only—they do <em>not</em> prove authenticity. A document is verified genuine only when confirmed by an authorized issuing authority.
             </p>
           </div>

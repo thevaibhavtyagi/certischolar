@@ -751,7 +751,7 @@ export function DocumentReviewModal({
                                       size="sm"
                                       onClick={() => handleSaveCorrection(f.fieldName)}
                                       disabled={correctFieldMutation.isPending}
-                                      className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1"
+                                      className="h-7 text-xs bg-lens-600 hover:bg-lens-700 text-white gap-1"
                                     >
                                       <Save className="h-3 w-3" />
                                       <span>Save Correction</span>
@@ -913,7 +913,7 @@ export function DocumentReviewModal({
                         size="sm"
                         onClick={handleOverrideClassification}
                         disabled={isOverriding || !overrideCategory}
-                        className="w-full text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold gap-1.5"
+                        className="w-full text-xs bg-lens-600 hover:bg-lens-700 text-white font-semibold gap-1.5"
                       >
                         {isOverriding ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
