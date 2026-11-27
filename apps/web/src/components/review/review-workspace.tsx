@@ -16,7 +16,6 @@ import {
   RotateCcw as ReturnIcon,
   XCircle,
   Edit3,
-  Layers,
   FileText,
   Clock,
   Save,
@@ -28,7 +27,6 @@ import { Input } from '../ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { LoadingSpinner } from '../common/loading-spinner';
 import { PipelineStrip } from '../domain/PipelineStrip';
-import { EvidenceTether, type TetherPoint } from './evidence-tether';
 import { ConsistencyLedger } from './consistency-ledger';
 import { AuthorityPanel } from './authority-panel';
 import {
@@ -65,17 +63,11 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
   const [zoom, setZoom] = useState<number>(1);
-  const [showAllOcrBoxes, setShowAllOcrBoxes] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'fields' | 'checks' | 'authority' | 'history'>('fields');
   const [fieldFilter, setFieldFilter] = useState<'all' | 'needs_attention'>('all');
 
-  // Active / Selected Field for Evidence Tether & Inspector
+  // Active / Selected Field for Inspector
   const [activeFieldName, setActiveFieldName] = useState<string | null>(null);
-  const [hoveredBoxFieldName, setHoveredBoxFieldName] = useState<string | null>(null);
-
-  // Tether anchor points
-  const [sourcePoint, setSourcePoint] = useState<TetherPoint | null>(null);
-  const [targetPoint, setTargetPoint] = useState<TetherPoint | null>(null);
 
   // Inline Field Correction State (Signature Animation 7)
   const [editingFieldName, setEditingFieldName] = useState<string | null>(null);
@@ -138,47 +130,6 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
       });
     }
   }, [nextDocId, router]);
-
-  // Recalculate Tether Coordinates
-  const updateTetherPoints = useCallback(() => {
-    if (!workspaceRef.current || !activeFieldName) {
-      setSourcePoint(null);
-      setTargetPoint(null);
-      return;
-    }
-
-    const wsRect = workspaceRef.current.getBoundingClientRect();
-
-    // Source Point: Left edge of active field card in right panel
-    const activeFieldEl = document.getElementById(`field-card-${activeFieldName}`);
-    if (activeFieldEl) {
-      const fieldRect = activeFieldEl.getBoundingClientRect();
-      setSourcePoint({
-        x: fieldRect.left - wsRect.left,
-        y: fieldRect.top + fieldRect.height / 2 - wsRect.top,
-      });
-    } else {
-      setSourcePoint(null);
-    }
-
-    // Target Point: Center or right edge of active bounding box on canvas
-    const activeBoxEl = document.getElementById(`bbox-${activeFieldName}`);
-    if (activeBoxEl) {
-      const boxRect = activeBoxEl.getBoundingClientRect();
-      setTargetPoint({
-        x: boxRect.right - wsRect.left,
-        y: boxRect.top + boxRect.height / 2 - wsRect.top,
-      });
-    } else {
-      setTargetPoint(null);
-    }
-  }, [activeFieldName]);
-
-  useEffect(() => {
-    updateTetherPoints();
-    window.addEventListener('resize', updateTetherPoints);
-    return () => window.removeEventListener('resize', updateTetherPoints);
-  }, [updateTetherPoints, zoom, rotation, activeFieldName]);
 
   // Keyboard Shortcuts (Blueprint Page 74 & 75)
   useEffect(() => {
@@ -254,24 +205,11 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
         e.preventDefault();
         navigateToNext();
       }
-
-      // Alt key toggles OCR boxes
-      if (e.altKey) {
-        setShowAllOcrBoxes(true);
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (!e.altKey) {
-        setShowAllOcrBoxes(false);
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
     };
   }, [activeFieldName, filteredFields, fields, navigateToNext]);
 
@@ -420,27 +358,11 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
     );
   }
 
-  const activeField = fields.find((f) => f.fieldName === activeFieldName);
-  const tetherVariant =
-    activeField && (activeField.confidence < 0.80 || activeField.isLowConfidence)
-      ? 'amber'
-      : activeField && activeField.confidence === 1.0
-      ? 'indigo'
-      : 'lens';
-
   return (
     <div
       ref={workspaceRef}
       className="relative w-full h-screen flex flex-col bg-slate-100 text-slate-800 font-sans overflow-hidden select-none"
     >
-      {/* Evidence Tether Bezier Line (Signature Animation 5) */}
-      <EvidenceTether
-        sourcePoint={sourcePoint}
-        targetPoint={targetPoint}
-        variant={tetherVariant}
-        visible={Boolean(activeFieldName && (sourcePoint || targetPoint))}
-      />
-
       {/* ============================================================== */}
       {/* TOP BAR: Document Title, Lock, Actions (Blueprint Page 75)      */}
       {/* ============================================================== */}
@@ -652,7 +574,6 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                   ref={imageRef}
                   src={previewImgUrl}
                   alt={doc.originalFilename}
-                  onLoad={updateTetherPoints}
                   onError={() => setPreviewImgError(true)}
                   className="max-h-[82vh] w-auto max-w-none object-contain rounded-md shadow-2xl block border border-slate-300 bg-white pointer-events-auto select-none"
                 />
@@ -667,86 +588,6 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                   Document Preview Unavailable
                 </div>
               )}
-
-              {/* PRECISION SVG BOUNDING BOX OVERLAYS (only interactive when raster image is loaded; let iframe remain scrollable/clickable) */}
-              <div className="absolute inset-0 pointer-events-none">
-                {fields.map((f) => {
-                  if (!f.bbox) return null;
-                  const isActive = f.fieldName === activeFieldName;
-                  const isHovered = f.fieldName === hoveredBoxFieldName;
-                  const isLowConf = f.confidence < 0.80 || f.isLowConfidence;
-                  const isCorrected = f.confidence === 1.0;
-
-                  // Normalize bbox coordinates
-                  const leftPct = Math.max(0, Math.min(98, f.bbox.x * 100));
-                  const topPct = Math.max(0, Math.min(98, f.bbox.y * 100));
-                  const widthPct = Math.max(1, Math.min(100 - leftPct, f.bbox.width * 100));
-                  const heightPct = Math.max(1, Math.min(100 - topPct, f.bbox.height * 100));
-
-                  return (
-                    <div
-                      key={f.fieldName}
-                      id={`bbox-${f.fieldName}`}
-                      onClick={() => {
-                        setActiveFieldName(f.fieldName);
-                        const card = document.getElementById(`field-card-${f.fieldName}`);
-                        card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                      }}
-                      onMouseEnter={() => setHoveredBoxFieldName(f.fieldName)}
-                      onMouseLeave={() => setHoveredBoxFieldName(null)}
-                      style={{
-                        left: `${leftPct}%`,
-                        top: `${topPct}%`,
-                        width: `${widthPct}%`,
-                        height: `${heightPct}%`,
-                      }}
-                      className={`pointer-events-auto absolute rounded transition-all cursor-pointer ${
-                        isActive
-                          ? isLowConf
-                            ? 'ring-2 ring-amber-500 bg-amber-400/20 shadow-md shadow-amber-500/20 z-20'
-                            : isCorrected
-                            ? 'ring-2 ring-indigo-600 bg-indigo-500/20 shadow-md shadow-indigo-500/20 z-20'
-                            : 'ring-2 ring-lens-600 bg-lens-500/20 shadow-md shadow-lens-600/20 z-20'
-                          : isHovered
-                          ? 'border border-lens-500 bg-lens-500/15 z-10'
-                          : isLowConf
-                          ? 'border border-dashed border-amber-500/80 bg-amber-400/10'
-                          : 'border border-lens-500/30 hover:border-lens-500/80 bg-lens-500/5'
-                      }`}
-                    >
-                      {/* Active Box Floating Tag Label (Blueprint Page 75) */}
-                      {(isActive || isHovered) && (
-                        <div
-                          className={`absolute -top-6 left-0 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold whitespace-nowrap shadow-xs pointer-events-none ${
-                            isLowConf
-                              ? 'bg-amber-600 text-white'
-                              : isCorrected
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-lens-600 text-white'
-                          }`}
-                        >
-                          {f.label || f.fieldName.replace(/_/g, ' ')} · {(f.confidence * 100).toFixed(0)}%
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {/* Alt-Key Full Text Word Boxes Reveal (Blueprint Page 75) */}
-                {showAllOcrBoxes &&
-                  ocr?.pages?.[currentPage - 1]?.lines?.map((line, lIdx) => (
-                    <div
-                      key={lIdx}
-                      style={{
-                        left: `${line.bbox.x * 100}%`,
-                        top: `${line.bbox.y * 100}%`,
-                        width: `${line.bbox.width * 100}%`,
-                        height: `${line.bbox.height * 100}%`,
-                      }}
-                      className="absolute border border-cyan-400/60 bg-cyan-400/10 pointer-events-none"
-                    />
-                  ))}
-              </div>
             </div>
           </div>
 
@@ -783,23 +624,8 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
               </button>
             </div>
 
-            {/* Boxes vs All Text Toggle */}
+            {/* Document Actions */}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAllOcrBoxes((prev) => !prev)}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
-                  showAllOcrBoxes
-                    ? 'bg-cyan-100 text-cyan-900 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-                title="Hold Alt to reveal all detected OCR word boxes"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>{showAllOcrBoxes ? 'All text active' : 'Boxes'}</span>
-                <kbd className="text-[10px] font-mono bg-slate-200/80 px-1 rounded">Alt</kbd>
-              </button>
-
               <button
                 type="button"
                 onClick={() => setOverrideDialogOpen(true)}

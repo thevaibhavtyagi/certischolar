@@ -368,9 +368,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             )}
 
             {navItems.map((item) => {
+              const isReviewQuery = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('filter') === 'review';
               const isActive =
                 item.href === '/dashboard'
                   ? pathname === '/dashboard'
+                  : item.href === '/documents?filter=review'
+                  ? pathname === '/documents' && isReviewQuery
+                  : item.href === '/documents'
+                  ? (pathname === '/documents' && !isReviewQuery) || (pathname.startsWith('/documents/') && !pathname.includes('/review'))
                   : pathname === item.href ||
                     (item.href !== '/dashboard' &&
                       pathname.startsWith(item.href) &&
