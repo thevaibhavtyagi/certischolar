@@ -224,9 +224,9 @@ export function DocumentUploadZone() {
   const presentation = activePollDoc ? getDocumentPresentation(activePollDoc) : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* LEFT COLUMN: UPLOAD ZONE & QUEUE (7 of 12 cols) */}
-      <div className="lg:col-span-7 space-y-6">
+      <div className="lg:col-span-7 space-y-4">
         {/* Drop Zone Box */}
         <div
           onDragEnter={handleDragEnter}
@@ -234,7 +234,7 @@ export function DocumentUploadZone() {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => !file && !isUploading && fileInputRef.current?.click()}
-          className={`relative rounded-xl border-2 border-dashed transition-all p-8 text-center flex flex-col items-center justify-center min-h-[220px] ${
+          className={`relative rounded-xl border-2 border-dashed transition-all p-6 text-center flex flex-col items-center justify-center min-h-[200px] ${
             isDragActive
               ? 'border-lens-500 bg-lens-50/70 scale-[1.01]'
               : stagedFile
@@ -540,12 +540,23 @@ export function DocumentUploadZone() {
             </div>
           </motion.div>
         )}
+
+        {/* Security & Audit notice balanced under upload zone */}
+        <div className="p-4 rounded-xl bg-ink-900 text-white space-y-1.5 text-xs">
+          <div className="flex items-center gap-2 font-medium text-slate-200">
+            <Lock className="h-3.5 w-3.5 text-lens-300" />
+            <span>Encrypted Intake Sandbox</span>
+          </div>
+          <p className="text-slate-400 leading-relaxed text-[11px]">
+            Files are encrypted in transit and at rest with AES-256. Every view of a document is recorded in an immutable audit log.
+          </p>
+        </div>
       </div>
 
       {/* RIGHT COLUMN: CHECKLIST & CLEAN SCAN TIPS (5 of 12 cols, Blueprint §6.4 p. 66) */}
-      <div className="lg:col-span-5 space-y-5">
+      <div className="lg:col-span-5 space-y-4">
         {/* What to upload for Merit-cum-Means 2026 Checklist */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs space-y-3">
           <div className="border-b border-slate-100 pb-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               What to upload for Merit-cum-Means 2026
@@ -614,12 +625,12 @@ export function DocumentUploadZone() {
         </div>
 
         {/* For a clean scan tips (Blueprint §6.4 p. 66) */}
-        <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-5 space-y-3 text-xs text-slate-600">
+        <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 space-y-2.5 text-xs text-slate-600">
           <h3 className="font-semibold text-ink-900 flex items-center gap-1.5">
             <Sparkles className="h-4 w-4 text-lens-600" />
             <span>For a clean scan</span>
           </h3>
-          <ul className="space-y-2 list-none pl-0">
+          <ul className="space-y-1.5 list-none pl-0">
             <li className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-slate-400 shrink-0" />
               <span>Lay the page flat in good light.</span>
@@ -637,17 +648,6 @@ export function DocumentUploadZone() {
               <span>One document per file.</span>
             </li>
           </ul>
-        </div>
-
-        {/* Security & Audit notice (Blueprint §6.4 p. 66) */}
-        <div className="p-4 rounded-xl bg-ink-900 text-white space-y-2 text-xs">
-          <div className="flex items-center gap-2 font-medium text-slate-200">
-            <Lock className="h-3.5 w-3.5 text-lens-300" />
-            <span>Encrypted Intake Sandbox</span>
-          </div>
-          <p className="text-slate-400 leading-relaxed text-[11px]">
-            Files are encrypted in transit and at rest with AES-256. Every view of a document is recorded in an immutable audit log.
-          </p>
         </div>
       </div>
     </div>

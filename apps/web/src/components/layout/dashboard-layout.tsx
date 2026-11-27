@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
   FileText,
@@ -58,6 +58,102 @@ interface NavItem {
   icon: React.ElementType;
   badge?: string | number;
   badgeVariant?: 'amber' | 'slate' | 'lens';
+}
+
+function isNavItemActive(itemHref: string, pathname: string, isReviewQuery: boolean): boolean {
+  if (itemHref === '/dashboard') {
+    return pathname === '/dashboard';
+  }
+  if (itemHref === '/documents?filter=review') {
+    return pathname === '/documents' && isReviewQuery;
+  }
+  if (itemHref === '/documents') {
+    return (
+      (pathname === '/documents' && !isReviewQuery) ||
+      (pathname.startsWith('/documents/') &&
+        !pathname.startsWith('/documents/upload') &&
+        !pathname.includes('/review'))
+    );
+  }
+  return (
+    pathname === itemHref ||
+    (itemHref !== '/dashboard' &&
+      pathname.startsWith(itemHref) &&
+      !itemHref.includes('?'))
+  );
+}
+
+function SidebarNavItems({
+  navItems,
+  pathname,
+  isCollapsed,
+}: {
+  navItems: NavItem[];
+  pathname: string;
+  isCollapsed: boolean;
+}) {
+  const searchParams = useSearchParams();
+  const isReviewQuery = searchParams.get('filter') === 'review';
+
+  return (
+    <>
+      {navItems.map((item) => {
+        const isActive = isNavItemActive(item.href, pathname, isReviewQuery);
+        const Icon = item.icon;
+
+        const linkContent = (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`relative flex items-center rounded-lg text-[13.5px] font-medium transition-colors ${
+              isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+            } ${
+              isActive
+                ? 'text-white bg-ink-800 shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-lens-600 before:rounded-r'
+                : 'text-slate-400 hover:text-white hover:bg-ink-800/60'
+            }`}
+            aria-current={isActive ? 'page' : undefined}
+          >
+            <Icon
+              className={`h-4 w-4 shrink-0 ${
+                isActive ? 'text-white' : 'text-slate-400'
+              }`}
+            />
+            {!isCollapsed && (
+              <>
+                <span className="flex-1 truncate">{item.title}</span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold ${
+                      item.badgeVariant === 'amber'
+                        ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/30'
+                        : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </>
+            )}
+          </Link>
+        );
+
+        if (isCollapsed) {
+          return (
+            <Tooltip key={item.href}>
+              <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
+              <TooltipContent side="right" className="font-medium text-xs">
+                {item.title}
+                {item.badge !== undefined && ` (${item.badge})`}
+              </TooltipContent>
+            </Tooltip>
+          );
+        }
+
+        return linkContent;
+      })}
+    </>
+  );
 }
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -367,72 +463,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {navItems.map((item) => {
-              const isReviewQuery = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('filter') === 'review';
-              const isActive =
-                item.href === '/dashboard'
-                  ? pathname === '/dashboard'
-                  : item.href === '/documents?filter=review'
-                  ? pathname === '/documents' && isReviewQuery
-                  : item.href === '/documents'
-                  ? (pathname === '/documents' && !isReviewQuery) || (pathname.startsWith('/documents/') && !pathname.includes('/review'))
-                  : pathname === item.href ||
-                    (item.href !== '/dashboard' &&
-                      pathname.startsWith(item.href) &&
-                      !item.href.includes('?'));
-              const Icon = item.icon;
-
-              const linkContent = (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`relative flex items-center rounded-lg text-[13.5px] font-medium transition-colors ${
-                    isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
-                  } ${
-                    isActive
-                      ? 'text-white bg-ink-800 shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-lens-600 before:rounded-r'
-                      : 'text-slate-400 hover:text-white hover:bg-ink-800/60'
-                  }`}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-white' : 'text-slate-400'
-                    }`}
-                  />
-                  {!isCollapsed && (
-                    <>
-                      <span className="flex-1 truncate">{item.title}</span>
-                      {item.badge !== undefined && (
-                        <span
-                          className={`text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold ${
-                            item.badgeVariant === 'amber'
-                              ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/30'
-                              : 'bg-slate-700 text-slate-300'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </Link>
-              );
-
-              if (isCollapsed) {
-                return (
-                  <Tooltip key={item.href}>
-                    <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
-                    <TooltipContent side="right" className="font-medium text-xs">
-                      {item.title}
-                      {item.badge !== undefined && ` (${item.badge})`}
-                    </TooltipContent>
-                  </Tooltip>
-                );
-              }
-
-              return linkContent;
-            })}
+            <Suspense fallback={null}>
+              <SidebarNavItems
+                navItems={navItems}
+                pathname={pathname}
+                isCollapsed={isCollapsed}
+              />
+            </Suspense>
           </div>
 
           {/* Account & Collapse Footer */}
