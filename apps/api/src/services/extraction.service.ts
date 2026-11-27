@@ -24,40 +24,39 @@ export class ExtractionService {
       documentId: document._id,
     });
 
-    if (!extractionResult) {
-      // Self-heal stalled/pending documents when details are opened
-      const recoverableStatuses = new Set<string>([
-        DocumentStatus.QUARANTINED,
-        DocumentStatus.SCANNING,
-        DocumentStatus.READY_FOR_OCR,
-        DocumentStatus.OCR_PROCESSING,
-        DocumentStatus.OCR_COMPLETE,
-        DocumentStatus.CLASSIFYING,
-        DocumentStatus.CLASSIFIED,
-        DocumentStatus.EXTRACTING,
-        DocumentStatus.OCR_FAILED,
+    const needsExtraction = !extractionResult || (extractionResult.fields?.length ?? 0) === 0;
+
+    if (needsExtraction && document.status !== DocumentStatus.SCAN_INFECTED && (document.storageKey || document.quarantineKey)) {
+      // Self-heal stalled/pending or 0-field documents when details are opened
+      const priorStatus = document.status;
+      const preserveStatus = new Set<string>([
+        DocumentStatus.REVIEW_IN_PROGRESS,
+        DocumentStatus.RETURNED_FOR_CORRECTION,
+        DocumentStatus.REVIEWED,
       ]);
 
-      if (recoverableStatuses.has(document.status)) {
-        try {
-          await inlinePipelineService.processDocumentEndToEnd(document as any);
-          extractionResult = await ExtractionResultModel.findOne({
-            documentId: document._id,
-          });
-        } catch (pipeErr) {
-          const msg = pipeErr instanceof Error ? pipeErr.message : String(pipeErr);
-          if (msg === 'PIPELINE_ALREADY_RUNNING') {
-            throw AppError.badRequest(
-              'Document field extraction is currently in progress',
-              'EXTRACTION_IN_PROGRESS'
-            );
-          }
-          if (msg.includes('FILE_NOT_FOUND') || msg.includes('Storage file not found')) {
-            throw AppError.notFound(
-              'Document file is missing from storage and could not be extracted. Please delete and re-upload this document.',
-              'EXTRACTION_FILE_MISSING'
-            );
-          }
+      try {
+        await inlinePipelineService.processDocumentEndToEnd(document as any);
+        if (preserveStatus.has(priorStatus) && document.status !== priorStatus) {
+          document.status = priorStatus;
+          await document.save();
+        }
+        extractionResult = await ExtractionResultModel.findOne({
+          documentId: document._id,
+        });
+      } catch (pipeErr) {
+        const msg = pipeErr instanceof Error ? pipeErr.message : String(pipeErr);
+        if (msg === 'PIPELINE_ALREADY_RUNNING') {
+          throw AppError.badRequest(
+            'Document field extraction is currently in progress',
+            'EXTRACTION_IN_PROGRESS'
+          );
+        }
+        if (msg.includes('FILE_NOT_FOUND') || msg.includes('Storage file not found')) {
+          throw AppError.notFound(
+            'Document file is missing from storage and could not be extracted. Please delete and re-upload this document.',
+            'EXTRACTION_FILE_MISSING'
+          );
         }
       }
     }

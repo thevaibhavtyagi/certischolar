@@ -236,6 +236,8 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
   );
   res.setHeader('Content-Length', buffer.length.toString());
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.removeHeader('X-Frame-Options');
+  res.removeHeader('Content-Security-Policy');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.send(buffer);
 });

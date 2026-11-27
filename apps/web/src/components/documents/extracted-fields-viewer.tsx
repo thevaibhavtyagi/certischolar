@@ -209,16 +209,41 @@ export function ExtractedFieldsViewer({
               </DialogDescription>
             </div>
             {extraction && (
-              <Badge
-                variant={extraction.requiresReview ? 'destructive' : 'default'}
-                className={`uppercase tracking-wider text-[11px] font-semibold px-3 py-1 ${
-                  extraction.requiresReview
-                    ? 'bg-rose-100 text-rose-800 border-rose-300'
-                    : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                }`}
-              >
-                {extraction.requiresReview ? 'Review Pending' : 'Extraction Verified'}
-              </Badge>
+              <div className="flex items-center gap-2">
+                {(extraction.fields?.length ?? 0) === 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      retryOcrMutation.mutate(documentId, {
+                        onSuccess: () => {
+                          refetch();
+                          fetchPreviewUrl();
+                        },
+                      });
+                    }}
+                    disabled={retryOcrMutation.isPending}
+                    className="gap-1.5 text-xs text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                  >
+                    {retryOcrMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    )}
+                    <span>Re-run Extraction</span>
+                  </Button>
+                )}
+                <Badge
+                  variant={extraction.requiresReview ? 'destructive' : 'default'}
+                  className={`uppercase tracking-wider text-[11px] font-semibold px-3 py-1 ${
+                    extraction.requiresReview
+                      ? 'bg-rose-100 text-rose-800 border-rose-300'
+                      : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                  }`}
+                >
+                  {extraction.requiresReview ? 'Review Pending' : 'Extraction Verified'}
+                </Badge>
+              </div>
             )}
           </div>
         </DialogHeader>
@@ -465,7 +490,13 @@ export function ExtractedFieldsViewer({
                         </div>
                       ) : null}
 
-                      {imageError ? (
+                      {imageError && docPreviewUrl && documentFilename.toLowerCase().endsWith('.pdf') ? (
+                        <iframe
+                          src={docPreviewUrl}
+                          title={documentFilename}
+                          className="w-full h-[540px] rounded-lg border border-slate-700 bg-white"
+                        />
+                      ) : imageError ? (
                         <div className="flex flex-col items-center gap-3 text-slate-400 py-16 text-center">
                           <AlertTriangle className="h-8 w-8 text-amber-400" />
                           <span className="text-xs">Unable to display document preview</span>

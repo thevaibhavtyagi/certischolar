@@ -512,27 +512,27 @@ export function DocumentList() {
                               className="cursor-pointer gap-2"
                             >
                               <FileSpreadsheet className="h-3.5 w-3.5 text-lens-600" />
-                              <span>Extracted Fields (M4)</span>
+                              <span>Extracted Fields</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => setSelectedOcrDoc(doc)}
                               className="cursor-pointer gap-2"
                             >
                               <FileText className="h-3.5 w-3.5 text-indigo-600" />
-                              <span>OCR Text (M2)</span>
+                              <span>OCR Text</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => setSelectedClassificationDoc(doc)}
                               className="cursor-pointer gap-2"
                             >
                               <Tag className="h-3.5 w-3.5 text-purple-600" />
-                              <span>Taxonomy & Classification (M3)</span>
+                              <span>Taxonomy &amp; Classification</span>
                             </DropdownMenuItem>
                             {(user?.role === 'verification_officer' || user?.role === 'admin' || doc.status === DocumentStatus.REVIEW_PENDING) && (
                               <DropdownMenuItem asChild className="cursor-pointer gap-2 font-medium text-lens-700 bg-lens-50/60">
                                 <Link href={`/documents/${doc.id || (doc as any).publicId}/review`} className="flex items-center gap-2 w-full">
                                   <UserCheck className="h-3.5 w-3.5 text-lens-600" />
-                                  <span>Review Workspace (3-Pane)</span>
+                                  <span>Review Workspace</span>
                                 </Link>
                               </DropdownMenuItem>
                             )}
@@ -541,14 +541,14 @@ export function DocumentList() {
                               className="cursor-pointer gap-2"
                             >
                               <Calculator className="h-3.5 w-3.5 text-indigo-600" />
-                              <span>Academic Calculation (M6)</span>
+                              <span>Academic Calculation</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => setSelectedVerificationDoc(doc)}
                               className="cursor-pointer gap-2"
                             >
                               <Building2 className="h-3.5 w-3.5 text-seal-600" />
-                              <span>Authority Verification (M7)</span>
+                              <span>Authority Verification</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem

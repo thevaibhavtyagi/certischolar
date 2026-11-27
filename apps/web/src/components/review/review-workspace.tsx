@@ -668,8 +668,8 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 </div>
               )}
 
-              {/* PRECISION SVG BOUNDING BOX OVERLAYS */}
-              <div className="absolute inset-0 pointer-events-auto">
+              {/* PRECISION SVG BOUNDING BOX OVERLAYS (only interactive when raster image is loaded; let iframe remain scrollable/clickable) */}
+              <div className="absolute inset-0 pointer-events-none">
                 {fields.map((f) => {
                   if (!f.bbox) return null;
                   const isActive = f.fieldName === activeFieldName;
@@ -700,7 +700,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                         width: `${widthPct}%`,
                         height: `${heightPct}%`,
                       }}
-                      className={`absolute rounded transition-all cursor-pointer ${
+                      className={`pointer-events-auto absolute rounded transition-all cursor-pointer ${
                         isActive
                           ? isLowConf
                             ? 'ring-2 ring-amber-500 bg-amber-400/20 shadow-md shadow-amber-500/20 z-20'
