@@ -6,14 +6,19 @@
    ========================================================================== */
 
 :root {
-  /* --- Ink: Structure, brand, sidebar, headings, dark surfaces --- */
-  --ink-900: 10 10 10;    /* #0A0A0A - Headings, sidebar, hero */
-  --ink-800: 23 23 23;    /* #171717 - Hover on ink */
-  --ink-700: 38 38 38;    /* #262626 - Active on ink */
-  --ink-600: 64 64 64;    /* #404040 - Charts, secondary ink */
+  /* --- Ink: Structure, brand, sidebar, headings, dark surfaces (Matte Obsidian Charcoal) --- */
+  --ink-950: 15 15 17;    /* #0F0F11 - Deep obsidian contrast & backdrops */
+  --ink-900: 24 24 27;    /* #18181B - Headings, sidebar, auth panel, dark hero */
+  --ink-800: 39 39 42;    /* #27272A - Elevated charcoal surface, borders, hover on ink */
+  --ink-700: 63 63 70;    /* #3F3F46 - Active on ink, strong dark border */
+  --ink-600: 82 82 91;    /* #52525B - Secondary charcoal, muted icons */
 
   /* --- Slate: Neutrals, body text, borders, app canvas --- */
-  --slate-700: 59 74 99;    /* #3B4A63 - Body text */
+  --slate-950: 15 15 17;  /* #0F0F11 - Synced dark surface (prevents default navy leak) */
+  --slate-900: 24 24 27;  /* #18181B - Synced dark headings/cards */
+  --slate-800: 39 39 42;  /* #27272A - Synced dark borders */
+  --slate-700: 59 74 99;  /* #3B4A63 - Body text */
+  --slate-600: 71 85 105; /* #475569 - Secondary body text */
   --slate-500: 91 107 130;  /* #5B6B82 - Secondary text, meta */
   --slate-400: 134 147 167; /* #8693A7 - Disabled, muted icons */
   --slate-300: 197 206 218; /* #C5CEDA - Strong border, focus ring track */
@@ -92,10 +97,10 @@
   --space-12: 48px;
 
   /* --- Elevation & Shadows --- */
-  --shadow-1: 0 1px 2px rgb(14 31 56 / 0.06);
-  --shadow-2: 0 4px 14px rgb(14 31 56 / 0.10);
-  --shadow-3: 0 10px 30px rgb(14 31 56 / 0.18);
-  --shadow-4: 0 24px 60px rgb(14 31 56 / 0.35);
+  --shadow-1: 0 1px 2px rgb(24 24 27 / 0.05);
+  --shadow-2: 0 4px 14px rgb(24 24 27 / 0.08);
+  --shadow-3: 0 10px 30px rgb(24 24 27 / 0.14);
+  --shadow-4: 0 24px 60px rgb(24 24 27 / 0.28);
 
   /* --- Motion Duration Tokens --- */
   --dur-instant: 90ms;      /* Hover, press, checkbox */
@@ -115,11 +120,11 @@
 
 /* Dark Mode Tokens (Canonical light is default; document canvas stays light in every theme) */
 [data-theme="dark"], .dark {
-  --bg-canvas: 10 10 10;
-  --bg-surface: 18 18 18;
-  --bg-sunken: 28 28 28;
-  --border: 42 42 42;
-  --border-strong: 64 64 64;
+  --bg-canvas: 18 18 21;
+  --bg-surface: 24 24 27;
+  --bg-sunken: 34 34 38;
+  --border: 46 46 52;
+  --border-strong: 68 68 75;
   --text: 230 236 245;
   --text-body: 200 211 227;
   --text-muted: 154 168 191;

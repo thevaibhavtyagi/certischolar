@@ -28,6 +28,7 @@ const config: Config = {
       colors: {
         /* Ink: Structure, brand, sidebar, headings */
         ink: {
+          950: c('ink-950'),
           900: c('ink-900'),
           800: c('ink-800'),
           700: c('ink-700'),
@@ -35,7 +36,11 @@ const config: Config = {
         },
         /* Slate: Neutrals, borders, canvas, text */
         slate: {
+          950: c('slate-950'),
+          900: c('slate-900'),
+          800: c('slate-800'),
           700: c('slate-700'),
+          600: c('slate-600'),
           500: c('slate-500'),
           400: c('slate-400'),
           300: c('slate-300'),

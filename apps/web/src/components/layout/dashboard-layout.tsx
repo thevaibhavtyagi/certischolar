@@ -75,6 +75,12 @@ function isNavItemActive(itemHref: string, pathname: string, isReviewQuery: bool
         !pathname.includes('/review'))
     );
   }
+  if (itemHref === '/scholarships') {
+    return (
+      pathname === '/scholarships' ||
+      (pathname.startsWith('/scholarships/') && !pathname.startsWith('/scholarships/triage'))
+    );
+  }
   return (
     pathname === itemHref ||
     (itemHref !== '/dashboard' &&
@@ -109,14 +115,14 @@ function SidebarNavItems({
               isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
             } ${
               isActive
-                ? 'text-white bg-ink-800 shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-lens-600 before:rounded-r'
-                : 'text-slate-400 hover:text-white hover:bg-ink-800/60'
+                ? 'text-white bg-white/[0.08] shadow-2xs before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-lens-600 before:rounded-r'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]'
             }`}
             aria-current={isActive ? 'page' : undefined}
           >
             <Icon
               className={`h-4 w-4 shrink-0 ${
-                isActive ? 'text-white' : 'text-slate-400'
+                isActive ? 'text-white' : 'text-zinc-400'
               }`}
             />
             {!isCollapsed && (
@@ -127,7 +133,7 @@ function SidebarNavItems({
                     className={`text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold ${
                       item.badgeVariant === 'amber'
                         ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/30'
-                        : 'bg-slate-700 text-slate-300'
+                        : 'bg-white/10 text-zinc-200'
                     }`}
                   >
                     {item.badge}
@@ -305,10 +311,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     ];
     quickActionBtn = (
       <Link href="/documents?filter=review">
-        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-[#E27335] hover:bg-[#CC6328] text-white h-8 px-3 text-xs font-medium shadow-xs">
+        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-lens-600 hover:bg-lens-700 text-white h-8 px-3 text-xs font-medium shadow-xs">
           <span>Review Queue</span>
           {pendingReviewCount ? (
-            <span className="px-1.5 py-0.2 bg-[#B8541D]/60 rounded-full text-[10px] font-mono">
+            <span className="px-1.5 py-0.2 bg-lens-700/80 rounded-full text-[10px] font-mono">
               {pendingReviewCount}
             </span>
           ) : null}
@@ -348,7 +354,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     ];
     quickActionBtn = (
       <Link href="/scholarships/triage">
-        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white h-8 px-3 text-xs font-medium shadow-xs">
+        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-lens-600 hover:bg-lens-700 text-white h-8 px-3 text-xs font-medium shadow-xs">
           <Award className="h-3.5 w-3.5" />
           <span>Triage Desk</span>
         </Button>
@@ -437,13 +443,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 font-sans antialiased">
         {/* Desktop Left Rail (232px expanded / 64px collapsed - Blueprint Page 63) */}
         <aside
-          className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 bg-ink-900 border-r border-ink-800 text-slate-200 transition-all duration-200 ease-in-out ${
+          className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 bg-ink-900 border-r border-white/[0.08] text-zinc-200 transition-all duration-200 ease-in-out ${
             isCollapsed ? 'w-16' : 'w-[232px]'
           }`}
           aria-label="Sidebar navigation"
         >
           {/* Brand Lockup Header (52px matching topbar) */}
-          <div className="h-[52px] flex items-center px-4 border-b border-ink-800 bg-ink-900 shrink-0">
+          <div className="h-[52px] flex items-center px-4 border-b border-white/[0.07] bg-white/[0.02] shrink-0">
             {isCollapsed ? (
               <div className="w-full flex justify-center">
                 <Link href="/dashboard" aria-label="CertiScholar Home">
@@ -458,7 +464,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {/* Navigation Items */}
           <div className="flex-1 py-4 px-2.5 space-y-1 overflow-y-auto scrollbar-none">
             {!isCollapsed && (
-              <div className="px-3 pb-1.5 pt-1 text-[11px] font-mono uppercase tracking-wider text-slate-400 select-none">
+              <div className="px-3 pb-1.5 pt-1 text-[11px] font-mono uppercase tracking-wider text-zinc-400 select-none">
                 {navSectionTitle}
               </div>
             )}
@@ -473,14 +479,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Account & Collapse Footer */}
-          <div className="p-3 border-t border-ink-800 bg-ink-900/60 shrink-0">
+          <div className="p-3 border-t border-white/[0.07] bg-white/[0.02] shrink-0">
             <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5'}`}>
               <Link
                 href="/profile"
                 className="group shrink-0"
                 title="Profile & Security Settings"
               >
-                <Avatar className="h-8 w-8 border border-slate-700 group-hover:border-lens-400 transition-colors">
+                <Avatar className="h-8 w-8 border border-white/15 group-hover:border-lens-500 transition-colors">
                   <AvatarFallback className="bg-lens-700 text-white font-medium text-xs">
                     {userInitials}
                   </AvatarFallback>
@@ -492,7 +498,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <p className="text-[13px] font-semibold text-white truncate">
                     {user?.firstName} {user?.lastName}
                   </p>
-                  <p className="text-[11px] font-mono text-slate-400 truncate capitalize">
+                  <p className="text-[11px] font-mono text-zinc-400 truncate capitalize">
                     {role.replace('_', ' ')}
                   </p>
                 </div>
@@ -502,7 +508,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setIsCollapsed(!isCollapsed)}
-                className="p-1 rounded text-slate-400 hover:text-white hover:bg-ink-800 transition-colors shrink-0"
+                className="p-1 rounded text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors shrink-0"
                 title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
@@ -517,13 +523,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Mobile Header (h-[52px] - visible on <1024px) */}
-        <div className="lg:hidden flex items-center justify-between h-[52px] px-4 bg-ink-900 text-white sticky top-0 z-40 border-b border-ink-800 shrink-0">
+        <div className="lg:hidden flex items-center justify-between h-[52px] px-4 bg-ink-900 text-white sticky top-0 z-40 border-b border-white/[0.08] shrink-0">
           <Logo size="sm" variant="light" href="/dashboard" />
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-ink-800"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08]"
               aria-label="Open search"
             >
               <Search className="h-4 w-4" />
@@ -531,7 +537,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-ink-800"
+              className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/[0.08]"
               aria-label="Toggle navigation drawer"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -544,26 +550,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className="lg:hidden fixed inset-0 z-50 flex">
             {/* Scrim Overlay */}
             <div
-              className="fixed inset-0 bg-ink-900/60 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 bg-ink-950/60 backdrop-blur-xs transition-opacity"
               onClick={() => setMobileMenuOpen(false)}
             />
 
             {/* Drawer Pane */}
-            <div className="relative w-72 max-w-[80vw] bg-ink-900 border-r border-ink-800 text-slate-200 p-4 flex flex-col justify-between shadow-2xl z-10">
+            <div className="relative w-72 max-w-[80vw] bg-ink-900 border-r border-white/[0.08] text-zinc-200 p-4 flex flex-col justify-between shadow-2xl z-10">
               <div>
-                <div className="flex items-center justify-between pb-4 border-b border-ink-800 mb-3">
+                <div className="flex items-center justify-between pb-4 border-b border-white/[0.08] mb-3">
                   <Logo size="sm" variant="light" href="/dashboard" />
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white"
+                    className="p-1 rounded-lg text-zinc-400 hover:text-white"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                  <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                     {navSectionTitle}
                   </div>
                   {navItems.map((item) => {
@@ -579,8 +585,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         onClick={() => setMobileMenuOpen(false)}
                         className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                           isActive
-                            ? 'bg-ink-800 text-white font-semibold'
-                            : 'text-slate-300 hover:bg-ink-800/60'
+                            ? 'bg-white/[0.08] text-white font-semibold'
+                            : 'text-zinc-300 hover:bg-white/[0.05]'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -597,13 +603,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               </div>
 
               {/* Drawer User block */}
-              <div className="pt-4 border-t border-ink-800">
+              <div className="pt-4 border-t border-white/[0.08]">
                 <div className="flex items-center justify-between">
                   <div className="text-xs">
                     <p className="font-semibold text-white">
                       {user?.firstName} {user?.lastName}
                     </p>
-                    <p className="text-[11px] text-slate-400 capitalize">{role.replace('_', ' ')}</p>
+                    <p className="text-[11px] text-zinc-400 capitalize">{role.replace('_', ' ')}</p>
                   </div>
                   <Button
                     variant="ghost"
@@ -627,9 +633,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           }`}
         >
           {/* Top Bar Header (52px height - Blueprint Page 63) */}
-          <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 shadow-2xs">
+          <header className="h-[52px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20 shadow-2xs overflow-hidden">
             {/* Left: Dynamic Breadcrumbs */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0 shrink">
               <Breadcrumbs role={role} />
             </div>
 
@@ -637,7 +643,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              className="hidden md:flex items-center gap-2.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-[13px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 transition-colors w-64 lg:w-80 shadow-2xs"
+              className="hidden md:flex items-center gap-2 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-[13px] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 transition-colors w-48 lg:w-56 xl:w-72 shrink shadow-2xs"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
               <span className="flex-1 text-left truncate">Search documents, applications…</span>
@@ -672,7 +678,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
               {/* Authenticated Role Badge (Blueprint Page 63) */}
               <div
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-semibold select-none ${badgeColor}`}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 select-none ${badgeColor}`}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                 <span>{badgeLabel}</span>

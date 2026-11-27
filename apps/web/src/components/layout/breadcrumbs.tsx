@@ -76,10 +76,10 @@ export function Breadcrumbs({ role = 'student', className }: BreadcrumbsProps) {
   });
 
   return (
-    <nav aria-label="Breadcrumb" className={cn('flex items-center gap-1.5 text-xs text-slate-500', className)}>
+    <nav aria-label="Breadcrumb" className={cn('flex items-center gap-1.5 text-xs text-slate-500 min-w-0 whitespace-nowrap', className)}>
       <Link
         href="/dashboard"
-        className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors"
+        className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors whitespace-nowrap truncate max-w-[135px] xl:max-w-none"
       >
         {ROLE_DISPLAY_NAMES[role] || 'Workspace'}
       </Link>
@@ -88,13 +88,13 @@ export function Breadcrumbs({ role = 'student', className }: BreadcrumbsProps) {
         <React.Fragment key={item.href}>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 shrink-0" />
           {item.isLast ? (
-            <span className="font-semibold text-ink-900 dark:text-slate-100 capitalize truncate max-w-[200px]">
+            <span className="font-semibold text-ink-900 dark:text-slate-100 capitalize truncate max-w-[140px] xl:max-w-[200px]">
               {item.label}
             </span>
           ) : (
             <Link
               href={item.href}
-              className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors capitalize truncate max-w-[150px]"
+              className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors capitalize truncate max-w-[110px] xl:max-w-[150px]"
             >
               {item.label}
             </Link>

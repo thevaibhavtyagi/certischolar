@@ -40,22 +40,22 @@
 /* Subtle Hero Dot Grid per Blueprint §4.8 */
 .bg-hero-ink {
   background-color: #FFFFFF;
-  background-image: radial-gradient(rgba(14, 31, 56, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(24, 24, 27, 0.10) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
 /* Precise Box Shadows from Blueprint §8.4 */
 .shadow-cs-1 {
-  box-shadow: 0 1px 2px rgb(14 31 56 / 0.06);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05);
 }
 .shadow-cs-2 {
-  box-shadow: 0 4px 14px rgb(14 31 56 / 0.10);
+  box-shadow: 0 4px 14px rgb(24 24 27 / 0.08);
 }
 .shadow-cs-3 {
-  box-shadow: 0 10px 30px rgb(14 31 56 / 0.18);
+  box-shadow: 0 10px 30px rgb(24 24 27 / 0.14);
 }
 .shadow-cs-4 {
-  box-shadow: 0 24px 60px rgb(14 31 56 / 0.35);
+  box-shadow: 0 24px 60px rgb(24 24 27 / 0.28);
 }
 
 /* Pipeline active node subtle pulse (max 1 ambient loop on screen, 1.8s — Blueprint p. 41) */

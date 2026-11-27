@@ -135,7 +135,12 @@ export default function HomePage() {
       {/* ================================================================= */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 w-full">
         <div className="relative overflow-hidden rounded-2xl bg-ink-900 p-8 sm:p-12 shadow-cs-3 border border-ink-800">
-          {/* Oversized Watermark Scan Frame + Concentric Seal Mark at right (Image 2 Match) */}
+          {/* Subtle Warm Radial Highlight */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(226,115,53,0.12),transparent_55%)]"
+            aria-hidden="true"
+          />
+          {/* Oversized Watermark Scan Frame + Concentric Seal Mark at right */}
           <div
             className="pointer-events-none absolute -right-10 -bottom-12 select-none opacity-[0.08]"
             aria-hidden="true"
@@ -165,8 +170,8 @@ export default function HomePage() {
                 strokeWidth="3.2"
                 strokeLinecap="round"
               />
-              <circle cx="24" cy="24" r="11.2" stroke="#6FD0D8" strokeWidth="1.8" />
-              <circle cx="24" cy="24" r="6.6" fill="#6FD0D8" />
+              <circle cx="24" cy="24" r="11.2" stroke="#EA8B54" strokeWidth="1.8" />
+              <circle cx="24" cy="24" r="6.6" fill="#E27335" />
             </svg>
           </div>
 
@@ -174,7 +179,7 @@ export default function HomePage() {
             <h2 className="font-serif-brand text-[34px] sm:text-[42px] leading-[1.1] font-medium text-white tracking-tight">
               Ready when you are
             </h2>
-            <p className="text-[15.5px] text-[#AEBBD0] leading-relaxed">
+            <p className="text-[15.5px] text-zinc-300 leading-relaxed">
               Sign in with your institution account.
             </p>
             <div className="pt-2">
