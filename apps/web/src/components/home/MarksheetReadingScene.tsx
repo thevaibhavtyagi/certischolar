@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { cn } from '../../lib/utils';
-import { RotateCcw, AlertTriangle } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 interface MarksheetDocumentBodyProps {
   revealedBoxes: number[];
@@ -258,9 +258,6 @@ function sampleInspectionPath(progress: number): { x: number; y: number } {
 
 export function MarksheetReadingScene({ className }: { className?: string }) {
   const [revealedBoxes, setRevealedBoxes] = useState<number[]>([]);
-  const [calloutVisible, setCalloutVisible] = useState(false);
-  const [tetherD, setTetherD] = useState<string>('');
-  const [tetherPoints, setTetherPoints] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
 
   // Card dimensions & magnifying glass state (normalized 0..1 relative to #hero-doc-card)
   const [cardSize, setCardSize] = useState<{ width: number; height: number }>({ width: 530, height: 550 });
@@ -270,16 +267,11 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const docCardRef = useRef<HTMLDivElement>(null);
-  const flaggedBoxRef = useRef<HTMLSpanElement>(null);
-  const calloutCardRef = useRef<HTMLDivElement>(null);
   const hoverTargetRef = useRef<{ x: number; y: number } | null>(null);
   const currentLensRef = useRef<{ x: number; y: number }>({ x: 0.42, y: 0.16 });
 
   const startSequence = useCallback(() => {
     setRevealedBoxes([]);
-    setCalloutVisible(false);
-    setTetherD('');
-    setTetherPoints(null);
     hoverTargetRef.current = null;
     setSequenceEpoch((e) => e + 1);
 
@@ -289,11 +281,6 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
         setRevealedBoxes((prev) => (prev.includes(i) ? prev : [...prev, i]));
       }, 320 + i * 95);
     }
-
-    // Callout card appears as lens reaches 88.33 %
-    setTimeout(() => {
-      setCalloutVisible(true);
-    }, 1550);
   }, []);
 
   useEffect(() => {
@@ -351,46 +338,6 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
     return () => cancelAnimationFrame(rafId);
   }, [isHovering, sequenceEpoch]);
 
-  // Update curved tether path whenever callout becomes visible or window resizes
-  useEffect(() => {
-    if (!calloutVisible) return;
-
-    const updateTether = () => {
-      if (typeof window === 'undefined' || window.innerWidth < 640) {
-        setTetherD('');
-        setTetherPoints(null);
-        return;
-      }
-
-      if (!wrapRef.current || !flaggedBoxRef.current || !calloutCardRef.current) return;
-
-      const wrapRect = wrapRef.current.getBoundingClientRect();
-      const boxRect = flaggedBoxRef.current.getBoundingClientRect();
-      const cardRect = calloutCardRef.current.getBoundingClientRect();
-
-      const x1 = cardRect.right - wrapRect.left - 2;
-      const y1 = cardRect.top + 38 - wrapRect.top;
-      const x2 = boxRect.left + boxRect.width / 2 - wrapRect.left;
-      const y2 = boxRect.bottom - wrapRect.top + 2;
-
-      const cx1 = x1 + (x2 - x1) * 0.55;
-      const cy1 = y1;
-      const cx2 = x2;
-      const cy2 = y1 + (y2 - y1) * 0.35;
-
-      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      setTetherD(d);
-      setTetherPoints({ x1, y1, x2, y2 });
-    };
-
-    const timer = setTimeout(updateTether, 50);
-    window.addEventListener('resize', updateTether);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', updateTether);
-    };
-  }, [calloutVisible]);
-
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!docCardRef.current) return;
     const rect = docCardRef.current.getBoundingClientRect();
@@ -414,25 +361,6 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
   return (
     <div className={cn('relative w-full max-w-[530px] mx-auto select-none', className)}>
       <div ref={wrapRef} id="hero-scene-wrap" className="relative mx-auto">
-        {/* SVG Curved Dashed Tether Line connecting callout card to 88.33% flagged box */}
-        {tetherD && tetherPoints && (
-          <svg
-            className="pointer-events-none hidden sm:block absolute inset-0 w-full h-full z-30 overflow-visible"
-            aria-hidden="true"
-          >
-            <path
-              d={tetherD}
-              fill="none"
-              stroke="#C21F3A"
-              strokeWidth="2"
-              strokeDasharray="5 4"
-              strokeLinecap="round"
-            />
-            <circle cx={tetherPoints.x1} cy={tetherPoints.y1} r="4" fill="#C21F3A" />
-            <circle cx={tetherPoints.x2} cy={tetherPoints.y2} r="4" fill="#C21F3A" />
-          </svg>
-        )}
-
         {/* Raster-free HTML/CSS Marksheet Specimen */}
         <div
           ref={docCardRef}
@@ -441,7 +369,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
           onMouseLeave={handleMouseLeave}
           className="relative bg-[#FDFCFA] text-[#0A0A0A] rounded-xl shadow-cs-3 border border-slate-200 p-4 sm:p-5 overflow-hidden cursor-zoom-in"
         >
-          <MarksheetDocumentBody revealedBoxes={revealedBoxes} flaggedBoxRef={flaggedBoxRef} />
+          <MarksheetDocumentBody revealedBoxes={revealedBoxes} />
         </div>
 
         {/* Photorealistic Floating Optical Magnifying Glass */}
@@ -566,45 +494,6 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
             </div>
           </div>
         </div>
-
-        {/* Floating Flagged Field Callout Card (Blueprint p. 57 item 5) */}
-        {calloutVisible && (
-          <div
-            ref={calloutCardRef}
-            id="hero-callout-card"
-            className="mt-4 sm:mt-0 sm:absolute sm:-bottom-7 sm:-left-8 z-40 w-full sm:w-[292px] bg-white text-ink-900 rounded-xl shadow-cs-4 border border-slate-200 p-4 transition-all duration-300 animate-in fade-in zoom-in-95"
-          >
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <span className="text-[12.5px] font-semibold text-ink-900">Percentage (printed)</span>
-              <span className="inline-flex items-center gap-1 px-2 h-[20px] rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
-                Needs a check
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div>
-                <div className="text-[11px] text-slate-500">Printed</div>
-                <div className="font-mono text-[15px] font-semibold text-ink-900">88.33 %</div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-16 h-1.5 bg-slate-200 rounded-full relative overflow-hidden">
-                  <div className="h-full bg-amber-500 rounded-full" style={{ width: '71%' }} />
-                  {/* Threshold tick at 0.80 */}
-                  <div className="absolute top-0 bottom-0 left-[80%] w-[1.5px] bg-ink-900/60" />
-                </div>
-                <span className="font-mono text-[12px] font-medium text-amber-700">0.71</span>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-crimson-100/75 border border-crimson-500/30 text-crimson-700 text-[12px] leading-snug flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" />
-              <div>
-                <span className="font-medium">Marks add up to 86.33%.</span> Sent to an officer.
-                <strong className="block mt-0.5">Nothing was guessed.</strong>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Quiet replay control tucked under marksheet */}
         <div className="mt-3 flex justify-end">
