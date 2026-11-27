@@ -514,7 +514,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 >
                   {/* Thumbnail Container */}
                   <div className="aspect-[3/4] w-full rounded bg-white overflow-hidden border border-slate-100 flex items-center justify-center relative">
-                    {previewImgUrl && !previewImgError ? (
+                    {!isPdf && previewImgUrl && !previewImgError ? (
                       <img
                         src={previewImgUrl}
                         alt={`Page ${pageNum}`}
@@ -568,20 +568,20 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 transform: `scale(${zoom}) rotate(${rotation}deg)`,
               }}
             >
-              {/* The Actual Rendered Document Image (or native PDF iframe fallback) */}
-              {previewImgUrl && !previewImgError ? (
+              {/* The Actual Rendered Document (native PDF iframe or raster image) */}
+              {isPdf && rawStorageUrl ? (
+                <iframe
+                  src={rawStorageUrl}
+                  title={doc.originalFilename}
+                  className="w-[780px] max-w-[75vw] h-[80vh] rounded-md shadow-2xl border border-slate-300 bg-white"
+                />
+              ) : previewImgUrl && !previewImgError ? (
                 <img
                   ref={imageRef}
                   src={previewImgUrl}
                   alt={doc.originalFilename}
                   onError={() => setPreviewImgError(true)}
                   className="max-h-[82vh] w-auto max-w-none object-contain rounded-md shadow-2xl block border border-slate-300 bg-white pointer-events-auto select-none"
-                />
-              ) : rawStorageUrl && isPdf ? (
-                <iframe
-                  src={rawStorageUrl}
-                  title={doc.originalFilename}
-                  className="w-[780px] max-w-[75vw] h-[80vh] rounded-md shadow-2xl border border-slate-300 bg-white"
                 />
               ) : (
                 <div className="h-[700px] w-[500px] bg-white rounded-md shadow-xl flex items-center justify-center text-slate-400">

@@ -29,8 +29,6 @@ import {
   FileText,
   MapPin,
   Split,
-  Eye,
-  EyeOff,
   ZoomIn,
   ZoomOut,
   ExternalLink,
@@ -61,9 +59,11 @@ export function ExtractedFieldsViewer({
   const [imageLoaded, setImageLoaded] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1);
-  const [showHighlights, setShowHighlights] = useState<boolean>(true);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [docTotalPages, setDocTotalPages] = useState<number>(1);
+
+  // Determine file type from filename prop
+  const isPdf = documentFilename.toLowerCase().endsWith('.pdf');
 
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -112,6 +112,7 @@ export function ExtractedFieldsViewer({
       setCurrentPage(1);
       setDocTotalPages(1);
       setActiveField(null);
+      // Note: isPdf is derived from documentFilename prop, no need to reset
     }
   }, [isOpen, documentId]);
 
@@ -172,27 +173,6 @@ export function ExtractedFieldsViewer({
     docTotalPages,
     ...(extraction?.fields?.map((f) => f.pageNumber || 1) || [1])
   );
-
-  // Build preview image URL with token preserved and requested page set
-  const previewImgUrl = docPreviewUrl
-    ? (() => {
-        try {
-          const isAbsolute = /^https?:\/\//i.test(docPreviewUrl);
-          const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-          const urlObj = new URL(docPreviewUrl, origin);
-          urlObj.searchParams.set('renderImage', 'true');
-          urlObj.searchParams.set('page', String(currentPage));
-          return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
-        } catch {
-          let cleaned = docPreviewUrl
-            .replace(/([?&])renderImage=[^&]*/g, '')
-            .replace(/([?&])page=[^&]*/g, '');
-          cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
-          const sep = cleaned.includes('?') ? '&' : '?';
-          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
-        }
-      })()
-    : null;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -361,7 +341,7 @@ export function ExtractedFieldsViewer({
               <TabsList className="grid w-full grid-cols-3 bg-slate-100 p-1 rounded-xl">
                 <TabsTrigger value="side-by-side" className="text-xs font-semibold gap-1.5 data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs">
                   <Split className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Interactive Real Document Overlay</span>
+                  <span>Document Preview</span>
                 </TabsTrigger>
                 <TabsTrigger value="table" className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-indigo-700 data-[state=active]:shadow-xs">
                   Extracted Values Table
@@ -452,21 +432,6 @@ export function ExtractedFieldsViewer({
 
                         <div className="h-4 w-px bg-slate-700 mx-1" />
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={`h-7 px-2 gap-1 text-[11px] ${
-                            showHighlights
-                              ? 'text-emerald-400 hover:bg-slate-800'
-                              : 'text-slate-400 hover:bg-slate-800'
-                          }`}
-                          onClick={() => setShowHighlights(!showHighlights)}
-                          title="Toggle Highlight Overlays"
-                        >
-                          {showHighlights ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                          <span>{showHighlights ? 'Highlights On' : 'Hidden'}</span>
-                        </Button>
-
                         {docPreviewUrl && (
                           <a
                             href={docPreviewUrl}
@@ -481,22 +446,56 @@ export function ExtractedFieldsViewer({
                       </div>
                     </div>
 
-                    {/* Real Document Container with Precise Overlays */}
+                    {/* Real Document Container */}
                     <div className="relative w-full min-h-[500px] max-h-[640px] bg-slate-950 rounded-b-xl border-2 border-slate-800 shadow-xl overflow-auto flex items-center justify-center p-3 select-none">
-                      {isUrlLoading || (!imageLoaded && !imageError && previewImgUrl) ? (
+                      {isUrlLoading ? (
                         <div className="flex flex-col items-center gap-3 text-slate-400 py-16">
                           <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
-                          <span className="text-xs">Loading authentic document artifact...</span>
+                          <span className="text-xs">Loading document preview...</span>
                         </div>
-                      ) : null}
-
-                      {imageError && docPreviewUrl && documentFilename.toLowerCase().endsWith('.pdf') ? (
+                      ) : isPdf && docPreviewUrl ? (
+                        /* PDF: render natively in browser iframe — no rasterization needed */
                         <iframe
                           src={docPreviewUrl}
                           title={documentFilename}
                           className="w-full h-[540px] rounded-lg border border-slate-700 bg-white"
                         />
-                      ) : imageError ? (
+                      ) : !isPdf && docPreviewUrl && !imageError ? (
+                        /* Non-PDF image: render as raster */
+                        <div
+                          className={`relative inline-block transition-transform duration-150 ease-out origin-center ${
+                            !imageLoaded ? 'hidden' : ''
+                          }`}
+                          style={{ transform: `scale(${zoom})` }}
+                        >
+                          <img
+                            src={(() => {
+                              try {
+                                const isAbsolute = /^https?:\/\//i.test(docPreviewUrl);
+                                const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+                                const urlObj = new URL(docPreviewUrl, origin);
+                                urlObj.searchParams.set('renderImage', 'true');
+                                urlObj.searchParams.set('page', String(currentPage));
+                                return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
+                              } catch {
+                                return docPreviewUrl;
+                              }
+                            })()}
+                            alt={documentFilename}
+                            loading="eager"
+                            decoding="async"
+                            onLoad={() => {
+                              setImageLoaded(true);
+                              setImageError(false);
+                            }}
+                            onError={() => {
+                              setImageError(true);
+                              setImageLoaded(false);
+                            }}
+                            className="max-h-[600px] w-auto max-w-full object-contain rounded-lg shadow-2xl block border border-slate-700 pointer-events-none select-none bg-white"
+                          />
+                        </div>
+                      ) : imageError || (!docPreviewUrl && !isUrlLoading) ? (
                         <div className="flex flex-col items-center gap-3 text-slate-400 py-16 text-center">
                           <AlertTriangle className="h-8 w-8 text-amber-400" />
                           <span className="text-xs">Unable to display document preview</span>
@@ -510,114 +509,14 @@ export function ExtractedFieldsViewer({
                           </Button>
                         </div>
                       ) : null}
-
-                      {previewImgUrl && !imageError ? (
-                        <div
-                          className={`relative inline-block transition-transform duration-150 ease-out origin-center ${
-                            !imageLoaded ? 'hidden' : ''
-                          }`}
-                          style={{ transform: `scale(${zoom})` }}
-                        >
-                          {/* REAL IMAGE OF THE DOCUMENT (BOTH FOR IMAGES AND RASTERIZED PDFS) */}
-                          <img
-                            src={previewImgUrl}
-                            alt={documentFilename}
-                            loading="eager"
-                            decoding="async"
-                            onLoad={() => {
-                              setImageLoaded(true);
-                              setImageError(false);
-                            }}
-                            onError={() => {
-                              // If loading directly from :4000 failed, attempt same-origin Next.js rewrite proxy
-                              if (previewImgUrl.startsWith('http://localhost:4000/api/v1/')) {
-                                const proxiedUrl = previewImgUrl.replace('http://localhost:4000/api/v1/', '/api/v1/');
-                                if (proxiedUrl !== previewImgUrl) {
-                                  setDocPreviewUrl(proxiedUrl);
-                                  return;
-                                }
-                              }
-                              setImageError(true);
-                              setImageLoaded(false);
-                            }}
-                            className="max-h-[600px] w-auto max-w-full object-contain rounded-lg shadow-2xl block border border-slate-700 pointer-events-none select-none bg-white"
-                          />
-
-                          {/* PRECISION BOUNDING BOX OVERLAYS ON TOP OF REAL DOCUMENT */}
-                          {imageLoaded &&
-                            showHighlights &&
-                            extraction.fields
-                              ?.filter((f) => (f.pageNumber || 1) === currentPage)
-                              ?.map((f) => {
-                              if (!f.bbox) return null;
-                              const isSelected = activeField === f.fieldName;
-                              const isWarning =
-                                f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
-
-                              const leftPct = Math.max(0, Math.min(98, f.bbox.x * 100));
-                              const topPct = Math.max(0, Math.min(98, f.bbox.y * 100));
-                              const widthPct = Math.max(1, Math.min(100 - leftPct, f.bbox.width * 100));
-                              const heightPct = Math.max(1, Math.min(100 - topPct, f.bbox.height * 100));
-
-                              return (
-                                <div
-                                  key={f.fieldName}
-                                  style={{
-                                    left: `${leftPct}%`,
-                                    top: `${topPct}%`,
-                                    width: `${widthPct}%`,
-                                    height: `${heightPct}%`,
-                                  }}
-                                  onClick={() => setActiveField(f.fieldName)}
-                                  onMouseEnter={() => setActiveField(f.fieldName)}
-                                  className={`absolute transition-all cursor-pointer rounded-xs z-10 group ${
-                                    isSelected
-                                      ? 'border-2 border-indigo-400 ring-4 ring-indigo-400/80 bg-indigo-500/40 shadow-[0_0_25px_rgba(99,102,241,0.9)] z-30 scale-[1.03]'
-                                      : isWarning
-                                      ? 'border-2 border-amber-400 ring-2 ring-amber-400/50 bg-amber-500/25 hover:bg-amber-500/35 z-20'
-                                      : 'border-2 border-emerald-400 bg-emerald-400/20 hover:border-emerald-300 hover:bg-emerald-400/30 z-10'
-                                  }`}
-                                >
-                                  {/* Floating Pinpoint Tooltip */}
-                                  <div
-                                    className={`absolute left-0 bottom-full mb-1 transition-all pointer-events-none whitespace-nowrap z-40 ${
-                                      isSelected
-                                        ? 'opacity-100 scale-100'
-                                        : 'opacity-0 group-hover:opacity-100 scale-95'
-                                    }`}
-                                  >
-                                    <div className="bg-slate-900/95 text-white border border-slate-700 backdrop-blur-md px-2.5 py-1 rounded-md shadow-2xl text-[10px] font-mono flex items-center gap-1.5">
-                                      <span
-                                        className={`w-2 h-2 rounded-full ${
-                                          isSelected
-                                            ? 'bg-indigo-400'
-                                            : isWarning
-                                            ? 'bg-amber-400'
-                                            : 'bg-emerald-400'
-                                        }`}
-                                      />
-                                      <strong className="text-slate-200">{f.label}:</strong>
-                                      <span className="font-semibold text-emerald-300">
-                                        {formatValue(f.value, f.dataType)}
-                                      </span>
-                                      <span className="text-slate-400">
-                                        ({Math.round(f.confidence * 100)}%)
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                        </div>
-                      ) : null}
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
                       <span className="flex items-center gap-1">
-                        <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-                        Click any box to inspect and focus corresponding field value
+                        <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                        Original uploaded document preview
                       </span>
-                      <span>Calibrated to OCR ground truth pixel coordinate grid</span>
+                      <span>{documentFilename}</span>
                     </div>
                   </div>
 
@@ -627,7 +526,6 @@ export function ExtractedFieldsViewer({
                       <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                         Extracted Fields & Values ({extraction.fields?.length || 0})
                       </h4>
-                      <span className="text-[11px] text-slate-400">Click field to locate on canvas</span>
                     </div>
 
                     {extraction.fields?.map((f) => {
