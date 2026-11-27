@@ -484,7 +484,7 @@ export default function ProfilePage() {
                 <Button
                   type="submit"
                   disabled={updateProfileMutation.isPending || isUpdateLimitReached}
-                  className="h-10 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs gap-2 shadow-sm ml-auto"
+                  className="h-10 px-6 rounded-xl bg-lens-600 hover:bg-lens-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs gap-2 shadow-sm ml-auto"
                 >
                   <Save className="h-4 w-4" />
                   <span>
@@ -630,7 +630,7 @@ export default function ProfilePage() {
                 <Button
                   type="submit"
                   disabled={changePasswordMutation.isPending}
-                  className="h-10 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs gap-2 shadow-sm"
+                  className="h-10 px-6 rounded-xl bg-lens-600 hover:bg-lens-700 text-white font-bold text-xs gap-2 shadow-sm"
                 >
                   <Lock className="h-4 w-4" />
                   <span>{changePasswordMutation.isPending ? 'Updating Password...' : 'Update Password'}</span>

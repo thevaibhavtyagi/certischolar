@@ -463,7 +463,7 @@ export function ScholarshipRuleBuilderModal({
             size="sm"
             onClick={handleSave}
             disabled={createMutation.isPending || updateMutation.isPending || !code || !name}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="bg-lens-600 hover:bg-lens-700 text-white"
           >
             {createMutation.isPending || updateMutation.isPending
               ? 'Saving...'

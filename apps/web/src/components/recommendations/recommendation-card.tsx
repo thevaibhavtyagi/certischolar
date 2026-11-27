@@ -270,7 +270,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
             <button
               type="button"
               onClick={() => onApply?.(scholarshipCode)}
-              className="flex-1 rounded-lg bg-blue-600 py-2 px-3 text-center text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+              className="flex-1 rounded-lg bg-lens-600 py-2 px-3 text-center text-xs font-semibold text-white shadow-sm transition hover:bg-lens-700"
             >
               Apply Now
             </button>
@@ -279,7 +279,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
               href={safeNextAction.navigationRoute}
               className={`flex-1 rounded-lg py-2 px-3 text-center text-xs font-semibold transition ${
                 safeNextAction.isActionableNow
-                  ? 'bg-stone-900 text-white hover:bg-black dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white'
+                  ? 'bg-ink-900 text-white hover:bg-ink-800 dark:bg-zinc-100 dark:text-ink-900 dark:hover:bg-white'
                   : 'bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400'
               }`}
             >

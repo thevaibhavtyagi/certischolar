@@ -201,7 +201,7 @@ export function RuleSandboxModal({
                 size="sm"
                 onClick={handleSimulate}
                 disabled={evalMutation.isPending}
-                className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 px-3"
+                className="ml-auto bg-lens-600 hover:bg-lens-700 text-white text-xs h-8 px-3"
               >
                 <Play className="w-3.5 h-3.5 mr-1" />
                 {evalMutation.isPending ? 'Simulating...' : 'Run Simulation'}

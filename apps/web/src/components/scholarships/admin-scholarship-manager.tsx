@@ -94,7 +94,7 @@ export function AdminScholarshipManager() {
           <Button
             size="sm"
             onClick={handleCreateNew}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs whitespace-nowrap"
+            className="bg-lens-600 hover:bg-lens-700 text-white text-xs whitespace-nowrap"
           >
             <Plus className="w-4 h-4 mr-1.5" /> Define Scholarship
           </Button>
@@ -168,7 +168,7 @@ export function AdminScholarshipManager() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleOpenSandbox(sch)}
-                          className="text-xs h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                          className="text-xs h-8 border-lens-200 text-lens-700 hover:bg-lens-50"
                         >
                           <FlaskConical className="w-3.5 h-3.5 mr-1" /> Test Sandbox
                         </Button>

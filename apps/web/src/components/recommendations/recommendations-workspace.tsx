@@ -339,7 +339,7 @@ export const RecommendationsWorkspace: React.FC = () => {
                           cx="24"
                           cy="24"
                           r="20"
-                          stroke="#0E7C86"
+                          stroke="#E27335"
                           strokeWidth="3.5"
                           strokeDasharray={125.6}
                           strokeDashoffset={125.6 - (125.6 * totalScore) / 100}

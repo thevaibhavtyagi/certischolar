@@ -165,8 +165,8 @@ export function ScholarshipOfficerDesk() {
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Award className="w-6 h-6 text-indigo-600" />
+          <h2 className="text-xl font-bold text-ink-900 flex items-center gap-2">
+            <Award className="w-6 h-6 text-lens-600" />
             Scholarship Officer Review & Award Desk
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -196,7 +196,7 @@ export function ScholarshipOfficerDesk() {
             onClick={() => setStatusFilter(tab.key)}
             className={`rounded-full text-xs px-3.5 ${
               statusFilter === tab.key
-                ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                ? 'bg-ink-900 hover:bg-ink-800 text-white shadow-cs-1'
                 : 'text-slate-700'
             }`}
           >
@@ -208,23 +208,22 @@ export function ScholarshipOfficerDesk() {
       {/* Applications Table */}
       <Card className="border-slate-200">
         <CardContent className="p-0">
-          <Table>
+          <Table className="w-full">
             <TableHeader>
-              <TableRow className="bg-slate-50 text-xs">
-                <TableHead>Application #</TableHead>
-                <TableHead>Student Candidate</TableHead>
-                <TableHead>Scholarship</TableHead>
-                <TableHead>Grant Amount</TableHead>
-                <TableHead>Match Score</TableHead>
-                <TableHead>Evaluation Status</TableHead>
-                <TableHead>Submitted Date</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+              <TableRow className="bg-slate-50 text-[11px]">
+                <TableHead className="px-3 whitespace-nowrap">Application #</TableHead>
+                <TableHead className="px-3">Candidate</TableHead>
+                <TableHead className="px-3">Scholarship</TableHead>
+                <TableHead className="px-2.5 whitespace-nowrap">Grant</TableHead>
+                <TableHead className="px-2.5 whitespace-nowrap">Score</TableHead>
+                <TableHead className="px-2.5 whitespace-nowrap">Status</TableHead>
+                <TableHead className="px-3 text-right whitespace-nowrap">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-10 text-slate-400">
+                  <TableCell colSpan={7} className="text-center py-10 text-slate-400">
                     Loading scholarship application queue...
                   </TableCell>
                 </TableRow>
@@ -233,48 +232,50 @@ export function ScholarshipOfficerDesk() {
                   const appId = app.id || app._id;
                   return (
                     <TableRow key={appId} className="text-sm hover:bg-slate-50/80">
-                      <TableCell className="font-mono font-semibold text-slate-900">
+                      <TableCell className="px-3 whitespace-nowrap">
                         <Link
                           href={`/applications/${appId}`}
-                          className="hover:text-indigo-600 transition-colors"
+                          className="font-mono text-[11.5px] font-semibold text-ink-900 hover:text-lens-600 transition-colors block"
                         >
                           {app.applicationNumber}
                         </Link>
+                        <div className="text-[10.5px] text-slate-400 font-mono">
+                          {new Date(app.submittedAt).toLocaleDateString()}
+                        </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-3 max-w-[165px]">
                         <Link
                           href={`/applications/${appId}`}
-                          className="font-medium text-slate-900 hover:text-indigo-600 transition-colors block"
+                          className="font-medium text-ink-900 hover:text-lens-600 transition-colors block truncate text-xs"
                         >
                           {app.studentName || 'Student'}
                         </Link>
-                        <div className="text-xs text-slate-500">{app.studentEmail}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{app.studentEmail}</div>
                       </TableCell>
-                      <TableCell className="font-medium text-slate-800">
-                        {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
+                      <TableCell className="px-3 font-medium text-slate-800 max-w-[175px]">
+                        <span className="line-clamp-2 text-xs leading-snug">
+                          {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
+                        </span>
                       </TableCell>
-                      <TableCell className="font-semibold text-emerald-700">
+                      <TableCell className="px-2.5 font-semibold text-emerald-700 whitespace-nowrap text-xs font-mono">
                         ₹{(app.grantAmount || app.scholarshipId?.grantAmount || 0).toLocaleString('en-IN')}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-2.5 whitespace-nowrap">
                         {app.evaluationResult?.eligibilityScore !== undefined ? (
-                          <span className="font-bold text-slate-800">
+                          <span className="font-bold text-ink-900 font-mono text-xs">
                             {app.evaluationResult.eligibilityScore}%
                           </span>
                         ) : (
                           <span className="text-xs text-slate-400">N/A</span>
                         )}
                       </TableCell>
-                      <TableCell>{getStatusBadge(app.status)}</TableCell>
-                      <TableCell className="text-xs text-slate-500">
-                        {new Date(app.submittedAt).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="px-2.5 whitespace-nowrap">{getStatusBadge(app.status)}</TableCell>
+                      <TableCell className="px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             size="sm"
                             variant="outline"
-                            className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                            className="h-7 px-2 text-xs border-slate-300 text-ink-900 hover:bg-slate-50"
                             onClick={() => handleOpenDecision(app)}
                           >
                             <Eye className="w-3.5 h-3.5 mr-1" /> Inspect
@@ -282,7 +283,7 @@ export function ScholarshipOfficerDesk() {
                           <Link href={`/applications/${appId}`}>
                             <Button
                               size="sm"
-                              className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-1"
+                              className="h-7 px-2.5 text-xs bg-lens-600 hover:bg-lens-700 text-white font-medium gap-1"
                             >
                               <span>Workspace</span>
                               <ArrowRight className="w-3 h-3" />
@@ -295,7 +296,7 @@ export function ScholarshipOfficerDesk() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-500">
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-500">
                     <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     No scholarship applications found in this queue.
                   </TableCell>

@@ -172,7 +172,7 @@ export function StudentApplicationTracker() {
                     isDone
                       ? 'bg-emerald-600 text-white shadow-2xs'
                       : isActive
-                      ? 'bg-indigo-600 text-white ring-2 ring-indigo-200 animate-pulse'
+                      ? 'bg-lens-600 text-white ring-2 ring-lens-200 animate-pulse'
                       : isFailed
                       ? 'bg-rose-600 text-white'
                       : 'bg-slate-100 text-slate-400 border border-slate-200'
@@ -191,7 +191,7 @@ export function StudentApplicationTracker() {
                     isDone
                       ? 'text-emerald-800 font-semibold'
                       : isActive
-                      ? 'text-indigo-800 font-bold'
+                      ? 'text-lens-700 font-bold'
                       : isFailed
                       ? 'text-rose-700'
                       : 'text-slate-400'
@@ -210,7 +210,7 @@ export function StudentApplicationTracker() {
   if (isLoading) {
     return (
       <div className="py-16 text-center space-y-3">
-        <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        <div className="w-8 h-8 border-3 border-lens-600 border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-xs text-slate-500 font-medium">Loading your scholarship applications...</p>
       </div>
     );
@@ -219,33 +219,37 @@ export function StudentApplicationTracker() {
   return (
     <div className="space-y-6">
       {/* Top Banner & Quick Action */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl shadow-md border border-slate-800">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold mb-2 border border-indigo-400/30">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-ink-900 text-white p-6 rounded-2xl shadow-md border border-ink-800 relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(226,115,53,0.12),transparent_55%)]"
+          aria-hidden="true"
+        />
+        <div className="relative z-10">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-lens-600/20 text-lens-300 text-xs font-semibold mb-2 border border-lens-500/30">
+            <Sparkles className="w-3.5 h-3.5 text-lens-300" />
             <span>Student Application Tracking Desk</span>
           </div>
-          <h2 className="text-2xl font-bold flex items-center gap-2 tracking-tight">
-            <Award className="w-7 h-7 text-amber-400" />
-            My Scholarship Applications & Status
+          <h2 className="text-2xl font-bold text-white flex items-center gap-2 tracking-tight">
+            <Award className="w-7 h-7 text-lens-500" />
+            <span>My Scholarship Applications &amp; Status</span>
           </h2>
-          <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+          <p className="text-zinc-300 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
             Monitor real-time committee review, document qualification audits, official officer remarks,
             and final grant disbursement for all your submitted scholarships.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative z-10 flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={() => refetch()}
-            className="text-xs bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700"
+            className="text-xs bg-white/10 border-white/15 text-zinc-200 hover:bg-white/15"
           >
             <RotateCw className="w-3.5 h-3.5 mr-1" /> Refresh
           </Button>
           <Link href="/scholarships">
-            <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 shadow-sm">
+            <Button size="sm" className="bg-lens-600 hover:bg-lens-700 text-white text-xs gap-1.5 shadow-sm">
               <Sparkles className="w-3.5 h-3.5" /> Discover Scholarships
             </Button>
           </Link>
@@ -394,7 +398,7 @@ export function StudentApplicationTracker() {
             </p>
             {applications.length === 0 && (
               <Link href="/scholarships">
-                <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs mt-2">
+                <Button size="sm" className="bg-lens-600 hover:bg-lens-700 text-white text-xs mt-2">
                   <Sparkles className="w-3.5 h-3.5 mr-1.5" /> Discover Available Scholarships
                 </Button>
               </Link>

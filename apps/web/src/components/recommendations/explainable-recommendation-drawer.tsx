@@ -307,14 +307,14 @@ export const ExplainableRecommendationDrawer: React.FC<ExplainableRecommendation
                     onClose();
                     onApply?.(scholarshipCode);
                   }}
-                  className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+                  className="rounded-lg bg-lens-600 px-5 py-2 text-xs font-bold text-white shadow hover:bg-lens-700"
                 >
                   Proceed to Application →
                 </button>
               ) : (
                 <a
                   href={nextRecommendedAction.navigationRoute}
-                  className="rounded-lg bg-stone-900 px-5 py-2 text-xs font-bold text-white hover:bg-black dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
+                  className="rounded-lg bg-ink-900 px-5 py-2 text-xs font-bold text-white hover:bg-ink-800 dark:bg-zinc-100 dark:text-ink-900 dark:hover:bg-white"
                 >
                   {nextRecommendedAction.label} →
                 </a>

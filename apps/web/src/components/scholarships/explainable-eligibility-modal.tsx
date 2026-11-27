@@ -93,7 +93,7 @@ export function ExplainableEligibilityModal({
                     cx="24"
                     cy="24"
                     r="20"
-                    stroke={isAllPassed ? '#0F7A4F' : '#0E7C86'}
+                    stroke={isAllPassed ? '#0F7A4F' : '#E27335'}
                     strokeWidth="3.5"
                     strokeDasharray={125.6}
                     strokeDashoffset={125.6 - (125.6 * (evaluation.eligibilityScore || 80)) / 100}

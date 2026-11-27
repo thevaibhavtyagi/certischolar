@@ -96,7 +96,7 @@ export const ScholarshipComparisonModal: React.FC<ScholarshipComparisonModalProp
                         onClose();
                         onApply?.(s.code);
                       }}
-                      className="w-full rounded-lg bg-blue-600 py-2 px-3 text-center text-xs font-bold text-white shadow transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+                      className="w-full rounded-lg bg-lens-600 py-2 px-3 text-center text-xs font-bold text-white shadow transition hover:bg-lens-700"
                     >
                       Apply Now →
                     </button>
