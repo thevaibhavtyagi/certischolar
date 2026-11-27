@@ -137,7 +137,7 @@ export function ScholarshipOfficerDesk() {
         );
       case 'UNDER_REVIEW':
         return (
-          <Badge className="bg-amber-600 text-white hover:bg-amber-700">
+          <Badge className="bg-[#E27335] text-white hover:bg-[#CC6328]">
             <Clock className="w-3.5 h-3.5 mr-1" /> Under Review
           </Badge>
         );

@@ -122,7 +122,7 @@ export function ReturnForCorrectionDialog({
               size="sm"
               onClick={handleSubmit}
               disabled={!instructions.trim() || isSubmitting}
-              className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-cs-1"
+              className="text-xs h-8 bg-[#E27335] hover:bg-[#CC6328] text-white font-medium shadow-cs-1"
             >
               {isSubmitting ? 'Returning...' : 'Return to student'}
             </Button>

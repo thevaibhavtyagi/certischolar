@@ -305,10 +305,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     ];
     quickActionBtn = (
       <Link href="/documents?filter=review">
-        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white h-8 px-3 text-xs font-medium shadow-xs">
+        <Button size="sm" className="hidden sm:inline-flex items-center gap-1.5 bg-[#E27335] hover:bg-[#CC6328] text-white h-8 px-3 text-xs font-medium shadow-xs">
           <span>Review Queue</span>
           {pendingReviewCount ? (
-            <span className="px-1.5 py-0.2 bg-amber-700/60 rounded-full text-[10px] font-mono">
+            <span className="px-1.5 py-0.2 bg-[#B8541D]/60 rounded-full text-[10px] font-mono">
               {pendingReviewCount}
             </span>
           ) : null}

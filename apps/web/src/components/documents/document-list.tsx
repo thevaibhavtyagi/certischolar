@@ -284,7 +284,7 @@ export function DocumentList() {
             onClick={() => setSegment('needs_action')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
               segment === 'needs_action'
-                ? 'bg-amber-600 text-white shadow-cs-1'
+                ? 'bg-[#E27335] text-white shadow-cs-1'
                 : 'bg-amber-50/60 text-amber-800 hover:bg-amber-100/80 border border-amber-200/60'
             }`}
           >

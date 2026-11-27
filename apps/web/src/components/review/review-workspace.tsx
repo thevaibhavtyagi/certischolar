@@ -705,7 +705,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                     onClick={() => setFieldFilter('needs_attention')}
                     className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
                       fieldFilter === 'needs_attention'
-                        ? 'bg-amber-600 text-white font-semibold'
+                        ? 'bg-[#E27335] text-white font-semibold'
                         : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
                     }`}
                   >

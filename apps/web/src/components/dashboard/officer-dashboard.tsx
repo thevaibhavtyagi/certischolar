@@ -56,7 +56,7 @@ interface OfficerDashboardProps {
 type TriageTab = 'all' | 'math_discrepancy' | 'type_mismatch' | 'low_confidence';
 
 export function OfficerDashboard({
-  user,
+  user: _user,
   documents,
   isLoading,
   onOpenOcr,
@@ -156,11 +156,10 @@ export function OfficerDashboard({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Badge className="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2.5 py-0.5 gap-1">
+            <Badge className="bg-[#E27335] hover:bg-[#CC6328] text-white text-xs px-2.5 py-0.5 gap-1">
               <FileCheck2 className="h-3.5 w-3.5" />
               Verification Officer Console
             </Badge>
-            <span className="text-xs text-slate-500 font-mono">{user?.email}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Human Review & Exception Queue
@@ -172,7 +171,7 @@ export function OfficerDashboard({
 
         <div className="flex gap-2">
           <Link href="/documents?status=review_pending">
-            <Button className="bg-amber-600 hover:bg-amber-700 text-white gap-2 shadow-sm shrink-0">
+            <Button className="bg-[#E27335] hover:bg-[#CC6328] text-white gap-2 shadow-sm shrink-0">
               <AlertTriangle className="h-4 w-4" />
               <span>Pending Reviews ({pendingReviewCount})</span>
             </Button>
@@ -254,13 +253,13 @@ export function OfficerDashboard({
       {/* Two Column Layout: Issuing Registry Health & Mandate Notice */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 p-4 bg-slate-900 text-white rounded-2xl flex items-start gap-3.5 shadow-sm border border-slate-800">
-          <ShieldAlert className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+          <ShieldAlert className="h-5 w-5 text-orange-400 shrink-0 mt-0.5" />
           <div className="text-xs leading-relaxed space-y-1">
-            <div className="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
-              EduRev Core Authenticity Mandate (P12 Section 2)
+            <div className="font-bold text-orange-300 uppercase tracking-wider text-[11px]">
+              EduRev Core Authenticity Mandate
             </div>
             <p className="text-slate-300">
-              OCR and internal consistency checks do <em>not</em> prove document authenticity. Authenticity can only originate from an authorized issuing authority or trusted credential source. The system presents output as extraction and consistency assessment, never as verified genuine, unless an authorized provider responds.
+              OCR and consistency checks assess extraction quality only—they do <em>not</em> prove authenticity. A document is verified genuine only when confirmed by an authorized issuing authority.
             </p>
           </div>
         </div>
@@ -354,10 +353,12 @@ export function OfficerDashboard({
           </div>
         </div>
 
-        <Card className="border-slate-200/80 shadow-xs overflow-hidden">
-          {isLoading ? (
+        {isLoading ? (
+          <Card className="border-slate-200/80 shadow-xs overflow-hidden">
             <TableSkeleton rows={4} columns={5} />
-          ) : filteredQueue.length === 0 ? (
+          </Card>
+        ) : filteredQueue.length === 0 ? (
+          <Card className="border-slate-200/80 shadow-xs overflow-hidden">
             <div className="p-8 text-center space-y-2">
               <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
               <h3 className="font-semibold text-sm text-slate-800">
@@ -369,20 +370,21 @@ export function OfficerDashboard({
                   : 'No documents currently flagged under this specific category.'}
               </p>
             </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {filteredQueue.map((doc) => {
-                const isOver24h =
-                  doc.createdAt &&
-                  Date.now() - new Date(doc.createdAt).getTime() > 24 * 60 * 60 * 1000;
+          </Card>
+        ) : (
+          <div className="space-y-3.5">
+            {filteredQueue.map((doc) => {
+              const isOver24h =
+                doc.createdAt &&
+                Date.now() - new Date(doc.createdAt).getTime() > 24 * 60 * 60 * 1000;
 
-                return (
-                  <div
-                    key={doc.id}
-                    className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
-                  >
-                    <div className="space-y-1.5 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+              return (
+                <div
+                  key={doc.id}
+                  className="p-5 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:border-slate-300 hover:bg-slate-50/60 transition-all"
+                >
+                  <div className="space-y-2.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-semibold text-sm text-slate-900">
                           {doc.originalFilename}
                         </span>
@@ -485,13 +487,13 @@ export function OfficerDashboard({
                           {onOpenVerification && (
                             <DropdownMenuItem onClick={() => onOpenVerification(doc)} className="gap-2 cursor-pointer text-emerald-700 font-medium">
                               <Building2 className="h-4 w-4 text-emerald-600" />
-                              <span>Authorised Verification (M7)</span>
+                              <span>Authorised Verification</span>
                             </DropdownMenuItem>
                           )}
                           {onOpenAcademic && (
                             <DropdownMenuItem onClick={() => onOpenAcademic(doc)} className="gap-2 cursor-pointer text-indigo-700">
                               <Calculator className="h-4 w-4 text-indigo-600" />
-                              <span>Academic Calculation (M6)</span>
+                              <span>Academic Calculation</span>
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />
@@ -515,12 +517,11 @@ export function OfficerDashboard({
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

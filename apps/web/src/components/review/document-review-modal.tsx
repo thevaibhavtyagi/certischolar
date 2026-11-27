@@ -243,7 +243,7 @@ export function DocumentReviewModal({
         <DialogHeader className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-row items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2">
-              <Badge className="bg-amber-600 hover:bg-amber-700 text-white text-[11px] gap-1 px-2 py-0.5">
+              <Badge className="bg-[#E27335] hover:bg-[#CC6328] text-white text-[11px] gap-1 px-2 py-0.5">
                 <UserCheck className="h-3 w-3" />
                 Officer Review Workspace
               </Badge>
@@ -517,7 +517,7 @@ export function DocumentReviewModal({
                                     : isInvalid
                                     ? 'bg-rose-700 text-white'
                                     : isWarning
-                                    ? 'bg-amber-700 text-white'
+                                    ? 'bg-[#CC6328] text-white'
                                     : 'bg-emerald-800 text-white'
                                 }`}
                               >
@@ -1043,7 +1043,7 @@ export function DocumentReviewModal({
                         selectedDecision === 'approved'
                           ? 'bg-emerald-600 hover:bg-emerald-700'
                           : selectedDecision === 'returned_for_correction'
-                          ? 'bg-amber-600 hover:bg-amber-700'
+                          ? 'bg-[#E27335] hover:bg-[#CC6328]'
                           : 'bg-rose-600 hover:bg-rose-700'
                       }`}
                     >

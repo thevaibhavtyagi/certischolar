@@ -241,7 +241,7 @@ export function ReviewDesk() {
                 onClick={() => setSelectedLane('mismatch')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   selectedLane === 'mismatch'
-                    ? 'bg-amber-600 text-white shadow-2xs font-semibold'
+                    ? 'bg-[#E27335] text-white shadow-2xs font-semibold'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >

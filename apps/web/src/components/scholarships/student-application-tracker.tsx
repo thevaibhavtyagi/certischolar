@@ -122,7 +122,7 @@ export function StudentApplicationTracker() {
         );
       case 'UNDER_REVIEW':
         return (
-          <Badge className="bg-amber-600 text-white font-bold px-3 py-1 text-xs shadow-xs">
+          <Badge className="bg-[#E27335] text-white font-bold px-3 py-1 text-xs shadow-xs">
             <Clock className="w-3.5 h-3.5 mr-1" /> Under Committee Review
           </Badge>
         );
@@ -350,7 +350,7 @@ export function StudentApplicationTracker() {
             onClick={() => setActiveFilter('UNDER_REVIEW')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeFilter === 'UNDER_REVIEW'
-                ? 'bg-amber-600 text-white shadow-xs'
+                ? 'bg-[#E27335] text-white shadow-xs'
                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
             }`}
           >

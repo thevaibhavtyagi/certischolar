@@ -236,7 +236,7 @@ export default function DocumentDetailPage() {
 
             <Button
               onClick={() => setIsReplaceModalOpen(true)}
-              className="bg-amber-700 hover:bg-amber-800 text-white font-medium text-xs h-8 px-4 shrink-0 shadow-xs"
+              className="bg-[#E27335] hover:bg-[#CC6328] text-white font-medium text-xs h-8 px-4 shrink-0 shadow-xs"
             >
               Upload replacement
             </Button>

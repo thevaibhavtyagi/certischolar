@@ -70,7 +70,7 @@ export function AcademicCalculationModal({
         );
       case 'warning':
         return (
-          <Badge className="bg-amber-500 hover:bg-amber-600 text-white gap-1 text-xs">
+          <Badge className="bg-amber-500 hover:bg-[#E27335] text-white gap-1 text-xs">
             <AlertTriangle className="h-3 w-3" />
             <span>Minor Variance</span>
           </Badge>

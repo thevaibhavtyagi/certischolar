@@ -548,7 +548,7 @@ export function VerificationDetailModal({
                       </div>
                       <Button
                         size="sm"
-                        className="w-full text-xs h-7 bg-amber-600 hover:bg-amber-700 text-white gap-1"
+                        className="w-full text-xs h-7 bg-[#E27335] hover:bg-[#CC6328] text-white gap-1"
                         disabled={triggerMutation.isPending}
                         onClick={() =>
                           triggerMutation.mutate({
