@@ -11,14 +11,14 @@ interface MarksheetDocumentBodyProps {
 
 function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocumentBodyProps) {
   return (
-    <div className="border border-slate-300/90 p-4 sm:p-5 relative rounded-md bg-white">
+    <div className="border border-slate-300/90 p-3.5 sm:p-4 relative rounded-md bg-white">
       {/* Board Header */}
-      <div className="flex items-start gap-3 border-b border-slate-300 pb-3 mb-3.5">
+      <div className="flex items-start gap-3 border-b border-slate-300 pb-2.5 mb-3">
         <div className="w-9 h-9 rounded-full border-2 border-slate-400/70 bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
           <div className="w-5 h-5 rounded-full border border-slate-400/60" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="font-serif-brand font-semibold text-[12.5px] sm:text-[13.5px] tracking-[0.04em] uppercase text-[#0E1F38]">
+          <div className="font-serif-brand font-semibold text-[12.5px] sm:text-[13.5px] tracking-[0.04em] uppercase text-[#0A0A0A]">
             State Board of Secondary Education
           </div>
           <div className="font-serif-brand italic text-[11.5px] text-slate-600 mt-0.5">
@@ -30,7 +30,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
               className={cn(
                 'font-mono font-medium text-[11px] px-1.5 py-0.2 rounded-[3px] border transition-all duration-200',
                 revealedBoxes.includes(0)
-                  ? 'border-[#12A0AB] bg-[#EEF9FA] text-[#0E1F38]'
+                  ? 'border-[#12A0AB] bg-[#EEF9FA] text-[#0A0A0A]'
                   : 'border-transparent text-slate-700'
               )}
             >
@@ -46,7 +46,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'relative inline-block w-full px-2 py-0.5 rounded-[3px] border font-semibold tracking-wide text-[#0E1F38] transition-all duration-200',
+              'relative inline-block w-full px-2 py-0.5 rounded-[3px] border font-semibold tracking-wide text-[#0A0A0A] transition-all duration-200',
               revealedBoxes.includes(1)
                 ? 'border-[#12A0AB] bg-[#EEF9FA]/85 shadow-xs'
                 : 'border-transparent'
@@ -65,7 +65,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block px-2 py-0.5 rounded-[3px] border font-mono font-medium text-[#0E1F38] transition-all duration-200',
+              'inline-block px-2 py-0.5 rounded-[3px] border font-mono font-medium text-[#0A0A0A] transition-all duration-200',
               revealedBoxes.includes(2)
                 ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
                 : 'border-transparent'
@@ -79,7 +79,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block px-2 py-0.5 rounded-[3px] border font-mono text-[#0E1F38] transition-all duration-200',
+              'inline-block px-2 py-0.5 rounded-[3px] border font-mono text-[#0A0A0A] transition-all duration-200',
               revealedBoxes.includes(3)
                 ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
                 : 'border-transparent'
@@ -93,7 +93,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
         <div className="col-span-8">
           <span
             className={cn(
-              'inline-block w-full px-2 py-0.5 rounded-[3px] border text-[#0E1F38] truncate transition-all duration-200',
+              'inline-block w-full px-2 py-0.5 rounded-[3px] border text-[#0A0A0A] truncate transition-all duration-200',
               revealedBoxes.includes(4)
                 ? 'border-[#12A0AB] bg-[#EEF9FA]/85'
                 : 'border-transparent'
@@ -186,7 +186,7 @@ function MarksheetDocumentBody({ revealedBoxes, flaggedBoxRef }: MarksheetDocume
 
         <div className="grid grid-cols-12 items-center pt-1 text-[10.5px]">
           <div className="col-span-4 text-slate-500">Result</div>
-          <div className="col-span-8 font-semibold tracking-wide text-[#0E1F38]">
+          <div className="col-span-8 font-semibold tracking-wide text-[#0A0A0A]">
             PASS · FIRST DIVISION
           </div>
         </div>
@@ -224,13 +224,17 @@ const LENS_DIAMETER = 136;
 const LENS_RADIUS = LENS_DIAMETER / 2;
 const OPTICAL_ZOOM = 1.42;
 
-// Waypoints as normalized (0..1) fractions of #hero-doc-card
+// Closed-loop waypoints as normalized (0..1) fractions of #hero-doc-card
 const INSPECTION_WAYPOINTS: Array<{ x: number; y: number; t: number }> = [
-  { x: 0.42, y: 0.16, t: 0.0 },   // Header / Board
-  { x: 0.56, y: 0.25, t: 0.22 },  // AARAV SHARMA / Roll No
-  { x: 0.72, y: 0.46, t: 0.48 },  // Subject marks column
-  { x: 0.77, y: 0.68, t: 0.74 },  // Total 518 -> Percentage
-  { x: 0.79, y: 0.74, t: 1.0 },   // Settle over 88.33 %
+  { x: 0.36, y: 0.16, t: 0.0 },   // State Board header
+  { x: 0.58, y: 0.24, t: 0.14 },  // AARAV SHARMA
+  { x: 0.52, y: 0.32, t: 0.26 },  // Roll number
+  { x: 0.74, y: 0.44, t: 0.40 },  // Marks column (English / Math)
+  { x: 0.76, y: 0.57, t: 0.54 },  // Physics / Chemistry / CS
+  { x: 0.78, y: 0.73, t: 0.68 },  // Total 518 -> 88.33 %
+  { x: 0.40, y: 0.65, t: 0.82 },  // Sweep across lower-left
+  { x: 0.28, y: 0.38, t: 0.92 },  // Glide up left side
+  { x: 0.36, y: 0.16, t: 1.0 },   // Seamless loop back to header
 ];
 
 function sampleInspectionPath(progress: number): { x: number; y: number } {
@@ -316,11 +320,11 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
     };
   }, []);
 
-  // Animate magnifying glass sweep, ambient hover, or smooth cursor tracking
+  // Animate continuous magnifying glass inspection loop or smooth cursor tracking
   useEffect(() => {
     let rafId = 0;
     const startTime = performance.now();
-    const SWEEP_DURATION = 1850;
+    const LOOP_DURATION = 9500;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
@@ -328,19 +332,13 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
       let target: { x: number; y: number };
       if (isHovering && hoverTargetRef.current) {
         target = hoverTargetRef.current;
-      } else if (elapsed < SWEEP_DURATION) {
-        target = sampleInspectionPath(elapsed / SWEEP_DURATION);
       } else {
-        // Gentle realistic hand-held hover drift over the flagged area
-        const t = (elapsed - SWEEP_DURATION) / 1000;
-        target = {
-          x: 0.78 + Math.sin(t * 0.85) * 0.025,
-          y: 0.73 + Math.cos(t * 1.15) * 0.02,
-        };
+        const loopProgress = (elapsed % LOOP_DURATION) / LOOP_DURATION;
+        target = sampleInspectionPath(loopProgress);
       }
 
-      // Smooth spring-like damping
-      const lerp = isHovering ? 0.22 : 0.14;
+      // Smooth spring-like damping at calm steady pace
+      const lerp = isHovering ? 0.22 : 0.10;
       const nextX = currentLensRef.current.x + (target.x - currentLensRef.current.x) * lerp;
       const nextY = currentLensRef.current.y + (target.y - currentLensRef.current.y) * lerp;
       currentLensRef.current = { x: nextX, y: nextY };
@@ -441,7 +439,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
           id="hero-doc-card"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          className="relative bg-[#FDFCFA] text-[#0E1F38] rounded-xl shadow-cs-3 border border-slate-200 p-5 sm:p-6 overflow-hidden cursor-zoom-in"
+          className="relative bg-[#FDFCFA] text-[#0A0A0A] rounded-xl shadow-cs-3 border border-slate-200 p-4 sm:p-5 overflow-hidden cursor-zoom-in"
         >
           <MarksheetDocumentBody revealedBoxes={revealedBoxes} flaggedBoxRef={flaggedBoxRef} />
         </div>
@@ -526,7 +524,7 @@ export function MarksheetReadingScene({ className }: { className?: string }) {
             >
               {/* Real 1.42x Optically Magnified Document Clone */}
               <div
-                className="absolute top-0 left-0 bg-[#FDFCFA] text-[#0E1F38] p-5 sm:p-6 pointer-events-none"
+                className="absolute top-0 left-0 bg-[#FDFCFA] text-[#0A0A0A] p-4 sm:p-5 pointer-events-none"
                 style={{
                   width: `${cardSize.width}px`,
                   height: `${cardSize.height}px`,

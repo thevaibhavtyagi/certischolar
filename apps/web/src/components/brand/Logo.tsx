@@ -40,7 +40,7 @@ export function Logo({
 
   const markFrameColor = {
     light: '#FFFFFF',
-    dark: '#0E1F38',
+    dark: '#0A0A0A',
     auto: 'currentColor',
   }[variant];
 

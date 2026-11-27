@@ -41,7 +41,7 @@ export function AccessDeniedView({
       {/* Top Brand Bar */}
       <header className="max-w-xl mx-auto w-full flex items-center justify-between pb-6 border-b border-slate-200">
         <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <ScanFrameMark size={26} frameColor="#0E1F38" dotColor="#E27335" ringColor="#EA8B54" />
+          <ScanFrameMark size={26} frameColor="#0A0A0A" dotColor="#E27335" ringColor="#EA8B54" />
           <span className="font-serif font-medium text-[20px] tracking-tight text-ink-900 group-hover:text-lens-700 transition-colors">
             CertiScholar
           </span>

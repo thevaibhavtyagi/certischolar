@@ -53,8 +53,8 @@ export default function HomePage() {
       {/* ================================================================= */}
       {/* 2. HERO SECTION & LIVE EVIDENCE SCENE (Blueprint Pages 57 & 59)   */}
       {/* ================================================================= */}
-      <section className="relative pt-12 pb-16 lg:pt-20 lg:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <section className="relative pt-5 pb-12 lg:pt-7 lg:pb-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Left Column: Hero Copy & Actions */}
           <div className="lg:col-span-6 text-left">
             {/* Hero Eyebrow */}

@@ -7,10 +7,10 @@
 
 :root {
   /* --- Ink: Structure, brand, sidebar, headings, dark surfaces --- */
-  --ink-900: 14 31 56;    /* #0E1F38 - Headings, sidebar, hero */
-  --ink-800: 22 41 74;    /* #16294A - Hover on ink */
-  --ink-700: 36 59 99;    /* #243B63 - Active on ink */
-  --ink-600: 47 74 122;   /* #2F4A7A - Charts, secondary ink */
+  --ink-900: 10 10 10;    /* #0A0A0A - Headings, sidebar, hero */
+  --ink-800: 23 23 23;    /* #171717 - Hover on ink */
+  --ink-700: 38 38 38;    /* #262626 - Active on ink */
+  --ink-600: 64 64 64;    /* #404040 - Charts, secondary ink */
 
   /* --- Slate: Neutrals, body text, borders, app canvas --- */
   --slate-700: 59 74 99;    /* #3B4A63 - Body text */
@@ -115,11 +115,11 @@
 
 /* Dark Mode Tokens (Canonical light is default; document canvas stays light in every theme) */
 [data-theme="dark"], .dark {
-  --bg-canvas: 10 20 36;
-  --bg-surface: 15 29 51;
-  --bg-sunken: 21 39 68;
-  --border: 34 53 82;
-  --border-strong: 52 76 112;
+  --bg-canvas: 10 10 10;
+  --bg-surface: 18 18 18;
+  --bg-sunken: 28 28 28;
+  --border: 42 42 42;
+  --border-strong: 64 64 64;
   --text: 230 236 245;
   --text-body: 200 211 227;
   --text-muted: 154 168 191;
