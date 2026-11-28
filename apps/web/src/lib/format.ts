@@ -203,3 +203,56 @@ export function formatExtractedValue(
     isMissing: false,
   };
 }
+
+/**
+ * Formats an extracted field value according to its schema dataType
+ * ('currency', 'percentage', 'number', 'date', 'array', 'string') while
+ * preserving explicit numeric 0 values and displaying "Not provided" only for
+ * null, undefined, or empty string values.
+ */
+export function formatTypedFieldValue(
+  value: unknown,
+  dataType?: string
+): {
+  display: string;
+  isMissing: boolean;
+} {
+  if (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (typeof value === 'string' && value.trim() === '')
+  ) {
+    return {
+      display: 'Not provided',
+      isMissing: true,
+    };
+  }
+
+  if (dataType === 'currency' && typeof value === 'number') {
+    return {
+      display: formatCurrency(value, false),
+      isMissing: false,
+    };
+  }
+
+  if (dataType === 'percentage' && typeof value === 'number') {
+    return {
+      display: formatPercentage(value, 2),
+      isMissing: false,
+    };
+  }
+
+  if (Array.isArray(value)) {
+    const joined = value.filter((v) => v !== null && v !== undefined && String(v).trim() !== '').join(', ');
+    if (!joined) {
+      return { display: 'Not provided', isMissing: true };
+    }
+    return { display: joined, isMissing: false };
+  }
+
+  return {
+    display: String(value).trim(),
+    isMissing: false,
+  };
+}

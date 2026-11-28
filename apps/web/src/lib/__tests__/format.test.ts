@@ -7,6 +7,7 @@ import {
   formatDocumentDate,
   formatConfidence,
   formatExtractedValue,
+  formatTypedFieldValue,
 } from '../format';
 
 describe('format.ts - Indian Context Formatting', () => {
@@ -84,6 +85,31 @@ describe('format.ts - Indian Context Formatting', () => {
       expect(formatExtractedValue(null).isMissing).toBe(true);
       expect(formatExtractedValue('').display).toBe('Not provided');
       expect(formatExtractedValue('   ').display).toBe('Not provided');
+    });
+  });
+
+  describe('formatTypedFieldValue', () => {
+    it('formats currency, percentage, numbers including zero, and arrays cleanly', () => {
+      expect(formatTypedFieldValue(120000, 'currency')).toEqual({
+        display: expect.stringMatching(/₹\s*1,20,000/),
+        isMissing: false,
+      });
+      expect(formatTypedFieldValue(86.5, 'percentage')).toEqual({
+        display: '86.50%',
+        isMissing: false,
+      });
+      expect(formatTypedFieldValue(0, 'number')).toEqual({
+        display: '0',
+        isMissing: false,
+      });
+      expect(formatTypedFieldValue(['MATH', 'CS'], 'array')).toEqual({
+        display: 'MATH, CS',
+        isMissing: false,
+      });
+      expect(formatTypedFieldValue(null, 'string')).toEqual({
+        display: 'Not provided',
+        isMissing: true,
+      });
     });
   });
 });

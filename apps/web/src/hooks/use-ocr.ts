@@ -29,6 +29,8 @@ export function useRetryOcr() {
       queryClient.invalidateQueries({ queryKey: ['documents'] });
       queryClient.invalidateQueries({ queryKey: ['document-status', documentId] });
       queryClient.invalidateQueries({ queryKey: ['document-ocr', documentId] });
+      queryClient.invalidateQueries({ queryKey: ['document-extracted-fields', documentId] });
+      queryClient.invalidateQueries({ queryKey: ['reviews'] });
     },
     onError: (error) => {
       toast.error('OCR Retry Failed', {
