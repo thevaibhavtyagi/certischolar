@@ -256,6 +256,7 @@ export class ReviewService {
       },
       ocr: ocrResult
         ? {
+            provider: ocrResult.provider,
             full_text: ocrResult.full_text,
             average_confidence: ocrResult.average_confidence,
             total_pages: ocrResult.total_pages,

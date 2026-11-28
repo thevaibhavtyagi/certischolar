@@ -320,4 +320,46 @@ describe('Module M4: FieldExtractorService', () => {
     expect(outcome.reviewReason).toBe(ExtractionReviewReason.UNSUPPORTED_PROFILE);
     expect(outcome.fields).toHaveLength(0);
   });
+
+  it('should not falsely bind long derived division labels onto short unrelated OCR tokens', () => {
+    const fullText = `
+      CENTRAL BOARD OF SECONDARY EDUCATION
+      Candidate Name: TEST STUDENT
+      Roll No: 12345678
+      Result: FIRST DIVISION WITH DISTINCTION
+    `;
+    const outcome = fieldExtractorService.extract({
+      fullText,
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+      pages: [
+        {
+          page_number: 1,
+          width: 600,
+          height: 800,
+          text: fullText,
+          lines: [
+            {
+              text: 'AT',
+              confidence: 0.99,
+              bbox: { x: 0.1, y: 0.5, width: 0.05, height: 0.02 },
+              words: [{ text: 'AT', confidence: 0.99, bbox: { x: 0.1, y: 0.5, width: 0.05, height: 0.02 } }],
+            },
+            {
+              text: 'Result: FIRST DIVISION WITH DISTINCTION',
+              confidence: 0.98,
+              bbox: { x: 0.2, y: 0.8, width: 0.5, height: 0.03 },
+              words: [
+                { text: 'FIRST', confidence: 0.98, bbox: { x: 0.3, y: 0.8, width: 0.08, height: 0.03 } },
+                { text: 'DIVISION', confidence: 0.98, bbox: { x: 0.39, y: 0.8, width: 0.12, height: 0.03 } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const divField = outcome.fields.find((f) => f.fieldName === 'division_or_grade');
+    expect(divField?.bbox).toBeDefined();
+    expect(divField?.bbox?.y).toBeCloseTo(0.8, 2);
+  });
 });

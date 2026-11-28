@@ -78,7 +78,7 @@ export class OcrService {
     // Run end-to-end inline recovery + OCR + Classification + Extraction directly
     // so both students and reviewers get immediate results even if the worker is asleep.
     try {
-      const result = await inlinePipelineService.processDocumentEndToEnd(document);
+      const result = await inlinePipelineService.processDocumentEndToEnd(document, undefined, true);
       logger.info(
         `Inline OCR/Classification/Extraction completed for document ${document.publicId} by user ${userId}: status=${result.status}`
       );

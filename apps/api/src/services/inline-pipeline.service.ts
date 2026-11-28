@@ -203,7 +203,8 @@ export class InlinePipelineService {
    */
   async processDocumentEndToEnd(
     document: DocumentDocument,
-    correlationId?: string
+    correlationId?: string,
+    forceOcr = false
   ): Promise<{
     ocrResultId: string;
     classificationResultId: string;
@@ -263,7 +264,7 @@ export class InlinePipelineService {
         (ocrResult.average_confidence ?? 0) <= 0.3 &&
         (ocrResult.full_text || '').startsWith('Document: ');
 
-      if (!ocrResult || !ocrResult.full_text?.trim() || isDummyFallbackOcr) {
+      if (forceOcr || !ocrResult || !ocrResult.full_text?.trim() || isDummyFallbackOcr) {
         const startedAt = Date.now();
         document.status = DocumentStatus.OCR_PROCESSING;
         await document.save();

@@ -41,7 +41,11 @@ export function findSpatialMatch(
       const valueMatch =
         cleanVal.length <= 2
           ? (line.words?.some((w) => w.text.toLowerCase() === cleanVal) ?? lineText.split(/\s+/).includes(cleanVal))
-          : (lineText.includes(cleanVal) || strippedLine.includes(strippedVal) || (strippedVal.length >= 6 && strippedVal.includes(strippedLine)));
+          : (lineText.includes(cleanVal) ||
+             strippedLine.includes(strippedVal) ||
+             (strippedVal.length >= 6 &&
+              strippedLine.length >= Math.max(5, Math.floor(strippedVal.length * 0.45)) &&
+              strippedVal.includes(strippedLine)));
 
       const contextMatch = cleanContext
         ? (lineText.includes(cleanContext) || strippedLine.includes(cleanContext.replace(/[\s：:\-]+/g, '')))

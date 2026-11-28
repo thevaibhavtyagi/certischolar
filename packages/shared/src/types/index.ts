@@ -378,6 +378,7 @@ export interface ReviewDossierResponse {
     totalPages?: number;
   };
   ocr?: {
+    provider?: string;
     full_text: string;
     average_confidence?: number | null;
     total_pages: number;
