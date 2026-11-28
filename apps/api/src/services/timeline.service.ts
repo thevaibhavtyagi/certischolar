@@ -72,7 +72,7 @@ export class TimelineService {
         (e) => e.entityReference?.entityId === docIdStr && e.action === AuditAction.DOCUMENT_UPLOADED
       );
 
-      if (!hasUploadEvent) {
+      if (!hasUploadEvent && (!query.category || query.category === 'all' || query.category === 'document')) {
         timelineEvents.push({
           id: `doc_baseline_${docIdStr}`,
           action: AuditAction.DOCUMENT_UPLOADED,
@@ -97,7 +97,7 @@ export class TimelineService {
         (e) => e.entityReference?.entityId === appIdStr && e.action === AuditAction.SCHOLARSHIP_APPLICATION_SUBMITTED
       );
 
-      if (!hasAppEvent) {
+      if (!hasAppEvent && (!query.category || query.category === 'all' || query.category === 'scholarship')) {
         const schName = (app.scholarshipId as any)?.name || 'Scholarship';
         timelineEvents.push({
           id: `app_baseline_${appIdStr}`,
@@ -117,25 +117,38 @@ export class TimelineService {
       }
     }
 
+    // 5b. Scope timeline to requested application or document while keeping shared evidence events
+    const scopedEvents = timelineEvents.filter((event) => {
+      const refId = event.entityReference?.entityId;
+      if (query.applicationId && refId && appMap.has(refId) && refId !== query.applicationId) {
+        return false;
+      }
+      if (query.documentId && refId && docMap.has(refId) && refId !== query.documentId) {
+        return false;
+      }
+      return true;
+    });
+
     // 6. Chronological sort (newest first)
-    timelineEvents.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    scopedEvents.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     // 7. Calculate overall stages summary
     const verifications = await VerificationResultModel.find({
       documentId: { $in: documentIds.map((id) => new Types.ObjectId(id)) },
     }).lean();
 
+    const selectedApp = query.applicationId ? appMap.get(query.applicationId) : undefined;
     const stagesSummary = {
       documentsUploaded: documents.length,
       documentsReviewed: documents.filter((d) => d.status === 'reviewed' || d.status === 'verified').length,
       documentsVerified: verifications.filter((v) => v.authenticityConfirmed).length,
       applicationSubmitted: applications.length > 0,
-      currentApplicationStatus: applications[0]?.status,
+      currentApplicationStatus: selectedApp?.status ?? applications[0]?.status,
     };
 
     return {
-      events: timelineEvents,
-      total: timelineEvents.length,
+      events: scopedEvents,
+      total: scopedEvents.length,
       stagesSummary,
     };
   }

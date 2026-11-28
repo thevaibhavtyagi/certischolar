@@ -18,7 +18,93 @@ import { auditService } from './audit.service.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 
+export type SerializedApplication = Omit<Partial<IScholarshipApplicationDocument>, 'evaluationResultId' | 'status'> & {
+  id: string;
+  applicationNumber: string;
+  scholarshipId: any;
+  studentId: any;
+  status: string;
+  evaluationResultId?: string | Types.ObjectId;
+  evaluationResult?: EvaluationResultItem;
+  [key: string]: any;
+};
+
 export class ApplicationService {
+  /**
+   * Normalizes a populated or plain EvaluationResult payload into EvaluationResultItem shape.
+   */
+  private serializeEvaluation(rawEval: any): EvaluationResultItem | undefined {
+    if (!rawEval || typeof rawEval !== 'object' || !('criteriaEvaluations' in rawEval)) {
+      return undefined;
+    }
+
+    const evalObj = typeof rawEval.toObject === 'function' ? rawEval.toObject() : { ...rawEval };
+    const evalId = evalObj._id || evalObj.id;
+
+    return {
+      ...evalObj,
+      id: evalId ? String(evalId) : undefined,
+      applicationId: evalObj.applicationId ? String(evalObj.applicationId) : undefined,
+      scholarshipId: evalObj.scholarshipId ? String(evalObj.scholarshipId) : '',
+      studentId: evalObj.studentId ? String(evalObj.studentId) : '',
+    } as EvaluationResultItem;
+  }
+
+  /**
+   * Ensures every API-returned ScholarshipApplication exposes both normalized `id`
+   * and populated `evaluationResult` matching the shared contract.
+   */
+  private serializeApplication(app: any): any {
+    if (!app) return app;
+    const obj = typeof app.toObject === 'function' ? app.toObject() : { ...app };
+    const appId = obj._id || obj.id;
+    if (appId) {
+      obj.id = String(appId);
+    }
+
+    const normalizedEval =
+      this.serializeEvaluation(obj.evaluationResult) ||
+      this.serializeEvaluation(obj.evaluationResultId);
+
+    if (normalizedEval) {
+      obj.evaluationResult = normalizedEval;
+      if (normalizedEval.id) {
+        obj.evaluationResultId = normalizedEval.id;
+      }
+    } else if (
+      obj.evaluationResultId &&
+      typeof obj.evaluationResultId === 'object' &&
+      '_id' in obj.evaluationResultId
+    ) {
+      obj.evaluationResultId = String((obj.evaluationResultId as any)._id);
+    }
+
+    return obj;
+  }
+
+  /**
+   * Fetches the Mongoose application document with populated relations and enforces student isolation.
+   */
+  private async fetchApplicationDocument(
+    applicationId: string,
+    userId: string,
+    userRole: UserRole
+  ): Promise<IScholarshipApplicationDocument> {
+    const application = await ScholarshipApplicationModel.findById(applicationId)
+      .populate('scholarshipId')
+      .populate('evaluationResultId');
+
+    if (!application) {
+      throw AppError.notFound(`Application not found: ${applicationId}`);
+    }
+
+    if (userRole === UserRole.STUDENT && application.studentId.toString() !== userId) {
+      throw AppError.forbidden('You are not authorized to view another student’s application.');
+    }
+
+    return application;
+  }
+
   /**
    * Pre-check eligibility for a student against a scholarship definition without creating an application record.
    * Gives instant, explainable feedback on passed, failed, and missing criteria.
@@ -44,7 +130,7 @@ export class ApplicationService {
   async submitApplication(
     scholarshipId: string,
     studentId: string
-  ): Promise<IScholarshipApplicationDocument & { evaluationResult?: EvaluationResultItem }> {
+  ): Promise<SerializedApplication> {
     const scholarship = await ScholarshipModel.findById(scholarshipId);
     if (!scholarship) {
       throw AppError.notFound(`Scholarship not found: ${scholarshipId}`);
@@ -142,10 +228,10 @@ export class ApplicationService {
       `Scholarship application submitted: ${application.applicationNumber} by student ${studentId} (Result: ${evaluation.overallStatus})`
     );
 
-    return {
+    return this.serializeApplication({
       ...application.toObject(),
       evaluationResult: evaluation,
-    } as any;
+    });
   }
 
   /**
@@ -158,7 +244,7 @@ export class ApplicationService {
     userId: string,
     userRole: UserRole
   ): Promise<{
-    applications: IScholarshipApplicationDocument[];
+    applications: SerializedApplication[];
     total: number;
     page: number;
     limit: number;
@@ -201,11 +287,7 @@ export class ApplicationService {
       ScholarshipApplicationModel.countDocuments(filter),
     ]);
 
-    const mappedApplications = applications.map((app) => {
-      const obj = app.toObject ? app.toObject() : (app as any);
-      obj.id = (app._id || app.id).toString();
-      return obj;
-    });
+    const mappedApplications = applications.map((app) => this.serializeApplication(app));
 
     return {
       applications: mappedApplications as any,
@@ -222,21 +304,9 @@ export class ApplicationService {
     applicationId: string,
     userId: string,
     userRole: UserRole
-  ): Promise<IScholarshipApplicationDocument> {
-    const application = await ScholarshipApplicationModel.findById(applicationId)
-      .populate('scholarshipId')
-      .populate('evaluationResultId');
-
-    if (!application) {
-      throw AppError.notFound(`Application not found: ${applicationId}`);
-    }
-
-    // Role verification
-    if (userRole === UserRole.STUDENT && application.studentId.toString() !== userId) {
-      throw AppError.forbidden('You are not authorized to view another student’s application.');
-    }
-
-    return application;
+  ): Promise<SerializedApplication> {
+    const application = await this.fetchApplicationDocument(applicationId, userId, userRole);
+    return this.serializeApplication(application);
   }
 
   /**
@@ -247,9 +317,11 @@ export class ApplicationService {
     applicationId: string,
     userId: string,
     userRole: UserRole
-  ): Promise<IScholarshipApplicationDocument> {
-    const application = await this.getApplicationById(applicationId, userId, userRole);
-    const scholarship = await ScholarshipModel.findById(application.scholarshipId);
+  ): Promise<SerializedApplication> {
+    const application = await this.fetchApplicationDocument(applicationId, userId, userRole);
+    const scholarshipRefId =
+      (application.scholarshipId as any)?._id || application.scholarshipId;
+    const scholarship = await ScholarshipModel.findById(scholarshipRefId);
     if (!scholarship) {
       throw AppError.notFound('Associated scholarship definition no longer exists.');
     }
@@ -295,7 +367,11 @@ export class ApplicationService {
       },
     });
 
-    return application;
+    return this.serializeApplication({
+      ...(typeof application.toObject === 'function' ? application.toObject() : application),
+      evaluationResult:
+        typeof evaluationDoc.toObject === 'function' ? evaluationDoc.toObject() : evaluationDoc,
+    });
   }
 
   /**
@@ -306,7 +382,7 @@ export class ApplicationService {
     applicationId: string,
     input: ApplicationDecisionInput,
     officerUserId: string
-  ): Promise<IScholarshipApplicationDocument> {
+  ): Promise<SerializedApplication> {
     const application = await ScholarshipApplicationModel.findById(applicationId);
     if (!application) {
       throw AppError.notFound(`Application not found: ${applicationId}`);
@@ -355,11 +431,16 @@ export class ApplicationService {
     }
 
     await application.save();
+    if (typeof (application as any).populate === 'function') {
+      await application.populate('scholarshipId');
+      await application.populate('evaluationResultId');
+    }
+
     logger.info(
       `Application ${application.applicationNumber} status changed from ${prevStatus} to ${application.status} by officer ${officerUserId}`
     );
 
-    return application;
+    return this.serializeApplication(application);
   }
 }
 

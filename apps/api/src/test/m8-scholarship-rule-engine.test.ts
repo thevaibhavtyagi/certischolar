@@ -466,6 +466,84 @@ describe('Module M8: Scholarship Rule Engine & Eligibility Evaluation', () => {
       expect(allowed).toBeDefined();
     });
 
+    it('serializes populated evaluationResultId into normalized evaluationResult on list and detail queries', async () => {
+      const appObjId = new Types.ObjectId();
+      const evalObjId = new Types.ObjectId();
+      const mockEvalDoc = {
+        _id: evalObjId,
+        scholarshipId: mockScholarship._id,
+        studentId: new Types.ObjectId(studentId),
+        rulesVersion: 1,
+        overallStatus: 'ELIGIBLE',
+        eligibilityScore: 88,
+        isAllMandatorySatisfied: true,
+        criteriaEvaluations: [
+          {
+            criterionId: 'crit_pct',
+            category: 'academic',
+            name: 'Minimum Percentage',
+            operator: 'GTE',
+            targetValue: 75,
+            actualValue: 86.33,
+            isSatisfied: true,
+            status: 'PASSED',
+            dataSource: 'Academic Calculation',
+            explanation: 'Percentage 86.33 meets >= 75',
+          },
+        ],
+        evaluatedAt: new Date().toISOString(),
+        disclaimer: 'Deterministic rule evaluation disclaimer',
+      };
+
+      const rawAppDoc = {
+        _id: appObjId,
+        applicationNumber: 'APP-20261128-9001',
+        scholarshipId: { _id: mockScholarship._id, name: mockScholarship.name, code: mockScholarship.code },
+        studentId: new Types.ObjectId(studentId),
+        status: 'AWARDED',
+        evaluationResultId: mockEvalDoc,
+        toObject() {
+          return { ...this };
+        },
+      };
+
+      vi.spyOn(ScholarshipApplicationModel, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          populate: vi.fn().mockReturnValue({
+            sort: vi.fn().mockReturnValue({
+              skip: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([rawAppDoc]),
+              }),
+            }),
+          }),
+        }),
+      } as any);
+      vi.spyOn(ScholarshipApplicationModel, 'countDocuments').mockResolvedValue(1);
+
+      const listRes = await applicationService.listApplications({}, studentId, UserRole.STUDENT);
+      expect(listRes.applications).toHaveLength(1);
+      expect(listRes.applications[0]!.id).toBe(appObjId.toString());
+      expect(listRes.applications[0]!.evaluationResult).toBeDefined();
+      expect(listRes.applications[0]!.evaluationResult!.eligibilityScore).toBe(88);
+      expect(listRes.applications[0]!.evaluationResult!.criteriaEvaluations).toHaveLength(1);
+      expect(listRes.applications[0]!.evaluationResultId).toBe(evalObjId.toString());
+
+      vi.spyOn(ScholarshipApplicationModel, 'findById').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          populate: vi.fn().mockResolvedValue(rawAppDoc),
+        }),
+      } as any);
+
+      const detailRes = await applicationService.getApplicationById(
+        appObjId.toString(),
+        studentId,
+        UserRole.STUDENT
+      );
+      expect(detailRes.id).toBe(appObjId.toString());
+      expect(detailRes.evaluationResult?.eligibilityScore).toBe(88);
+      expect(detailRes.evaluationResultId).toBe(evalObjId.toString());
+    });
+
     it('records scholarship officer award decision and updates recipient count', async () => {
       const appObjId = new Types.ObjectId();
       const mockApplication = {

@@ -318,6 +318,67 @@ describe('Module M10: Application Timeline, Audit Trail & Reporting', () => {
       expect(result.events[0]!.title).toContain('legacy_diploma.pdf');
     });
 
+    it('scopes timeline events and stagesSummary when applicationId filter is provided', async () => {
+      const otherAppId = new Types.ObjectId();
+
+      vi.spyOn(DocumentModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            _id: mockDocId,
+            owner: mockStudentId,
+            originalFilename: 'marksheet.pdf',
+            documentType: 'marksheet',
+            status: 'verified',
+            createdAt: new Date('2026-01-10T10:00:00Z'),
+          },
+        ]),
+      } as any);
+
+      vi.spyOn(ScholarshipApplicationModel, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnThis(),
+        lean: vi.fn().mockResolvedValue([
+          {
+            _id: mockAppId,
+            studentId: mockStudentId,
+            applicationNumber: 'APP-PRIMARY',
+            status: 'AWARDED',
+            submittedAt: new Date('2026-01-11T10:00:00Z'),
+            scholarshipId: { name: 'Primary Grant' },
+          },
+          {
+            _id: otherAppId,
+            studentId: mockStudentId,
+            applicationNumber: 'APP-OTHER',
+            status: 'REJECTED',
+            submittedAt: new Date('2026-01-12T10:00:00Z'),
+            scholarshipId: { name: 'Other Grant' },
+          },
+        ]),
+      } as any);
+
+      vi.spyOn(AuditEntry, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnThis(),
+        sort: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+
+      vi.spyOn(VerificationResultModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+
+      const scoped = await timelineService.getStudentTimeline(
+        mockStudentId,
+        { applicationId: otherAppId.toString() },
+        'student'
+      );
+
+      expect(scoped.events.some((e) => e.entityReference?.entityId === otherAppId.toString())).toBe(true);
+      expect(scoped.events.some((e) => e.entityReference?.entityId === mockAppId.toString())).toBe(false);
+      expect(scoped.events.some((e) => e.entityReference?.entityId === mockDocId.toString())).toBe(true);
+      expect(scoped.stagesSummary.currentApplicationStatus).toBe('REJECTED');
+    });
+
     it('retrieves timeline for a specific scholarship application', async () => {
       vi.spyOn(ScholarshipApplicationModel, 'findById').mockReturnValue({
         populate: vi.fn().mockReturnThis(),
