@@ -46,12 +46,24 @@ import type {
   ApplicationStatus,
   CriterionEvaluation,
 } from '@certischolar/shared';
+import { ExplainableEligibilityModal } from './explainable-eligibility-modal';
+import {
+  formatCriterionValue,
+  resolveApplicationEvaluation,
+  resolveScholarshipMeta,
+} from './evaluation-helpers';
 
-export function ScholarshipOfficerDesk() {
+interface ScholarshipOfficerDeskProps {
+  readOnly?: boolean;
+}
+
+export function ScholarshipOfficerDesk({ readOnly = false }: ScholarshipOfficerDeskProps) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [isDecisionModalOpen, setIsDecisionModalOpen] = useState(false);
+  const [explainApp, setExplainApp] = useState<ScholarshipApplicationItem | null>(null);
+  const [isExplainModalOpen, setIsExplainModalOpen] = useState(false);
 
   // Decision state
   const [decisionAction, setDecisionAction] = useState<'AWARDED' | 'REJECTED'>('AWARDED');
@@ -63,20 +75,34 @@ export function ScholarshipOfficerDesk() {
     search: search.trim() || undefined,
   });
 
-  const { data: selectedApp, isLoading: isAppLoading } = useApplication(
+  const { data: selectedApp, isLoading: isAppLoading, refetch: refetchSelectedApp } = useApplication(
     selectedAppId || '',
     Boolean(selectedAppId)
   );
+  const selectedEvaluation = resolveApplicationEvaluation(selectedApp);
+
+  const explainAppId = explainApp ? String(explainApp.id || (explainApp as any)._id || '') : '';
+  const { data: detailedExplainApp, isLoading: isExplainLoading } = useApplication(
+    explainAppId,
+    Boolean(isExplainModalOpen && explainAppId && !resolveApplicationEvaluation(explainApp))
+  );
+  const activeExplainApp = detailedExplainApp || explainApp;
+  const activeExplainEvaluation = resolveApplicationEvaluation(activeExplainApp);
 
   const decideMutation = useDecideApplication();
   const reEvaluateMutation = useReEvaluateApplication();
 
   const handleOpenDecision = (app: ScholarshipApplicationItem) => {
-    setSelectedAppId(app.id);
+    setSelectedAppId(String(app.id || (app as any)._id));
     setDecisionRemarks('');
     setRejectionReason('');
     setDecisionAction('AWARDED');
     setIsDecisionModalOpen(true);
+  };
+
+  const handleOpenExplain = (app: ScholarshipApplicationItem) => {
+    setExplainApp(app);
+    setIsExplainModalOpen(true);
   };
 
   const handleExecuteDecision = async () => {
@@ -104,6 +130,7 @@ export function ScholarshipOfficerDesk() {
     if (!selectedAppId) return;
     try {
       await reEvaluateMutation.mutateAsync(selectedAppId);
+      await Promise.all([refetchSelectedApp(), refetch()]);
     } catch {
       // Toast handled by hook
     }
@@ -167,11 +194,14 @@ export function ScholarshipOfficerDesk() {
         <div>
           <h2 className="text-xl font-bold text-ink-900 flex items-center gap-2">
             <Award className="w-6 h-6 text-lens-600" />
-            Scholarship Officer Review & Award Desk
+            {readOnly
+              ? 'Scholarship Applications · Explainable Criteria Review'
+              : 'Scholarship Officer Review & Award Desk'}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Triage submitted applications, inspect explainable rule criteria, verify authority
-            evidence, and record official award decisions.
+            {readOnly
+              ? 'Read-only eligibility inspection and deterministic rule evidence across candidate applications.'
+              : 'Triage submitted applications, inspect explainable rule criteria, verify authority evidence, and record official award decisions.'}
           </p>
         </div>
 
@@ -230,43 +260,72 @@ export function ScholarshipOfficerDesk() {
               ) : data?.applications && data.applications.length > 0 ? (
                 data.applications.map((app: any) => {
                   const appId = app.id || app._id;
+                  const rowEvaluation = resolveApplicationEvaluation(app);
+                  const rowSchMeta = resolveScholarshipMeta(app);
                   return (
                     <TableRow key={appId} className="text-sm hover:bg-slate-50/80">
                       <TableCell className="px-3 whitespace-nowrap">
-                        <Link
-                          href={`/applications/${appId}`}
-                          className="font-mono text-[11.5px] font-semibold text-ink-900 hover:text-lens-600 transition-colors block"
-                        >
-                          {app.applicationNumber}
-                        </Link>
+                        {readOnly ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenExplain(app)}
+                            className="font-mono text-[11.5px] font-semibold text-ink-900 hover:text-lens-600 transition-colors block text-left"
+                          >
+                            {app.applicationNumber}
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/applications/${appId}`}
+                            className="font-mono text-[11.5px] font-semibold text-ink-900 hover:text-lens-600 transition-colors block"
+                          >
+                            {app.applicationNumber}
+                          </Link>
+                        )}
                         <div className="text-[10.5px] text-slate-400 font-mono">
                           {new Date(app.submittedAt).toLocaleDateString()}
                         </div>
                       </TableCell>
                       <TableCell className="px-3 max-w-[165px]">
-                        <Link
-                          href={`/applications/${appId}`}
-                          className="font-medium text-ink-900 hover:text-lens-600 transition-colors block truncate text-xs"
-                        >
-                          {app.studentName || 'Student'}
-                        </Link>
+                        {readOnly ? (
+                          <span className="font-medium text-ink-900 block truncate text-xs">
+                            {app.studentName || 'Student'}
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/applications/${appId}`}
+                            className="font-medium text-ink-900 hover:text-lens-600 transition-colors block truncate text-xs"
+                          >
+                            {app.studentName || 'Student'}
+                          </Link>
+                        )}
                         <div className="text-[11px] text-slate-500 truncate">{app.studentEmail}</div>
                       </TableCell>
                       <TableCell className="px-3 font-medium text-slate-800 max-w-[175px]">
                         <span className="line-clamp-2 text-xs leading-snug">
-                          {app.scholarshipName || app.scholarshipId?.name || 'Scholarship'}
+                          {rowSchMeta.name}
                         </span>
                       </TableCell>
                       <TableCell className="px-2.5 font-semibold text-emerald-700 whitespace-nowrap text-xs font-mono">
-                        ₹{(app.grantAmount || app.scholarshipId?.grantAmount || 0).toLocaleString('en-IN')}
+                        ₹{rowSchMeta.grantAmount.toLocaleString('en-IN')}
                       </TableCell>
                       <TableCell className="px-2.5 whitespace-nowrap">
-                        {app.evaluationResult?.eligibilityScore !== undefined ? (
-                          <span className="font-bold text-ink-900 font-mono text-xs">
-                            {app.evaluationResult.eligibilityScore}%
-                          </span>
+                        {rowEvaluation?.eligibilityScore !== undefined ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenExplain(app)}
+                            title="Open Explainable Criteria Breakdown"
+                            className="inline-flex items-center gap-1 font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-200/70 px-2 py-0.5 rounded font-mono text-xs transition-colors"
+                          >
+                            <span>{rowEvaluation.eligibilityScore}%</span>
+                          </button>
                         ) : (
-                          <span className="text-xs text-slate-400">N/A</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenExplain(app)}
+                            className="text-xs text-slate-400 hover:text-slate-600 underline decoration-dotted"
+                          >
+                            N/A
+                          </button>
                         )}
                       </TableCell>
                       <TableCell className="px-2.5 whitespace-nowrap">{getStatusBadge(app.status)}</TableCell>
@@ -275,20 +334,32 @@ export function ScholarshipOfficerDesk() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-xs border-slate-300 text-ink-900 hover:bg-slate-50"
-                            onClick={() => handleOpenDecision(app)}
+                            className="h-7 px-2 text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                            onClick={() => handleOpenExplain(app)}
                           >
-                            <Eye className="w-3.5 h-3.5 mr-1" /> Inspect
+                            <Eye className="w-3.5 h-3.5 mr-1" /> Explainable Criteria
                           </Button>
-                          <Link href={`/applications/${appId}`}>
-                            <Button
-                              size="sm"
-                              className="h-7 px-2.5 text-xs bg-lens-600 hover:bg-lens-700 text-white font-medium gap-1"
-                            >
-                              <span>Workspace</span>
-                              <ArrowRight className="w-3 h-3" />
-                            </Button>
-                          </Link>
+                          {!readOnly && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-slate-300 text-ink-900 hover:bg-slate-50"
+                                onClick={() => handleOpenDecision(app)}
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Triage
+                              </Button>
+                              <Link href={`/applications/${appId}`}>
+                                <Button
+                                  size="sm"
+                                  className="h-7 px-2.5 text-xs bg-lens-600 hover:bg-lens-700 text-white font-medium gap-1"
+                                >
+                                  <span>Workspace</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </Button>
+                              </Link>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -341,43 +412,63 @@ export function ScholarshipOfficerDesk() {
                   </strong>
                 </div>
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleReEvaluate}
-                  disabled={reEvaluateMutation.isPending}
-                  className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 mr-1.5 ${
-                      reEvaluateMutation.isPending ? 'animate-spin' : ''
-                    }`}
-                  />
-                  Re-evaluate Rules (M8)
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (selectedApp) {
+                        handleOpenExplain(selectedApp);
+                      }
+                    }}
+                    className="text-xs border-slate-300 text-ink-900 hover:bg-slate-100"
+                  >
+                    <Eye className="w-3.5 h-3.5 mr-1.5" /> Explainable Criteria
+                  </Button>
+                  {!readOnly && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleReEvaluate}
+                      disabled={reEvaluateMutation.isPending}
+                      className="text-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 mr-1.5 ${
+                          reEvaluateMutation.isPending ? 'animate-spin' : ''
+                        }`}
+                      />
+                      Re-evaluate Rules (M8)
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* Criterion Breakdown */}
-              {selectedApp.evaluationResult && (
+              {selectedEvaluation && (
                 <div className="space-y-2">
                   <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-slate-500" />
-                    Automated Criteria Verification Findings
+                    Automated Criteria Verification Findings ({selectedEvaluation.eligibilityScore}%)
                   </h4>
 
                   <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {selectedApp.evaluationResult.criteriaEvaluations.map(
+                    {selectedEvaluation.criteriaEvaluations.map(
                       (crit: CriterionEvaluation) => (
                         <div
                           key={crit.criterionId}
                           className="border border-slate-200 rounded p-2.5 text-xs bg-white flex items-start justify-between gap-2"
                         >
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-slate-900">{crit.name}</span>
                               <Badge variant="outline" className="text-[10px] uppercase">
                                 {crit.category}
                               </Badge>
+                              <span className="text-[10px] font-mono text-slate-500">
+                                {crit.operator} {formatCriterionValue(crit.targetValue, crit)} · Actual:{' '}
+                                {formatCriterionValue(crit.actualValue, crit)}
+                              </span>
                             </div>
                             <p className="text-slate-600 mt-1">{crit.explanation}</p>
                             <span className="text-[10px] text-slate-400 block mt-1">
@@ -389,6 +480,8 @@ export function ScholarshipOfficerDesk() {
                             className={`text-[10px] shrink-0 ${
                               crit.isSatisfied
                                 ? 'bg-emerald-600 text-white'
+                                : crit.status === 'MISSING_DATA'
+                                ? 'bg-slate-200 text-slate-700'
                                 : 'bg-rose-600 text-white'
                             }`}
                           >
@@ -402,6 +495,7 @@ export function ScholarshipOfficerDesk() {
               )}
 
               {/* Decision Section */}
+              {!readOnly && (
               <div className="border-t border-slate-200 pt-3 space-y-3">
                 <h4 className="text-xs font-semibold text-slate-800 uppercase tracking-wider">
                   Record Officer Award Decision
@@ -463,28 +557,44 @@ export function ScholarshipOfficerDesk() {
                   />
                 </div>
               </div>
+              )}
             </div>
           ) : null}
 
           <DialogFooter className="border-t pt-3">
             <Button variant="outline" size="sm" onClick={() => setIsDecisionModalOpen(false)}>
-              Cancel
+              {readOnly ? 'Close' : 'Cancel'}
             </Button>
-            <Button
-              size="sm"
-              onClick={handleExecuteDecision}
-              disabled={decideMutation.isPending || (decisionAction === 'REJECTED' && !rejectionReason.trim())}
-              className={
-                decisionAction === 'AWARDED'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white'
-              }
-            >
-              {decideMutation.isPending ? 'Saving...' : `Confirm ${decisionAction}`}
-            </Button>
+            {!readOnly && (
+              <Button
+                size="sm"
+                onClick={handleExecuteDecision}
+                disabled={decideMutation.isPending || (decisionAction === 'REJECTED' && !rejectionReason.trim())}
+                className={
+                  decisionAction === 'AWARDED'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'bg-rose-600 hover:bg-rose-700 text-white'
+                }
+              >
+                {decideMutation.isPending ? 'Saving...' : `Confirm ${decisionAction}`}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {activeExplainApp && (
+        <ExplainableEligibilityModal
+          isOpen={isExplainModalOpen}
+          onClose={() => setIsExplainModalOpen(false)}
+          scholarshipName={resolveScholarshipMeta(activeExplainApp).name}
+          evaluation={activeExplainEvaluation}
+          applicationStatus={activeExplainApp.status}
+          applicationNumber={activeExplainApp.applicationNumber}
+          isLoading={Boolean(isExplainLoading && !activeExplainEvaluation)}
+          roleMode="officer"
+        />
+      )}
     </div>
   );
 }

@@ -27,7 +27,15 @@ import {
 import { LoadingSpinner } from '../common/loading-spinner';
 import { useApplication, useDecideApplication } from '../../hooks/use-applications';
 import { useScholarship } from '../../hooks/use-scholarships';
-import { formatCurrency } from '../../lib/utils';
+import { formatCurrency, formatIndianDate } from '../../lib/format';
+import { ExplainableEligibilityModal } from './explainable-eligibility-modal';
+import {
+  formatCriterionValue,
+  resolveApplicationEvaluation,
+  resolveScholarshipId,
+  resolveScholarshipMeta,
+} from './evaluation-helpers';
+import { Eye } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ApplicationDecisionWorkspaceProps {
@@ -42,11 +50,12 @@ export function ApplicationDecisionWorkspace({
 
   const [confirmModalOpen, setConfirmModalOpen] = useState<boolean>(false);
   const [rejectModalOpen, setRejectModalOpen] = useState<boolean>(false);
+  const [explainModalOpen, setExplainModalOpen] = useState<boolean>(false);
   const [officerNote, setOfficerNote] = useState<string>('');
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [isTokenFlying, setIsTokenFlying] = useState<boolean>(false);
 
-  const scholId = application?.scholarshipId ? String(application.scholarshipId) : '';
+  const scholId = resolveScholarshipId(application);
   const { data: scholarship } = useScholarship(scholId, Boolean(scholId));
 
   if (isLoading) {
@@ -75,47 +84,37 @@ export function ApplicationDecisionWorkspace({
   const placesLeft = Math.max(0, totalPlaces - (scholarship?.currentAwardedCount || 0));
   const isScarce = placesLeft <= 3;
 
-  // Evaluation details
-  const evalResult = (application as any).evaluationResultId;
-  const score = evalResult?.eligibilityScore ?? 78;
-  const criteria = evalResult?.criteriaEvaluations || [
-    {
-      criterionId: 'c1',
-      name: 'Class XII Academic Aggregate',
-      operator: 'GTE',
-      targetValue: '75.00%',
-      actualValue: '86.33%',
-      isSatisfied: true,
-      status: 'PASSED',
-    },
-    {
-      criterionId: 'c2',
-      name: 'Annual Family Income',
-      operator: 'LTE',
-      targetValue: '₹3,00,000 / year',
-      actualValue: '₹1,80,000',
-      isSatisfied: true,
-      status: 'PASSED',
-    },
-    {
-      criterionId: 'c3',
-      name: 'Domicile State',
-      operator: 'EQ',
-      targetValue: 'NCT of Delhi',
-      actualValue: 'NCT of Delhi',
-      isSatisfied: true,
-      status: 'PASSED',
-    },
-    {
-      criterionId: 'c4',
-      name: 'Attendance Record',
-      operator: 'GTE',
-      targetValue: '75%',
-      actualValue: null,
-      isSatisfied: false,
-      status: 'MISSING_DATA',
-    },
-  ];
+  // Evaluation details resolved from normalized backend response or populated reference
+  const evalResult = resolveApplicationEvaluation(application);
+  const schMeta = resolveScholarshipMeta(application);
+  const score = evalResult?.eligibilityScore ?? 0;
+  const criteria = evalResult?.criteriaEvaluations || [];
+
+  const categoryBuckets = ['academic', 'financial', 'identity', 'eligibility'].map((cat) => {
+    const matching = criteria.filter((c: any) =>
+      cat === 'identity'
+        ? c.category === 'identity' || c.category === 'category' || c.category === 'residency'
+        : cat === 'eligibility'
+        ? c.category === 'eligibility' || c.category === 'document'
+        : c.category === cat
+    );
+    const passed = matching.filter((c: any) => c.isSatisfied).length;
+    const total = matching.length;
+    const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+    const labels: Record<string, string> = {
+      academic: 'Academic Merit',
+      financial: 'Financial Need',
+      identity: 'Identity & Category',
+      eligibility: 'Document Rules',
+    };
+    return {
+      key: cat,
+      label: labels[cat] || cat,
+      passed,
+      total,
+      pct,
+    };
+  });
 
   const hasUnprovidedCondition = criteria.some((c: any) => c.status === 'MISSING_DATA' || c.actualValue === null);
 
@@ -274,108 +273,109 @@ export function ApplicationDecisionWorkspace({
             </div>
           </div>
 
-          {/* 2. Explainable 40/30/20/10 Score Breakdown (Blueprint Page 79) */}
+          {/* 2. Explainable Rule Evaluation & Condition Breakdown */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <span className="font-semibold text-xs text-ink-900">
                 Explainable scoring breakdown &amp; conditions
               </span>
-              <span className="text-[11px] font-mono text-slate-500">
-                Score: <strong>{score}</strong> of 100
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-mono text-slate-500">
+                  Score: <strong>{evalResult ? `${score} of 100` : 'Not evaluated'}</strong>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setExplainModalOpen(true)}
+                  className="h-7 px-2.5 text-[11px] border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                >
+                  <Eye className="w-3 h-3 mr-1" /> Explainable Criteria
+                </Button>
+              </div>
             </div>
 
-            {/* 40/30/20/10 Component Weights Mini Bars */}
+            {/* Category Pass Summary Mini Bars */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-mono uppercase text-slate-500">Academic Merit</div>
-                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">37 / 40</div>
-                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-lens-600 h-full" style={{ width: '92%' }} />
+              {categoryBuckets.map((bucket) => (
+                <div key={bucket.key} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <div className="text-[10px] font-mono uppercase text-slate-500">{bucket.label}</div>
+                  <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">
+                    {bucket.total > 0 ? `${bucket.passed} / ${bucket.total}` : '—'}
+                  </div>
+                  <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
+                    <div className="bg-lens-600 h-full" style={{ width: `${bucket.pct}%` }} />
+                  </div>
                 </div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-mono uppercase text-slate-500">Financial Need</div>
-                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">18 / 30</div>
-                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-lens-600 h-full" style={{ width: '60%' }} />
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-mono uppercase text-slate-500">Category Priority</div>
-                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">16 / 20</div>
-                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-lens-600 h-full" style={{ width: '80%' }} />
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="text-[10px] font-mono uppercase text-slate-500">Document Integrity</div>
-                <div className="text-base font-mono font-semibold text-ink-900 mt-0.5">7 / 10</div>
-                <div className="w-full bg-slate-200 h-1 rounded-full mt-1.5 overflow-hidden">
-                  <div className="bg-lens-600 h-full" style={{ width: '70%' }} />
-                </div>
-              </div>
+              ))}
             </div>
 
             {/* Condition-by-Condition Explainability Table (Blueprint Page 79) */}
             <div className="rounded-lg border border-slate-200 overflow-hidden">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
-                    <th className="py-2 px-3 font-medium">Condition</th>
-                    <th className="py-2 px-3 font-medium text-right">Extracted value</th>
-                    <th className="py-2 px-3 font-medium text-right">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {criteria.map((c: any, idx: number) => {
-                    const isMissing = c.status === 'MISSING_DATA' || c.actualValue === null || c.actualValue === undefined;
+              {criteria.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No deterministic criterion evaluations recorded yet for this application.
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                      <th className="py-2 px-3 font-medium">Condition</th>
+                      <th className="py-2 px-3 font-medium text-right">Extracted value</th>
+                      <th className="py-2 px-3 font-medium text-right">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {criteria.map((c: any, idx: number) => {
+                      const isMissing = c.status === 'MISSING_DATA' || c.actualValue === null || c.actualValue === undefined;
+                      const formattedTarget = Array.isArray(c.targetValue)
+                        ? c.targetValue.join(', ')
+                        : formatCriterionValue(c.targetValue, c);
+                      const formattedActual = isMissing ? null : formatCriterionValue(c.actualValue, c);
 
-                    return (
-                      <tr
-                        key={idx}
-                        className={isMissing ? 'bg-amber-50/20 border-l-2 border-l-amber-400' : 'hover:bg-slate-50/60'}
-                      >
-                        <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-800">{c.name}</div>
-                          <div className="text-[10px] font-mono text-slate-400">
-                            Required: {c.operator} {String(c.targetValue)}
-                          </div>
-                        </td>
+                      return (
+                        <tr
+                          key={c.criterionId || idx}
+                          className={isMissing ? 'bg-amber-50/20 border-l-2 border-l-amber-400' : 'hover:bg-slate-50/60'}
+                        >
+                          <td className="py-2.5 px-3">
+                            <div className="font-medium text-slate-800">{c.name}</div>
+                            <div className="text-[10px] font-mono text-slate-400">
+                              Required: {c.operator} {formattedTarget}
+                            </div>
+                          </td>
 
-                        <td className="py-2.5 px-3 text-right font-mono">
-                          {isMissing ? (
-                            <span className="text-slate-400 italic">—</span>
-                          ) : (
-                            <span className="font-semibold text-ink-900">{String(c.actualValue)}</span>
-                          )}
-                        </td>
+                          <td className="py-2.5 px-3 text-right font-mono">
+                            {isMissing ? (
+                              <span className="text-slate-400 italic">—</span>
+                            ) : (
+                              <span className="font-semibold text-ink-900">{formattedActual}</span>
+                            )}
+                          </td>
 
-                        <td className="py-2.5 px-3 text-right">
-                          {isMissing ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono border border-dashed border-slate-300 text-slate-500 bg-slate-50">
-                              Not provided
-                            </span>
-                          ) : c.isSatisfied ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
-                              <Check className="h-2.5 w-2.5" />
-                              <span>Met</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-crimson-50 text-crimson-700 border border-crimson-200 font-mono">
-                              <XCircle className="h-2.5 w-2.5" />
-                              <span>Failed</span>
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="py-2.5 px-3 text-right">
+                            {isMissing ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono border border-dashed border-slate-300 text-slate-500 bg-slate-50">
+                                Not provided
+                              </span>
+                            ) : c.isSatisfied ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
+                                <Check className="h-2.5 w-2.5" />
+                                <span>Met</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-crimson-50 text-crimson-700 border border-crimson-200 font-mono">
+                                <XCircle className="h-2.5 w-2.5" />
+                                <span>Failed</span>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
 
               <div className="p-2 bg-slate-50 border-t border-slate-200 text-[10px] font-mono text-slate-400 flex items-center gap-1.5">
                 <Info className="h-3 w-3" />
@@ -471,19 +471,43 @@ export function ApplicationDecisionWorkspace({
                 Application History
               </div>
               <div className="space-y-1.5 text-[11px] font-sans text-slate-600">
+                {application.reviewedAt && (
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-seal-600" />
+                    <span>
+                      {formatIndianDate(application.reviewedAt)} · Committee decision: {application.status}
+                    </span>
+                  </div>
+                )}
+                {evalResult?.evaluatedAt && (
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-lens-600" />
+                    <span>
+                      {formatIndianDate(evalResult.evaluatedAt)} · Deterministic evaluation ({score}% match)
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                  <span>17 Nov · Verification completed with 0 errors</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                  <span>12 Nov · Application formally submitted</span>
+                  <span>
+                    {formatIndianDate(application.submittedAt || application.createdAt)} · Application formally submitted
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      <ExplainableEligibilityModal
+        isOpen={explainModalOpen}
+        onClose={() => setExplainModalOpen(false)}
+        scholarshipName={schMeta.name}
+        evaluation={evalResult}
+        applicationStatus={application.status}
+        applicationNumber={application.applicationNumber}
+        roleMode="officer"
+      />
 
       {/* ============================================================== */}
       {/* CONFIRMATION DIALOG (Blueprint Page 79: Server Lock)           */}
@@ -507,7 +531,12 @@ export function ApplicationDecisionWorkspace({
               <div className="p-2.5 rounded bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                 <p className="text-[11px] leading-relaxed">
-                  <strong>Missing Condition:</strong> Attendance record was not provided. The decision rests on three of four conditions evaluated.
+                  <strong>Missing Condition:</strong>{' '}
+                  {criteria
+                    .filter((c: any) => c.status === 'MISSING_DATA' || c.actualValue === null)
+                    .map((c: any) => c.name)
+                    .join(', ')}{' '}
+                  not provided. Award decision rests on evaluated criteria.
                 </p>
               </div>
             )}
