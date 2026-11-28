@@ -6,7 +6,7 @@ import { RoleGuard } from '../../../../components/auth/role-guard';
 
 export default function AdminAuditPage() {
   return (
-    <RoleGuard allowedRoles={['admin']}>
+    <RoleGuard allowedRoles={['admin', 'verification_officer']}>
       <div className="space-y-6">
         <AuditTrailExplorer />
       </div>
