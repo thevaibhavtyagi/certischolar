@@ -16,12 +16,22 @@ import {
   Lock,
   ExternalLink,
   Download,
+  Eye,
+  EyeOff,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  AlertTriangle,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocument } from '../../../../hooks/use-documents';
 import { useExtractedFields } from '../../../../hooks/use-extraction';
+import { useOcrResult, useRetryOcr } from '../../../../hooks/use-ocr';
 import { useTimeline } from '../../../../hooks/use-timeline';
 import { documentService } from '../../../../services/document.service';
+import { DocumentSpatialCanvas } from '../../../../components/documents/document-spatial-canvas';
+import { formatTypedFieldValue } from '../../../../lib/format';
 import { Button } from '../../../../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs';
 import { PipelineStrip } from '../../../../components/domain/PipelineStrip';
@@ -43,15 +53,23 @@ export default function DocumentDetailPage() {
   const documentId = params?.id as string;
 
   const { data: document, isLoading: isDocLoading, refetch: refetchDoc } = useDocument(documentId);
-  const { data: extraction, isLoading: isExtractionLoading } = useExtractedFields(documentId);
+  const { data: extraction, isLoading: isExtractionLoading, refetch: refetchExtraction } = useExtractedFields(documentId);
+  const { data: ocr, refetch: refetchOcr } = useOcrResult(documentId);
+  const retryOcrMutation = useRetryOcr();
   const { events } = useTimeline({ documentId });
 
   const [activeTab, setActiveTab] = useState<'values' | 'status' | 'history'>('values');
   const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
+  const [hoveredFieldKey, setHoveredFieldKey] = useState<string | null>(null);
+  const [showHighlights, setShowHighlights] = useState<boolean>(true);
+  const [showAllOcrBoxes, setShowAllOcrBoxes] = useState<boolean>(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [docTotalPages, setDocTotalPages] = useState<number>(1);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(true);
   const [previewError, setPreviewError] = useState<boolean>(false);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const fieldCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Replacement modal state (Blueprint §6.5 p. 68)
   const [isReplaceModalOpen, setIsReplaceModalOpen] = useState<boolean>(false);
@@ -59,8 +77,7 @@ export default function DocumentDetailPage() {
   const [isSubmittingReplace, setIsSubmittingReplace] = useState<boolean>(false);
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch access preview url
-  useEffect(() => {
+  const loadPreviewAccess = () => {
     if (!documentId) return;
     setIsPreviewLoading(true);
     setPreviewError(false);
@@ -70,6 +87,9 @@ export default function DocumentDetailPage() {
       .then((res: any) => {
         const rawUrl = res.url || res.accessUrl || null;
         setPreviewUrl(rawUrl);
+        if (res.totalPages && res.totalPages > 1) {
+          setDocTotalPages(res.totalPages);
+        }
       })
       .catch(() => {
         setPreviewError(true);
@@ -77,7 +97,25 @@ export default function DocumentDetailPage() {
       .finally(() => {
         setIsPreviewLoading(false);
       });
+  };
+
+  // Fetch access preview url
+  useEffect(() => {
+    setCurrentPage(1);
+    setDocTotalPages(1);
+    setActiveFieldKey(null);
+    loadPreviewAccess();
   }, [documentId]);
+
+  // Keep active field card visible when user clicks a bounding box on the canvas
+  useEffect(() => {
+    if (activeFieldKey && fieldCardRefs.current[activeFieldKey]) {
+      fieldCardRefs.current[activeFieldKey]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [activeFieldKey]);
 
   const handleReplaceSubmit = async () => {
     if (!replaceFile || !document) return;
@@ -149,9 +187,21 @@ export default function DocumentDetailPage() {
   }
 
   const fields = extraction?.fields || [];
+  const totalPages = Math.max(
+    docTotalPages,
+    ocr?.total_pages || 1,
+    ...(fields.map((f) => f.pageNumber || 1).length ? fields.map((f) => f.pageNumber || 1) : [1])
+  );
   const isPdf =
     document.mimeType === 'application/pdf' ||
     Boolean(document.originalFilename && document.originalFilename.toLowerCase().endsWith('.pdf'));
+
+  const handleSelectField = (fieldName: string, pageNumber?: number) => {
+    setActiveFieldKey(fieldName);
+    if (pageNumber && pageNumber !== currentPage) {
+      setCurrentPage(pageNumber);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -250,13 +300,40 @@ export default function DocumentDetailPage() {
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
           {/* Canvas Toolbar */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 text-xs text-slate-600">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 font-medium">
                 <FileText className="h-4 w-4 text-slate-400" />
                 <span>Document Canvas</span>
               </div>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1 ml-1 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="h-5 w-5 p-0 text-slate-600 hover:text-ink-900 disabled:opacity-30"
+                    title="Previous page"
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                  </Button>
+                  <span className="font-mono text-[11px] text-slate-700 px-1">
+                    {currentPage}/{totalPages}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="h-5 w-5 p-0 text-slate-600 hover:text-ink-900 disabled:opacity-30"
+                    title="Next page"
+                  >
+                    <ChevronRight className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
               {previewUrl && (
-                <div className="flex items-center gap-1.5 ml-2">
+                <div className="flex items-center gap-1.5 ml-1">
                   <a
                     href={previewUrl}
                     target="_blank"
@@ -284,19 +361,50 @@ export default function DocumentDetailPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setZoomLevel((z) => Math.max(0.7, z - 0.15))}
+                onClick={() => setShowHighlights((v) => !v)}
+                className={`h-7 px-2 gap-1 text-[11px] ${
+                  showHighlights
+                    ? 'text-[#E27335] bg-orange-50 hover:bg-orange-100/80 font-medium'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+                title="Toggle extracted field highlights"
+              >
+                {showHighlights ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{showHighlights ? 'Highlights' : 'Hidden'}</span>
+              </Button>
+              {ocr?.pages && ocr.pages.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllOcrBoxes((v) => !v)}
+                  className={`h-7 px-2 gap-1 text-[11px] ${
+                    showAllOcrBoxes
+                      ? 'text-sky-700 bg-sky-50 hover:bg-sky-100/80 font-medium'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                  title="Show all OCR line regions"
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span className="hidden xl:inline">OCR Lines</span>
+                </Button>
+              )}
+              <div className="h-4 w-px bg-slate-200 mx-0.5" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setZoomLevel((z) => Math.max(0.7, Number((z - 0.15).toFixed(2))))}
                 className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
                 title="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </Button>
-              <span className="font-mono text-[11px] w-12 text-center text-slate-600">
+              <span className="font-mono text-[11px] w-11 text-center text-slate-600">
                 {Math.round(zoomLevel * 100)}%
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setZoomLevel((z) => Math.min(2.0, z + 0.15))}
+                onClick={() => setZoomLevel((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
                 className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
                 title="Zoom in"
               >
@@ -306,7 +414,7 @@ export default function DocumentDetailPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setZoomLevel(1)}
-                className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 ml-1"
+                className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 ml-0.5"
                 title="Reset zoom"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -315,51 +423,39 @@ export default function DocumentDetailPage() {
           </div>
 
           {/* Canvas viewport */}
-          <div className="relative bg-slate-100 min-h-[500px] max-h-[640px] overflow-auto flex items-center justify-center p-4">
-            {isPreviewLoading ? (
-              <div className="flex flex-col items-center gap-2 text-slate-400">
-                <RefreshCw className="h-6 w-6 animate-spin text-lens-600" />
-                <span className="text-xs">Rendering preview...</span>
-              </div>
-            ) : previewError || !previewUrl ? (
-              <div className="text-center p-8 text-slate-400 space-y-2">
-                <FileText className="h-12 w-12 mx-auto text-slate-300" />
-                <p className="text-xs">Visual preview not available for this file type.</p>
-              </div>
-            ) : isPdf ? (
-              <div
-                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center', width: '100%' }}
-                className="transition-transform duration-150 relative bg-white shadow-md rounded-xs w-full h-[600px]"
-              >
-                <iframe
-                  src={previewUrl}
-                  title={document.originalFilename}
-                  className="w-full h-full border-0 rounded-xs"
-                />
-              </div>
-            ) : (
-              <div
-                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center' }}
-                className="transition-transform duration-150 relative bg-white shadow-md rounded-xs max-w-full"
-              >
-                {/* Image preview */}
-                <img
-                  src={previewUrl}
-                  alt={document.originalFilename}
-                  className="max-w-full h-auto block select-none pointer-events-none"
-                />
-
-                {/* Simulated scan beam during OCR processing */}
-                {statusStr.includes('PROCESS') && (
-                  <motion.div
-                    animate={{ y: [0, 480, 0] }}
-                    transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}
-                    className="absolute left-0 right-0 h-1 bg-lens-500/80 shadow-[0_0_12px_#E27335] pointer-events-none"
-                  />
-                )}
-              </div>
-            )}
-          </div>
+          <DocumentSpatialCanvas
+            previewUrl={previewUrl}
+            isPdf={isPdf}
+            filename={document.originalFilename}
+            fields={fields}
+            ocrPages={ocr?.pages}
+            ocrProvider={ocr?.provider}
+            currentPage={currentPage}
+            zoom={zoomLevel}
+            activeFieldName={activeFieldKey}
+            hoveredFieldName={hoveredFieldKey}
+            onSelectField={(fieldName, f) => handleSelectField(fieldName, f.pageNumber)}
+            onHoverField={setHoveredFieldKey}
+            showHighlights={showHighlights}
+            showAllOcrBoxes={showAllOcrBoxes}
+            isLoadingUrl={isPreviewLoading}
+            hasUrlError={previewError}
+            onRetryLoad={loadPreviewAccess}
+            onUpgradeSpatial={() => {
+              retryOcrMutation.mutate(documentId, {
+                onSuccess: () => {
+                  refetchOcr();
+                  refetchExtraction();
+                  refetchDoc();
+                },
+              });
+            }}
+            isUpgradingSpatial={retryOcrMutation.isPending}
+            theme="light"
+            maxBaseHeight={580}
+            viewportClassName="min-h-[520px] max-h-[640px]"
+            emptyMessage="Visual preview not available for this file type."
+          />
         </div>
 
         {/* RIGHT COLUMN: TABS (Values · Status · History) (5 of 12 cols, Blueprint §6.5 p. 67) */}
@@ -396,48 +492,105 @@ export default function DocumentDetailPage() {
                   <p className="text-[11px]">Document is queued for optical character recognition.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
-                  {fields.map((field: any, idx: number) => {
-                    const confidence = field.confidence ?? 0.9;
-                    const isHigh = confidence >= 0.85;
-                    const isCorrected = Boolean(field.isCorrected);
+                <div className="space-y-2">
+                  {fields.map((field) => {
+                    const confidence = field.confidence ?? 0;
+                    const threshold = field.confidenceThreshold ?? 0.85;
+                    const isHigh = confidence >= threshold && !field.isLowConfidence;
+                    const isCorrected =
+                      Boolean((field as any).isCorrected) ||
+                      confidence === 1.0 ||
+                      Boolean(field.validationMessage?.startsWith('Corrected by'));
+                    const isActive = activeFieldKey === field.fieldName;
+                    const isHovered = hoveredFieldKey === field.fieldName;
+                    const { display: formattedValue, isMissing } = formatTypedFieldValue(
+                      field.value,
+                      field.dataType
+                    );
 
                     return (
                       <div
-                        key={idx}
-                        onClick={() => setActiveFieldKey(field.fieldKey)}
-                        className={`py-2.5 px-2 rounded-lg cursor-pointer transition-colors ${
-                          activeFieldKey === field.fieldKey
-                            ? 'bg-lens-50/70 border border-lens-200'
-                            : 'hover:bg-slate-50'
+                        key={field.fieldName}
+                        ref={(el) => {
+                          fieldCardRefs.current[field.fieldName] = el;
+                        }}
+                        onClick={() => handleSelectField(field.fieldName, field.pageNumber)}
+                        onMouseEnter={() => {
+                          setHoveredFieldKey(field.fieldName);
+                          if (field.pageNumber && field.pageNumber !== currentPage) {
+                            setCurrentPage(field.pageNumber);
+                          }
+                        }}
+                        onMouseLeave={() => setHoveredFieldKey(null)}
+                        className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                          isActive
+                            ? 'bg-orange-50/75 border-[#E27335] ring-1 ring-[#E27335]/40 shadow-2xs'
+                            : isHovered
+                            ? 'bg-orange-50/40 border-[#E27335]/60'
+                            : 'bg-white border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/60'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-slate-600">
-                            {field.fieldLabel || field.fieldKey}
-                          </span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-medium text-slate-700 truncate">
+                              {field.label || field.fieldName.replace(/_/g, ' ')}
+                            </span>
+                            {totalPages > 1 && field.pageNumber && (
+                              <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded shrink-0">
+                                P.{field.pageNumber}
+                              </span>
+                            )}
+                          </div>
 
                           {/* Plain-language flag (Blueprint §6.5 p. 67, option B) */}
                           {isCorrected ? (
-                            <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
-                              Checked & corrected
+                            <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full shrink-0">
+                              Checked &amp; corrected
                             </span>
                           ) : isHigh ? (
-                            <span className="text-[11px] font-medium text-lens-700 bg-lens-50 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-medium text-lens-700 bg-lens-50 px-2 py-0.5 rounded-full shrink-0">
                               High confidence
                             </span>
                           ) : (
-                            <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full shrink-0">
                               An officer will check this
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-1 font-mono text-xs font-semibold text-ink-900 break-words">
-                          {field.fieldValue ? String(field.fieldValue) : (
-                            <span className="text-slate-400 font-sans italic">Not provided</span>
+                        <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                          <div className="font-mono text-xs font-semibold text-ink-900 break-words">
+                            {isMissing ? (
+                              <span className="text-slate-400 font-sans italic">Not provided</span>
+                            ) : (
+                              formattedValue
+                            )}
+                          </div>
+                          {field.bbox && (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-mono shrink-0 ${
+                                isActive || isHovered ? 'text-[#E27335] font-semibold' : 'text-slate-400'
+                              }`}
+                              title={`Bounding box [${field.bbox.x.toFixed(2)}, ${field.bbox.y.toFixed(2)}, ${field.bbox.width.toFixed(2)}, ${field.bbox.height.toFixed(2)}]`}
+                            >
+                              <MapPin className="h-3 w-3" />
+                              <span>Located</span>
+                            </span>
                           )}
                         </div>
+
+                        {field.rawValue && String(field.rawValue).trim() !== formattedValue && !isMissing && (
+                          <div className="mt-1 text-[10px] text-slate-400 truncate">
+                            Raw text: &quot;{field.rawValue}&quot;
+                          </div>
+                        )}
+
+                        {field.validationMessage && (
+                          <div className="mt-1.5 text-[11px] text-amber-700 flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                            <span>{field.validationMessage}</span>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
