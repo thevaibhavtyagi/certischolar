@@ -20,6 +20,12 @@ import {
   Clock,
   Save,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -41,10 +47,54 @@ import {
   useSubmitReviewDecision,
   useReviewQueue,
 } from '../../hooks/use-review';
+import { useRetryOcr } from '../../hooks/use-ocr';
 import { classificationService } from '../../services/classification.service';
+import {
+  DocumentSpatialCanvas,
+  buildRasterPreviewUrl,
+} from '../documents/document-spatial-canvas';
+import { formatTypedFieldValue } from '../../lib/format';
 import { formatDate } from '../../lib/utils';
 import type { ExtractedField, DocumentCategory, ReviewDecisionType } from '@certischolar/shared';
 import { toast } from 'sonner';
+
+function PageThumbnail({
+  rawUrl,
+  pageNum,
+  isPdf,
+}: {
+  rawUrl: string | null;
+  pageNum: number;
+  isPdf: boolean;
+}) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const thumbUrl = buildRasterPreviewUrl(rawUrl, pageNum);
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [rawUrl, pageNum]);
+
+  if (thumbUrl && !thumbFailed) {
+    return (
+      <img
+        src={thumbUrl}
+        alt={`Page ${pageNum}`}
+        loading="lazy"
+        onError={() => setThumbFailed(true)}
+        className="w-full h-full object-contain pointer-events-none"
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-center gap-1 text-slate-400">
+      <FileText className="h-7 w-7 text-lens-600/80" />
+      <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500">
+        {isPdf ? 'PDF' : 'DOC'}
+      </span>
+    </div>
+  );
+}
 
 interface ReviewWorkspaceProps {
   documentId: string;
@@ -58,11 +108,15 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
   const { data: queueData } = useReviewQueue({ status: 'review_pending' });
   const correctFieldMutation = useCorrectField();
   const decisionMutation = useSubmitReviewDecision();
+  const retryOcrMutation = useRetryOcr();
 
   // UI state
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
   const [zoom, setZoom] = useState<number>(1);
+  const [showHighlights, setShowHighlights] = useState<boolean>(true);
+  const [showAllOcrBoxes, setShowAllOcrBoxes] = useState<boolean>(false);
+  const [hoveredBoxFieldName, setHoveredBoxFieldName] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'fields' | 'checks' | 'authority' | 'history'>('fields');
   const [fieldFilter, setFieldFilter] = useState<'all' | 'needs_attention'>('all');
 
@@ -109,13 +163,33 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
 
   const correctionsCount = extraction?.corrections?.length || 0;
 
-  // Initialize active field
+  // Initialize active field & page
   useEffect(() => {
     if (fields.length > 0 && !activeFieldName) {
       const firstFlagged = fields.find((f) => f.confidence < 0.80 || f.isLowConfidence);
-      setActiveFieldName(firstFlagged?.fieldName || fields[0]?.fieldName || null);
+      const target = firstFlagged || fields[0];
+      if (target?.fieldName) {
+        setActiveFieldName(target.fieldName);
+        if (target.pageNumber && target.pageNumber !== currentPage) {
+          setCurrentPage(target.pageNumber);
+        }
+      }
     }
   }, [fields, activeFieldName]);
+
+  const selectFieldAndSyncPage = useCallback(
+    (fieldName: string, explicitPage?: number) => {
+      setActiveFieldName(fieldName);
+      const targetField = fields.find((f) => f.fieldName === fieldName);
+      const nextPage = explicitPage || targetField?.pageNumber;
+      if (nextPage && nextPage !== currentPage) {
+        setCurrentPage(nextPage);
+      }
+      const card = document.getElementById(`field-card-${fieldName}`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    },
+    [fields, currentPage]
+  );
 
   // Next Document Finder
   const nextDocId = queueData?.items?.find((i) => i.id !== documentId)?.id;
@@ -152,7 +226,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
         if (currentIndex < filteredFields.length - 1) {
           const next = filteredFields[currentIndex + 1];
           if (next?.fieldName) {
-            setActiveFieldName(next.fieldName);
+            selectFieldAndSyncPage(next.fieldName, next.pageNumber);
           }
         }
       }
@@ -164,7 +238,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
         if (currentIndex > 0) {
           const prev = filteredFields[currentIndex - 1];
           if (prev?.fieldName) {
-            setActiveFieldName(prev.fieldName);
+            selectFieldAndSyncPage(prev.fieldName, prev.pageNumber);
           }
         }
       }
@@ -205,13 +279,19 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
         e.preventDefault();
         navigateToNext();
       }
+
+      // Toggle all OCR line boxes: 'B'
+      if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        setShowAllOcrBoxes((prev) => !prev);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [activeFieldName, filteredFields, fields, navigateToNext]);
+  }, [activeFieldName, filteredFields, fields, navigateToNext, selectFieldAndSyncPage]);
 
   // Save Inline Field Correction (Signature Animation 7)
   const handleSaveCorrection = async () => {
@@ -303,31 +383,8 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
   };
 
   // Signed access URL for real raster preview
-  const [previewImgError, setPreviewImgError] = useState<boolean>(false);
   const rawStorageUrl = doc?.storageUrl || null;
   const isPdf = Boolean(doc?.originalFilename?.toLowerCase().endsWith('.pdf'));
-
-  useEffect(() => {
-    setPreviewImgError(false);
-  }, [documentId, currentPage, rawStorageUrl]);
-
-  const previewImgUrl = rawStorageUrl
-    ? (() => {
-        try {
-          const isAbsolute = /^https?:\/\//i.test(rawStorageUrl);
-          const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-          const urlObj = new URL(rawStorageUrl, origin);
-          urlObj.searchParams.set('renderImage', 'true');
-          urlObj.searchParams.set('page', String(currentPage));
-          return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
-        } catch {
-          let cleaned = rawStorageUrl.replace(/([?&])renderImage=[^&]*/g, '').replace(/([?&])page=[^&]*/g, '');
-          cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
-          const sep = cleaned.includes('?') ? '&' : '?';
-          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
-        }
-      })()
-    : null;
 
   if (isLoading) {
     return (
@@ -514,21 +571,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 >
                   {/* Thumbnail Container */}
                   <div className="aspect-[3/4] w-full rounded bg-white overflow-hidden border border-slate-100 flex items-center justify-center relative">
-                    {!isPdf && previewImgUrl && !previewImgError ? (
-                      <img
-                        src={previewImgUrl}
-                        alt={`Page ${pageNum}`}
-                        onError={() => setPreviewImgError(true)}
-                        className="w-full h-full object-contain pointer-events-none"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center gap-1 text-slate-400">
-                        <FileText className="h-7 w-7 text-lens-600/80" />
-                        <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500">
-                          {isPdf ? 'PDF' : 'DOC'}
-                        </span>
-                      </div>
-                    )}
+                    <PageThumbnail rawUrl={rawStorageUrl} pageNum={pageNum} isPdf={isPdf} />
 
                     {/* Attention Flag Dot */}
                     {pageHasFlags && (
@@ -558,43 +601,69 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
         {/* ============================================================ */}
         <main
           ref={canvasContainerRef}
-          className="flex-1 relative bg-slate-200/80 overflow-auto flex flex-col justify-between"
+          className="flex-1 relative bg-slate-200/80 min-w-0 flex flex-col justify-between overflow-hidden"
         >
-          {/* Canvas Scrollable Image & Bounding Box Workspace */}
-          <div className="flex-1 flex items-center justify-center p-6 min-h-full">
-            <div
-              className="relative transition-transform duration-150 ease-out origin-center"
-              style={{
-                transform: `scale(${zoom}) rotate(${rotation}deg)`,
-              }}
-            >
-              {/* The Actual Rendered Document (native PDF iframe or raster image) */}
-              {isPdf && rawStorageUrl ? (
-                <iframe
-                  src={rawStorageUrl}
-                  title={doc.originalFilename}
-                  className="w-[780px] max-w-[75vw] h-[80vh] rounded-md shadow-2xl border border-slate-300 bg-white"
-                />
-              ) : previewImgUrl && !previewImgError ? (
-                <img
-                  ref={imageRef}
-                  src={previewImgUrl}
-                  alt={doc.originalFilename}
-                  onError={() => setPreviewImgError(true)}
-                  className="max-h-[82vh] w-auto max-w-none object-contain rounded-md shadow-2xl block border border-slate-300 bg-white pointer-events-auto select-none"
-                />
-              ) : (
-                <div className="h-[700px] w-[500px] bg-white rounded-md shadow-xl flex items-center justify-center text-slate-400">
-                  Document Preview Unavailable
-                </div>
-              )}
-            </div>
-          </div>
+          {/* Canvas Scrollable Image & Precision Bounding Box Workspace */}
+          <DocumentSpatialCanvas
+            previewUrl={rawStorageUrl}
+            isPdf={isPdf}
+            filename={doc.originalFilename}
+            fields={fields}
+            ocrPages={ocr?.pages}
+            ocrProvider={ocr?.provider}
+            currentPage={currentPage}
+            zoom={zoom}
+            rotation={rotation}
+            activeFieldName={activeFieldName}
+            hoveredFieldName={hoveredBoxFieldName}
+            onSelectField={(fieldName, f) => selectFieldAndSyncPage(fieldName, f.pageNumber)}
+            onHoverField={setHoveredBoxFieldName}
+            showHighlights={showHighlights}
+            showAllOcrBoxes={showAllOcrBoxes}
+            onUpgradeSpatial={() => {
+              retryOcrMutation.mutate(documentId, {
+                onSuccess: () => {
+                  refetch();
+                },
+              });
+            }}
+            isUpgradingSpatial={retryOcrMutation.isPending}
+            theme="light"
+            maxBaseHeight={720}
+            viewportClassName="flex-1 min-h-0"
+            iframeClassName="w-[780px] max-w-[75vw] h-[78vh]"
+            imageRef={imageRef}
+          />
 
           {/* BOTTOM CANVAS TOOLBAR (Blueprint Page 75) */}
-          <div className="h-10 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-4 flex items-center justify-between shrink-0 z-20 shadow-xs">
-            {/* Zoom controls */}
-            <div className="flex items-center gap-1.5">
+          <div className="min-h-10 py-1 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-3 flex items-center justify-between shrink-0 z-20 shadow-xs gap-2 overflow-x-auto whitespace-nowrap">
+            {/* Zoom & Page controls */}
+            <div className="flex items-center gap-1 shrink-0">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-0.5 pr-1.5 mr-0.5 border-r border-slate-200">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="p-1 rounded text-slate-600 hover:text-ink-900 hover:bg-slate-100 disabled:opacity-30"
+                    title="Previous page"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="font-mono text-[11px] text-slate-700 px-0.5">
+                    {currentPage}/{totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="p-1 rounded text-slate-600 hover:text-ink-900 hover:bg-slate-100 disabled:opacity-30"
+                    title="Next page"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setZoom((prev) => Math.max(0.5, Number((prev - 0.15).toFixed(2))))}
@@ -603,7 +672,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
-              <span className="font-mono text-xs font-semibold text-slate-700 w-12 text-center">
+              <span className="font-mono text-xs font-semibold text-slate-700 w-10 text-center">
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -617,19 +686,50 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
               <button
                 type="button"
                 onClick={() => setZoom(1.0)}
-                className="px-2 py-0.5 rounded text-[11px] font-mono text-slate-600 hover:bg-slate-100"
+                className="px-1.5 py-0.5 rounded text-[11px] font-mono text-slate-600 hover:bg-slate-100"
                 title="Reset zoom to 100%"
               >
                 Fit
               </button>
             </div>
 
-            {/* Document Actions */}
-            <div className="flex items-center gap-2">
+            {/* Highlight Controls & Document Actions */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHighlights((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs whitespace-nowrap transition-colors ${
+                  showHighlights
+                    ? 'bg-orange-50 text-[#CC6328] font-semibold border border-orange-200'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                title="Toggle extracted field highlights"
+              >
+                {showHighlights ? <Eye className="h-3.5 w-3.5 shrink-0" /> : <EyeOff className="h-3.5 w-3.5 shrink-0" />}
+                <span>Highlights</span>
+              </button>
+
+              {ocr?.pages && ocr.pages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllOcrBoxes((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs whitespace-nowrap transition-colors ${
+                    showAllOcrBoxes
+                      ? 'bg-sky-100 text-sky-900 font-semibold border border-sky-200'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  title="Reveal all detected OCR text line boxes (B)"
+                >
+                  <Layers className="h-3.5 w-3.5 shrink-0" />
+                  <span>All text</span>
+                  <kbd className="text-[10px] font-mono bg-slate-200/80 px-1 rounded">B</kbd>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setOverrideDialogOpen(true)}
-                className="text-xs text-slate-600 hover:text-ink-900 hover:bg-slate-100 px-2.5 py-1 rounded transition-colors"
+                className="text-xs text-slate-600 hover:text-ink-900 hover:bg-slate-100 px-2 py-1 rounded whitespace-nowrap transition-colors"
                 title="Change document type / category"
               >
                 Change type
@@ -640,19 +740,19 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                   href={rawStorageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-lens-700 hover:text-lens-800 hover:bg-lens-50 px-2.5 py-1 rounded transition-colors font-medium"
+                  className="inline-flex items-center gap-1 text-xs text-lens-700 hover:text-lens-800 hover:bg-lens-50 px-2 py-1 rounded whitespace-nowrap transition-colors font-medium"
                   title="Open raw document in new tab"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   <span>Open raw</span>
                 </a>
               )}
             </div>
 
             {/* Sovereign View Audit Notice (Blueprint Page 75) */}
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono">
+            <div className="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-400 font-mono shrink-0 whitespace-nowrap">
               <span className="h-1.5 w-1.5 rounded-full bg-lens-500" />
-              <span>This view is logged</span>
+              <span>Logged</span>
             </div>
           </div>
         </main>
@@ -721,30 +821,52 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
               <div ref={fieldListRef} className="flex-1 overflow-y-auto p-3 space-y-2.5">
                 {filteredFields.map((field) => {
                   const isActive = field.fieldName === activeFieldName;
-                  const isEditing = field.fieldName === editingFieldName;
+                  const isHovered = field.fieldName === hoveredBoxFieldName;
                   const isLowConf = field.confidence < 0.80 || field.isLowConfidence;
-                  const isCorrected = field.confidence === 1.0;
+                  const isCorrected =
+                    field.confidence === 1.0 ||
+                    Boolean(field.validationMessage?.startsWith('Corrected by'));
+                  const isEditing = field.fieldName === editingFieldName;
+                  const formattedVal = formatTypedFieldValue(field.value, field.dataType);
 
                   return (
                     <div
                       key={field.fieldName}
                       id={`field-card-${field.fieldName}`}
-                      onClick={() => setActiveFieldName(field.fieldName)}
+                      onClick={() => selectFieldAndSyncPage(field.fieldName, field.pageNumber)}
+                      onMouseEnter={() => setHoveredBoxFieldName(field.fieldName)}
+                      onMouseLeave={() => setHoveredBoxFieldName(null)}
                       className={`rounded-lg border p-2.5 transition-all text-xs cursor-pointer ${
                         isActive
                           ? isLowConf
                             ? 'border-amber-400 bg-amber-50/40 shadow-xs ring-1 ring-amber-400'
                             : isCorrected
                             ? 'border-indigo-400 bg-indigo-50/40 shadow-xs ring-1 ring-indigo-400'
-                            : 'border-lens-500 bg-lens-50/30 shadow-xs ring-1 ring-lens-500'
+                            : 'border-[#E27335] bg-orange-50/50 shadow-xs ring-1 ring-[#E27335]'
+                          : isHovered
+                          ? 'border-[#E27335]/70 bg-orange-50/30'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
                       {/* Field Header: Name & Confidence Meter (Signature Animation 6) */}
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-slate-700">
-                          {field.label || field.fieldName.replace(/_/g, ' ')}
-                        </span>
+                      <div className="flex items-center justify-between mb-1 gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-medium text-slate-700 truncate">
+                            {field.label || field.fieldName.replace(/_/g, ' ')}
+                          </span>
+                          {totalPages > 1 && field.pageNumber && (
+                            <span className="text-[9px] font-mono bg-slate-100 text-slate-500 px-1 py-0.2 rounded shrink-0">
+                              P.{field.pageNumber}
+                            </span>
+                          )}
+                          {field.bbox && (
+                            <MapPin
+                              className={`h-3 w-3 shrink-0 ${
+                                isActive || isHovered ? 'text-[#E27335]' : 'text-teal-600/70'
+                              }`}
+                            />
+                          )}
+                        </div>
 
                         <div className="flex items-center gap-2">
                           {/* Confidence Score Pill */}
@@ -833,7 +955,9 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                       ) : (
                         <div>
                           <div className="font-mono text-sm font-semibold text-ink-900 break-words">
-                            {String(field.value || field.rawValue || '—')}
+                            {!formattedVal.isMissing
+                              ? formattedVal.display
+                              : field.rawValue || '—'}
                           </div>
 
                           {/* Confidence Progress Bar with Threshold Tick (Signature Animation 6) */}
@@ -885,7 +1009,7 @@ export function ReviewWorkspace({ documentId }: ReviewWorkspaceProps) {
                 fields={fields}
                 onSelectField={(fn) => {
                   setActiveTab('fields');
-                  setActiveFieldName(fn);
+                  selectFieldAndSyncPage(fn);
                 }}
               />
             </TabsContent>

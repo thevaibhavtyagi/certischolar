@@ -40,6 +40,9 @@ import {
   useCorrectField,
   useSubmitReviewDecision,
 } from '../../hooks/use-review';
+import { useRetryOcr } from '../../hooks/use-ocr';
+import { DocumentSpatialCanvas } from '../documents/document-spatial-canvas';
+import { formatTypedFieldValue } from '../../lib/format';
 import { LoadingSpinner } from '../common/loading-spinner';
 import { formatBytes, formatDate } from '../../lib/utils';
 import type { ReviewDecisionType, DocumentCategory } from '@certischolar/shared';
@@ -64,13 +67,12 @@ export function DocumentReviewModal({
 
   const correctFieldMutation = useCorrectField();
   const decisionMutation = useSubmitReviewDecision();
+  const retryOcrMutation = useRetryOcr();
 
   // Multi-page, zoom, and highlight controls for real document artifact canvas
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [zoom, setZoom] = useState<number>(1);
   const [showHighlights, setShowHighlights] = useState<boolean>(true);
-  const [imageLoaded, setImageLoaded] = useState<boolean>(false);
-  const [imageError, setImageError] = useState<boolean>(false);
 
   // Active highlighted bounding box from hovered/selected field
   const [activeHighlightField, setActiveHighlightField] = useState<string | null>(null);
@@ -96,8 +98,6 @@ export function DocumentReviewModal({
     if (isOpen && documentId) {
       setCurrentPage(1);
       setZoom(1);
-      setImageLoaded(false);
-      setImageError(false);
       setActiveHighlightField(null);
       setEditingField(null);
       setOverrideCategory('');
@@ -119,27 +119,9 @@ export function DocumentReviewModal({
     ocr?.total_pages ||
     Math.max(1, ...(extraction?.fields?.map((f) => f.pageNumber || 1) || [1]));
 
-  // Signed access URL for real document preview (rasterized page image)
+  // Signed access URL for original document preview
   const rawStorageUrl = doc?.storageUrl || null;
-  const previewImgUrl = rawStorageUrl
-    ? (() => {
-        try {
-          const isAbsolute = /^https?:\/\//i.test(rawStorageUrl);
-          const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-          const urlObj = new URL(rawStorageUrl, origin);
-          urlObj.searchParams.set('renderImage', 'true');
-          urlObj.searchParams.set('page', String(currentPage));
-          return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
-        } catch {
-          let cleaned = rawStorageUrl
-            .replace(/([?&])renderImage=[^&]*/g, '')
-            .replace(/([?&])page=[^&]*/g, '');
-          cleaned = cleaned.replace(/[?&]&+/g, '?').replace(/\?$/, '');
-          const sep = cleaned.includes('?') ? '&' : '?';
-          return `${cleaned}${sep}renderImage=true&page=${currentPage}`;
-        }
-      })()
-    : null;
+  const isPdf = Boolean(doc?.originalFilename?.toLowerCase().endsWith('.pdf'));
 
   const handleStartEdit = (fieldName: string, currentValue: unknown) => {
     setEditingField(fieldName);
@@ -329,7 +311,6 @@ export function DocumentReviewModal({
                         disabled={currentPage <= 1}
                         onClick={() => {
                           setCurrentPage((p) => Math.max(1, p - 1));
-                          setImageLoaded(false);
                         }}
                         className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
                         title="Previous Page"
@@ -345,7 +326,6 @@ export function DocumentReviewModal({
                         disabled={currentPage >= totalPages}
                         onClick={() => {
                           setCurrentPage((p) => Math.min(totalPages, p + 1));
-                          setImageLoaded(false);
                         }}
                         className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
                         title="Next Page"
@@ -420,115 +400,33 @@ export function DocumentReviewModal({
               </div>
 
               {/* Document Image & Precision Bounding Box Overlay Canvas */}
-              <div className="flex-1 overflow-auto p-4 flex items-center justify-center select-none bg-slate-950">
-                {!imageLoaded && !imageError && previewImgUrl && (
-                  <div className="flex flex-col items-center gap-3 text-slate-400 py-16">
-                    <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
-                    <span className="text-xs">
-                      Loading authentic document artifact (Page {currentPage} of {totalPages})...
-                    </span>
-                  </div>
-                )}
-
-                {imageError ? (
-                  <div className="flex flex-col items-center gap-3 text-slate-400 py-16 text-center">
-                    <AlertTriangle className="h-8 w-8 text-amber-400" />
-                    <span className="text-xs">Unable to load document raster preview</span>
-                    {doc?.storageUrl && (
-                      <a
-                        href={doc.storageUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-indigo-400 underline"
-                      >
-                        Open Raw Document In Browser
-                      </a>
-                    )}
-                  </div>
-                ) : null}
-
-                {previewImgUrl && !imageError ? (
-                  <div
-                    className={`relative inline-block transition-transform duration-150 ease-out origin-center ${
-                      !imageLoaded ? 'hidden' : ''
-                    }`}
-                    style={{ transform: `scale(${zoom})` }}
-                  >
-                    {/* REAL IMAGE OF THE DOCUMENT */}
-                    <img
-                      src={previewImgUrl}
-                      alt={doc?.originalFilename || 'Document'}
-                      loading="eager"
-                      decoding="async"
-                      onLoad={() => {
-                        setImageLoaded(true);
-                        setImageError(false);
-                      }}
-                      onError={() => {
-                        setImageError(true);
-                        setImageLoaded(false);
-                      }}
-                      className="max-h-[680px] w-auto max-w-full object-contain rounded-md shadow-2xl block border border-slate-700 pointer-events-none select-none bg-white"
-                    />
-
-                    {/* PRECISION BOUNDING BOX OVERLAYS ON REAL DOCUMENT */}
-                    {imageLoaded &&
-                      showHighlights &&
-                      extraction?.fields
-                        ?.filter((f) => (f.pageNumber || 1) === currentPage)
-                        ?.map((f) => {
-                          if (!f.bbox) return null;
-                          const isHovered = activeHighlightField === f.fieldName;
-                          const isInvalid = f.validationStatus === 'invalid';
-                          const isWarning = f.validationStatus === 'warning';
-
-                          const leftPct = Math.max(0, Math.min(98, f.bbox.x * 100));
-                          const topPct = Math.max(0, Math.min(98, f.bbox.y * 100));
-                          const widthPct = Math.max(1, Math.min(100 - leftPct, f.bbox.width * 100));
-                          const heightPct = Math.max(1, Math.min(100 - topPct, f.bbox.height * 100));
-
-                          return (
-                            <div
-                              key={f.fieldName}
-                              onMouseEnter={() => setActiveHighlightField(f.fieldName)}
-                              onMouseLeave={() => setActiveHighlightField(null)}
-                              onClick={() => handleStartEdit(f.fieldName, f.value)}
-                              className={`absolute border-2 rounded-xs cursor-pointer transition-all flex items-start p-0.5 text-[8px] leading-tight select-none ${
-                                isHovered
-                                  ? 'border-indigo-400 bg-indigo-500/35 ring-2 ring-indigo-400/80 shadow-lg z-30 scale-[1.02]'
-                                  : isInvalid
-                                  ? 'border-rose-500 bg-rose-500/20 ring-1 ring-rose-400 z-20 animate-pulse'
-                                  : isWarning
-                                  ? 'border-amber-400 bg-amber-400/20 z-10'
-                                  : 'border-emerald-400/90 bg-emerald-400/15 hover:bg-emerald-400/30'
-                              }`}
-                              style={{
-                                left: `${leftPct}%`,
-                                top: `${topPct}%`,
-                                width: `${widthPct}%`,
-                                height: `${heightPct}%`,
-                              }}
-                              title={`${f.label}: ${f.value} (${Math.round(f.confidence * 100)}% conf) - Click to correct`}
-                            >
-                              <span
-                                className={`text-[7px] font-bold px-1 py-0.2 rounded-xs shadow-xs truncate max-w-full block ${
-                                  isHovered
-                                    ? 'bg-indigo-700 text-white'
-                                    : isInvalid
-                                    ? 'bg-rose-700 text-white'
-                                    : isWarning
-                                    ? 'bg-[#CC6328] text-white'
-                                    : 'bg-emerald-800 text-white'
-                                }`}
-                              >
-                                {f.label}
-                              </span>
-                            </div>
-                          );
-                        })}
-                  </div>
-                ) : null}
-              </div>
+              <DocumentSpatialCanvas
+                previewUrl={rawStorageUrl}
+                isPdf={isPdf}
+                filename={doc?.originalFilename || 'Document'}
+                fields={extraction?.fields || []}
+                ocrPages={ocr?.pages}
+                ocrProvider={ocr?.provider}
+                currentPage={currentPage}
+                zoom={zoom}
+                activeFieldName={activeHighlightField}
+                hoveredFieldName={activeHighlightField}
+                onSelectField={(fieldName, f) => handleStartEdit(fieldName, f.value)}
+                onHoverField={setActiveHighlightField}
+                showHighlights={showHighlights}
+                onUpgradeSpatial={() => {
+                  retryOcrMutation.mutate(documentId, {
+                    onSuccess: () => {
+                      refetch();
+                    },
+                  });
+                }}
+                isUpgradingSpatial={retryOcrMutation.isPending}
+                theme="dark"
+                maxBaseHeight={620}
+                viewportClassName="flex-1 min-h-0"
+                iframeClassName="h-[600px]"
+              />
 
               {/* Bottom footer bar on left pane: Page jump bar if multi-page */}
               {totalPages > 1 && (
@@ -542,7 +440,6 @@ export function DocumentReviewModal({
                         key={p}
                         onClick={() => {
                           setCurrentPage(p);
-                          setImageLoaded(false);
                         }}
                         className={`h-5 min-w-[20px] px-1 text-[10px] font-mono rounded ${
                           currentPage === p
@@ -652,7 +549,6 @@ export function DocumentReviewModal({
                               setActiveHighlightField(f.fieldName);
                               if (f.pageNumber && f.pageNumber !== currentPage) {
                                 setCurrentPage(f.pageNumber);
-                                setImageLoaded(false);
                               }
                             }}
                             onMouseLeave={() => setActiveHighlightField(null)}
@@ -660,7 +556,7 @@ export function DocumentReviewModal({
                               isEditing
                                 ? 'border-indigo-500 ring-2 ring-indigo-500/20'
                                 : isHovered
-                                ? 'border-indigo-400 bg-indigo-50/20'
+                                ? 'border-[#E27335] bg-orange-50/40'
                                 : isInvalid
                                 ? 'border-rose-300 bg-rose-50/20'
                                 : 'border-slate-200'
@@ -681,7 +577,6 @@ export function DocumentReviewModal({
                                       }`}
                                       onClick={() => {
                                         setCurrentPage(f.pageNumber);
-                                        setImageLoaded(false);
                                       }}
                                     >
                                       P.{f.pageNumber}
@@ -763,7 +658,7 @@ export function DocumentReviewModal({
                                   <div>
                                     <span className="text-slate-500 text-[11px]">Extracted: </span>
                                     <span className="font-semibold text-slate-900 font-mono">
-                                      {String(f.value ?? 'null')}
+                                      {formatTypedFieldValue(f.value, f.dataType).display}
                                     </span>
                                     {f.rawValue && f.rawValue !== String(f.value) && (
                                       <span className="text-[10px] text-slate-400 ml-1.5">
