@@ -29,6 +29,8 @@ import {
   FileText,
   MapPin,
   Split,
+  Eye,
+  EyeOff,
   ZoomIn,
   ZoomOut,
   ExternalLink,
@@ -37,8 +39,10 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useExtractedFields } from '../../hooks/use-extraction.js';
-import { useRetryOcr } from '../../hooks/use-ocr.js';
+import { useOcrResult, useRetryOcr } from '../../hooks/use-ocr.js';
 import { documentService } from '../../services/document.service.js';
+import { DocumentSpatialCanvas } from './document-spatial-canvas';
+import { formatTypedFieldValue } from '../../lib/format';
 
 interface ExtractedFieldsViewerProps {
   documentId: string;
@@ -54,10 +58,11 @@ export function ExtractedFieldsViewer({
   onClose,
 }: ExtractedFieldsViewerProps) {
   const [activeField, setActiveField] = useState<string | null>(null);
+  const [hoveredField, setHoveredField] = useState<string | null>(null);
+  const [showHighlights, setShowHighlights] = useState<boolean>(true);
   const [docPreviewUrl, setDocPreviewUrl] = useState<string | null>(null);
   const [isUrlLoading, setIsUrlLoading] = useState<boolean>(false);
-  const [imageLoaded, setImageLoaded] = useState<boolean>(false);
-  const [imageError, setImageError] = useState<boolean>(false);
+  const [urlError, setUrlError] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [docTotalPages, setDocTotalPages] = useState<number>(1);
@@ -73,13 +78,13 @@ export function ExtractedFieldsViewer({
     documentId,
     isOpen
   );
+  const { data: ocrData, refetch: refetchOcr } = useOcrResult(documentId, isOpen);
 
   // Fetch real document preview URL when modal opens
   const fetchPreviewUrl = () => {
     if (!documentId) return;
     setIsUrlLoading(true);
-    setImageLoaded(false);
-    setImageError(false);
+    setUrlError(false);
 
     documentService
       .requestAccess(documentId, 'view')
@@ -92,7 +97,7 @@ export function ExtractedFieldsViewer({
       })
       .catch(() => {
         setDocPreviewUrl(null);
-        setImageError(true);
+        setUrlError(true);
       })
       .finally(() => {
         setIsUrlLoading(false);
@@ -106,13 +111,13 @@ export function ExtractedFieldsViewer({
       fetchPreviewUrl();
     } else {
       setDocPreviewUrl(null);
-      setImageLoaded(false);
-      setImageError(false);
+      setUrlError(false);
       setZoom(1);
       setCurrentPage(1);
       setDocTotalPages(1);
       setActiveField(null);
-      // Note: isPdf is derived from documentFilename prop, no need to reset
+      setHoveredField(null);
+      setShowHighlights(true);
     }
   }, [isOpen, documentId]);
 
@@ -152,25 +157,13 @@ export function ExtractedFieldsViewer({
   };
 
   const formatValue = (value: unknown, dataType: string): string => {
-    if (value === null || value === undefined || value === '') {
-      return '—';
-    }
-    if (dataType === 'currency' && typeof value === 'number') {
-      return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 2,
-      }).format(value);
-    }
-    if (dataType === 'percentage' && typeof value === 'number') {
-      return `${value}%`;
-    }
-    return String(value);
+    return formatTypedFieldValue(value, dataType).display;
   };
 
   // Total pages from backend document access, OCR, extraction fields or default 1
   const totalPages = Math.max(
     docTotalPages,
+    ocrData?.total_pages || 1,
     ...(extraction?.fields?.map((f) => f.pageNumber || 1) || [1])
   );
 
@@ -371,7 +364,6 @@ export function ExtractedFieldsViewer({
                               disabled={currentPage <= 1}
                               onClick={() => {
                                 setCurrentPage((p) => Math.max(1, p - 1));
-                                setImageLoaded(false);
                               }}
                               className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
                               title="Previous Page"
@@ -387,7 +379,6 @@ export function ExtractedFieldsViewer({
                               disabled={currentPage >= totalPages}
                               onClick={() => {
                                 setCurrentPage((p) => Math.min(totalPages, p + 1));
-                                setImageLoaded(false);
                               }}
                               className="h-5 w-5 p-0 text-slate-300 hover:text-white disabled:opacity-30"
                               title="Next Page"
@@ -432,6 +423,25 @@ export function ExtractedFieldsViewer({
 
                         <div className="h-4 w-px bg-slate-700 mx-1" />
 
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={`h-7 px-2 gap-1 text-[11px] ${
+                            showHighlights
+                              ? 'text-emerald-400 hover:bg-slate-800'
+                              : 'text-slate-400 hover:bg-slate-800'
+                          }`}
+                          onClick={() => setShowHighlights((prev) => !prev)}
+                          title="Toggle Highlight Overlays"
+                        >
+                          {showHighlights ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                          <span>{showHighlights ? 'Highlights On' : 'Hidden'}</span>
+                        </Button>
+
                         {docPreviewUrl && (
                           <a
                             href={docPreviewUrl}
@@ -446,70 +456,43 @@ export function ExtractedFieldsViewer({
                       </div>
                     </div>
 
-                    {/* Real Document Container */}
-                    <div className="relative w-full min-h-[500px] max-h-[640px] bg-slate-950 rounded-b-xl border-2 border-slate-800 shadow-xl overflow-auto flex items-center justify-center p-3 select-none">
-                      {isUrlLoading ? (
-                        <div className="flex flex-col items-center gap-3 text-slate-400 py-16">
-                          <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
-                          <span className="text-xs">Loading document preview...</span>
-                        </div>
-                      ) : isPdf && docPreviewUrl ? (
-                        /* PDF: render natively in browser iframe — no rasterization needed */
-                        <iframe
-                          src={docPreviewUrl}
-                          title={documentFilename}
-                          className="w-full h-[540px] rounded-lg border border-slate-700 bg-white"
-                        />
-                      ) : !isPdf && docPreviewUrl && !imageError ? (
-                        /* Non-PDF image: render as raster */
-                        <div
-                          className={`relative inline-block transition-transform duration-150 ease-out origin-center ${
-                            !imageLoaded ? 'hidden' : ''
-                          }`}
-                          style={{ transform: `scale(${zoom})` }}
-                        >
-                          <img
-                            src={(() => {
-                              try {
-                                const isAbsolute = /^https?:\/\//i.test(docPreviewUrl);
-                                const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-                                const urlObj = new URL(docPreviewUrl, origin);
-                                urlObj.searchParams.set('renderImage', 'true');
-                                urlObj.searchParams.set('page', String(currentPage));
-                                return isAbsolute ? urlObj.toString() : `${urlObj.pathname}${urlObj.search}`;
-                              } catch {
-                                return docPreviewUrl;
-                              }
-                            })()}
-                            alt={documentFilename}
-                            loading="eager"
-                            decoding="async"
-                            onLoad={() => {
-                              setImageLoaded(true);
-                              setImageError(false);
-                            }}
-                            onError={() => {
-                              setImageError(true);
-                              setImageLoaded(false);
-                            }}
-                            className="max-h-[600px] w-auto max-w-full object-contain rounded-lg shadow-2xl block border border-slate-700 pointer-events-none select-none bg-white"
-                          />
-                        </div>
-                      ) : imageError || (!docPreviewUrl && !isUrlLoading) ? (
-                        <div className="flex flex-col items-center gap-3 text-slate-400 py-16 text-center">
-                          <AlertTriangle className="h-8 w-8 text-amber-400" />
-                          <span className="text-xs">Unable to display document preview</span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={fetchPreviewUrl}
-                            className="text-xs gap-1"
-                          >
-                            <RotateCcw className="h-3 w-3" /> Retry Loading
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
+                    {/* Real Document Container with Spatial Bounding Box Overlays */}
+                    <DocumentSpatialCanvas
+                      previewUrl={docPreviewUrl}
+                      isPdf={isPdf}
+                      filename={documentFilename}
+                      fields={extraction.fields || []}
+                      ocrPages={ocrData?.pages}
+                      ocrProvider={ocrData?.provider}
+                      currentPage={currentPage}
+                      zoom={zoom}
+                      activeFieldName={activeField}
+                      hoveredFieldName={hoveredField}
+                      onSelectField={(fieldName, f) => {
+                        if (f.pageNumber && f.pageNumber !== currentPage) {
+                          setCurrentPage(f.pageNumber);
+                        }
+                        setActiveField(fieldName);
+                      }}
+                      onHoverField={setHoveredField}
+                      showHighlights={showHighlights}
+                      isLoadingUrl={isUrlLoading}
+                      hasUrlError={urlError}
+                      onRetryLoad={fetchPreviewUrl}
+                      onUpgradeSpatial={() => {
+                        retryOcrMutation.mutate(documentId, {
+                          onSuccess: () => {
+                            refetchOcr();
+                            refetch();
+                          },
+                        });
+                      }}
+                      isUpgradingSpatial={retryOcrMutation.isPending}
+                      theme="dark"
+                      maxBaseHeight={560}
+                      viewportClassName="min-h-[500px] max-h-[640px] rounded-b-xl border-2 border-zinc-800 shadow-xl"
+                      iframeClassName="h-[540px]"
+                    />
 
                     <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
                       <span className="flex items-center gap-1">
@@ -530,6 +513,7 @@ export function ExtractedFieldsViewer({
 
                     {extraction.fields?.map((f) => {
                       const isSelected = activeField === f.fieldName;
+                      const isHovered = hoveredField === f.fieldName;
                       const isWarning =
                         f.confidence < f.confidenceThreshold || Boolean(f.validationMessage);
 
@@ -542,20 +526,21 @@ export function ExtractedFieldsViewer({
                           onClick={() => {
                             if (f.pageNumber && f.pageNumber !== currentPage) {
                               setCurrentPage(f.pageNumber);
-                              setImageLoaded(false);
                             }
                             setActiveField(f.fieldName);
                           }}
                           onMouseEnter={() => {
                             if (f.pageNumber && f.pageNumber !== currentPage) {
                               setCurrentPage(f.pageNumber);
-                              setImageLoaded(false);
                             }
-                            setActiveField(f.fieldName);
+                            setHoveredField(f.fieldName);
                           }}
+                          onMouseLeave={() => setHoveredField(null)}
                           className={`p-3.5 rounded-xl border transition-all cursor-pointer text-left relative ${
                             isSelected
-                              ? 'border-indigo-500 bg-indigo-50/80 shadow-md ring-2 ring-indigo-400/50'
+                              ? 'border-[#E27335] bg-orange-50/70 shadow-sm ring-2 ring-[#E27335]/35'
+                              : isHovered
+                              ? 'border-[#E27335]/70 bg-orange-50/40'
                               : isWarning
                               ? 'border-amber-300 bg-amber-50/50 hover:bg-amber-50'
                               : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
