@@ -2,8 +2,12 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useApplications } from '../../hooks/use-applications';
+import { useApplications, useApplication } from '../../hooks/use-applications';
 import { ExplainableEligibilityModal } from './explainable-eligibility-modal';
+import {
+  resolveApplicationEvaluation,
+  resolveScholarshipMeta,
+} from './evaluation-helpers';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -40,6 +44,17 @@ export function StudentApplicationTracker() {
   const applications = useMemo(() => {
     return data?.applications || [];
   }, [data]);
+
+  const selectedAppId = selectedApp
+    ? String(selectedApp.id || (selectedApp as any)._id || '')
+    : '';
+  const selectedEvalFromList = resolveApplicationEvaluation(selectedApp);
+  const { data: detailedSelectedApp, isLoading: isDetailLoading } = useApplication(
+    selectedAppId,
+    Boolean(isModalOpen && selectedAppId && !selectedEvalFromList)
+  );
+  const activeModalApp = detailedSelectedApp || selectedApp;
+  const activeEvaluation = resolveApplicationEvaluation(activeModalApp);
 
   const handleCopyAppNo = (appNo: string) => {
     navigator.clipboard.writeText(appNo);
@@ -577,12 +592,16 @@ export function StudentApplicationTracker() {
         </div>
       )}
 
-      {selectedApp && (
+      {activeModalApp && (
         <ExplainableEligibilityModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          scholarshipName={selectedApp.scholarshipName || 'Scholarship'}
-          evaluation={selectedApp.evaluationResult as any}
+          scholarshipName={resolveScholarshipMeta(activeModalApp).name}
+          evaluation={activeEvaluation}
+          applicationStatus={activeModalApp.status}
+          applicationNumber={activeModalApp.applicationNumber}
+          isLoading={Boolean(isDetailLoading && !activeEvaluation)}
+          roleMode="student"
         />
       )}
     </div>

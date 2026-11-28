@@ -63,8 +63,18 @@ export function TimelineFeed({
   const reviewEvt = events.find((e) => String(e.action).includes('REVIEW'));
   const arithmeticEvt = events.find((e) => String(e.action).includes('CALCULATION') || e.title.includes('Arithmetic'));
   const authorityEvt = events.find((e) => String(e.action).includes('VERIFICATION') || String(e.action).includes('AUTHORITY'));
-  const rulesEvt = events.find((e) => String(e.action).includes('RECOMMENDATION') || String(e.action).includes('RULE'));
-  const decisionEvt = events.find((e) => String(e.action).includes('AWARD') || String(e.action).includes('DECISION'));
+  const rulesEvt = events.find(
+    (e) =>
+      String(e.action).includes('EVALUATION') ||
+      String(e.action).includes('RECOMMENDATION') ||
+      String(e.action).includes('RULE')
+  );
+  const decisionEvt = events.find(
+    (e) =>
+      String(e.action).includes('AWARD') ||
+      String(e.action).includes('REJECT') ||
+      String(e.action).includes('DECISION')
+  );
   const appEvt = events.find((e) => String(e.action).includes('APPLICATION'));
 
   const hasAnyJourneyActivity = Boolean(uploadEvt || scanEvt || ocrEvt || reviewEvt || appEvt);
