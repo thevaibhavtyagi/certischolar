@@ -394,4 +394,102 @@ CS305 Web Technologies Credits: 3 Grade Point: 10`,
       academicCalculationService.getCalculation(validDocId, mockOtherStudentId, UserRole.STUDENT)
     ).rejects.toThrow(/You are not authorized to view academic calculations/);
   });
+
+  it('should parse multi-page university transcripts and ignore eligibility rule % noise in fallback', async () => {
+    const multiPageTranscriptOcr = {
+      _id: '507f1f77bcf86cd799439098',
+      documentId: validDocId,
+      full_text: 'UNIVERSITY TRANSCRIPT Minimum 33% attendance required',
+      pages: [
+        {
+          page_number: 1,
+          width: 800,
+          height: 1120,
+          text: 'SEMESTER I',
+          lines: [
+            {
+              text: 'COURSE TITLE CR GRADE',
+              confidence: 0.99,
+              bbox: { x: 0.1, y: 0.2, width: 0.8, height: 0.02 },
+              words: [
+                { text: 'CR', confidence: 0.99, bbox: { x: 0.6, y: 0.2, width: 0.05, height: 0.02 } },
+                { text: 'GRADE', confidence: 0.99, bbox: { x: 0.78, y: 0.2, width: 0.08, height: 0.02 } },
+              ],
+            },
+            {
+              text: 'CSE101 Programming 4 O',
+              confidence: 0.98,
+              bbox: { x: 0.1, y: 0.3, width: 0.75, height: 0.02 },
+              words: [
+                { text: 'CSE101', confidence: 0.98, bbox: { x: 0.1, y: 0.3, width: 0.1, height: 0.02 } },
+                { text: 'Programming', confidence: 0.98, bbox: { x: 0.22, y: 0.3, width: 0.2, height: 0.02 } },
+                { text: '4', confidence: 0.98, bbox: { x: 0.6, y: 0.3, width: 0.03, height: 0.02 } },
+                { text: 'O', confidence: 0.98, bbox: { x: 0.79, y: 0.3, width: 0.03, height: 0.02 } },
+              ],
+            },
+            {
+              text: 'CSE102 Data Structures 3 A+',
+              confidence: 0.98,
+              bbox: { x: 0.1, y: 0.35, width: 0.75, height: 0.02 },
+              words: [
+                { text: 'CSE102', confidence: 0.98, bbox: { x: 0.1, y: 0.35, width: 0.1, height: 0.02 } },
+                { text: 'Data Structures', confidence: 0.98, bbox: { x: 0.22, y: 0.35, width: 0.25, height: 0.02 } },
+                { text: '3', confidence: 0.98, bbox: { x: 0.6, y: 0.35, width: 0.03, height: 0.02 } },
+                { text: 'A+', confidence: 0.98, bbox: { x: 0.79, y: 0.35, width: 0.04, height: 0.02 } },
+              ],
+            },
+          ],
+        },
+        {
+          page_number: 2,
+          width: 800,
+          height: 1120,
+          text: 'SEMESTER II',
+          lines: [
+            {
+              text: 'MTH201 Discrete Math 3 A',
+              confidence: 0.98,
+              bbox: { x: 0.1, y: 0.3, width: 0.75, height: 0.02 },
+              words: [
+                { text: 'MTH201', confidence: 0.98, bbox: { x: 0.1, y: 0.3, width: 0.1, height: 0.02 } },
+                { text: 'Discrete Math', confidence: 0.98, bbox: { x: 0.22, y: 0.3, width: 0.22, height: 0.02 } },
+                { text: '3', confidence: 0.98, bbox: { x: 0.6, y: 0.3, width: 0.03, height: 0.02 } },
+                { text: 'A', confidence: 0.98, bbox: { x: 0.79, y: 0.3, width: 0.03, height: 0.02 } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const uniExtraction = {
+      _id: '507f1f77bcf86cd799439099',
+      documentId: validDocId,
+      detectedCategory: DocumentCategory.ACADEMIC_MARKSHEET,
+      fields: [{ fieldName: 'candidate_name', value: 'ROHAN VERMA', confidence: 0.99 }],
+      corrections: [],
+    };
+
+    vi.spyOn(DocumentModel, 'findById').mockResolvedValue(mockDocument as any);
+    vi.spyOn(ExtractionResultModel, 'findOne').mockResolvedValue(uniExtraction as any);
+    vi.spyOn(OcrResultModel, 'findOne').mockResolvedValue(multiPageTranscriptOcr as any);
+    vi.spyOn(AcademicCalculationModel, 'findOne').mockResolvedValue(null);
+
+    let savedData: any = null;
+    vi.spyOn(AcademicCalculationModel, 'create').mockImplementation((data: any) => {
+      savedData = data;
+      return { ...data, _id: '507f1f77bcf86cd799439093', calculatedAt: new Date() } as any;
+    });
+
+    await academicCalculationService.calculateForDocument(
+      validDocId,
+      mockOfficerId,
+      UserRole.VERIFICATION_OFFICER
+    );
+
+    expect(savedData.subjects).toHaveLength(3);
+    // (4*10 + 3*9 + 3*8) / 10 = 91 / 10 = 9.10
+    expect(savedData.calculatedValues.sgpa).toBe(9.1);
+    expect(savedData.calculatedValues.declaredPercentage).toBeUndefined();
+  });
 });
