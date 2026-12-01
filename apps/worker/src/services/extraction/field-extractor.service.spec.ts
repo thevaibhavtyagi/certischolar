@@ -658,4 +658,22 @@ describe('Module M4: FieldExtractorService', () => {
     expect(idOutcome.fields.find((f) => f.fieldName === 'identity_number')?.value).toBe('4821 9034 7712');
     expect(idOutcome.fields.find((f) => f.fieldName === 'gender')?.value).toBe('FEMALE');
   });
+
+  it('should handle Rail No. OCR noise ahead of Regn. No. in CBSE marksheets', () => {
+    const fullText = `
+      CENTRAL BOARD OF SECONDARY EDUCATION
+      Regn. No. U224/99001/0012
+      This is to certify that ROHAN VERMA
+      Rail No. 25601122
+      Examination Year: 2024
+      Total Marks Obtained: 442
+      Maximum Marks: 600
+      Percentage: 73.67%
+    `;
+    const outcome = fieldExtractorService.extract({
+      fullText,
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+    });
+    expect(outcome.fields.find((f) => f.fieldName === 'roll_number')?.value).toBe('25601122');
+  });
 });

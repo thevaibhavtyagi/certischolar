@@ -4,9 +4,9 @@ import {
   DocumentStatus,
   AuditAction,
   m2ToM3PayloadSchema,
-  ocrProcessResponseSchema,
   type M2ToM3Payload,
 } from '@certischolar/shared';
+import { requestRemoteOcrWithRetry } from '@certischolar/shared/pipeline';
 import { logger } from '../config/logger.js';
 import { env } from '../config/env.js';
 import { getRedisClient } from '../config/redis.js';
@@ -142,28 +142,20 @@ export async function processOcrDocumentJob(
       }
     }
 
-    // 5. Call Python FastAPI OCR Microservice (300s timeout for large multi-page PDFs)
-    const ocrUrl = `${env.OCR_SERVICE_URL}/api/v1/ocr/process`;
-    const formData = new FormData();
-    const blob = new Blob([fileBuffer], { type: document.mimeType || 'application/octet-stream' });
-    formData.append('file', blob, document.originalFilename || 'document');
-    formData.append('document_id', document._id.toString());
-
+    // 5. Call Python FastAPI OCR Microservice with explicit RapidOCR preference and wake retry
+    const ocrUrl = `${env.OCR_SERVICE_URL.replace(/\/+$/, '')}/api/v1/ocr/process`;
     logger.info(`Dispatching document buffer to Python OCR service at ${ocrUrl}`);
 
-    const response = await fetch(ocrUrl, {
-      method: 'POST',
-      body: formData,
-      signal: AbortSignal.timeout(300_000),
+    const parsedOcr = await requestRemoteOcrWithRetry({
+      ocrServiceUrl: env.OCR_SERVICE_URL,
+      fileBuffer,
+      mimeType: document.mimeType || 'application/octet-stream',
+      filename: document.originalFilename || 'document',
+      documentId: document._id.toString(),
+      preferredProvider: 'rapidocr',
+      timeoutMs: 300_000,
+      wakeTimeoutMs: 35_000,
     });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Python OCR service returned HTTP ${response.status}: ${errText}`);
-    }
-
-    const rawJson = await response.json();
-    const parsedOcr = ocrProcessResponseSchema.parse(rawJson);
 
     // 6. Persist OCR Result in MongoDB
     const ocrResult: IOcrResult = await OcrResultModel.findOneAndUpdate(

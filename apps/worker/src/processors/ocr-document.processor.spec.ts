@@ -270,4 +270,61 @@ describe('processOcrDocumentJob', () => {
       })
     );
   });
+
+  it('should request rapidocr provider and retry once after waking on transient HTTP 503', async () => {
+    const validId = '507f1f77bcf86cd799439024';
+    const mockDoc = {
+      _id: validId,
+      publicId: 'doc_ocr_wake',
+      status: DocumentStatus.READY_FOR_OCR,
+      documentType: DocumentType.MARKSHEET,
+      mimeType: 'application/pdf',
+      originalFilename: 'marksheet.pdf',
+      processingHistory: [] as any[],
+      save: vi.fn().mockResolvedValue(true),
+    };
+
+    vi.spyOn(DocumentModel, 'findById').mockResolvedValue(mockDoc as any);
+    vi.spyOn(OcrResultModel, 'findOneAndUpdate').mockResolvedValue({
+      _id: '507f1f77bcf86cd799439098',
+      documentId: validId,
+    } as any);
+    mockStorage.get.mockResolvedValue(Buffer.from('PDF content stream'));
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        text: vi.fn().mockResolvedValue('Service restarting'),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200 }) // /health wake ping
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue(sampleOcrResponse),
+      });
+    global.fetch = mockFetch;
+
+    const job = {
+      id: 'ocr-job-wake',
+      attemptsMade: 0,
+      data: {
+        documentId: validId,
+        storageKey: 'documents/wake_marksheet.pdf',
+        requestedType: DocumentType.MARKSHEET,
+        mimeType: 'application/pdf',
+        checksum: 'hash_wake',
+        originalFilename: 'marksheet.pdf',
+        uploadedBy: 'user_789',
+        uploadedAt: new Date().toISOString(),
+      },
+    } as any;
+
+    const result = await processOcrDocumentJob(job);
+    expect(result.success).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const firstBody = mockFetch.mock.calls[0]?.[1]?.body as FormData;
+    expect(firstBody.get('provider')).toBe('rapidocr');
+  });
 });

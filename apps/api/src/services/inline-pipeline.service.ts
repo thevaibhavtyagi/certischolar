@@ -4,7 +4,6 @@ import {
   AuditAction,
   DocumentStatus,
   ScanResult,
-  ocrProcessResponseSchema,
   type OcrPage,
 } from '@certischolar/shared';
 import { env } from '../config/env.js';
@@ -22,7 +21,11 @@ import {
 import { AcademicCalculationModel } from '../models/academic-calculation.model.js';
 import { storageService } from './storage.service.js';
 import { auditService } from './audit.service.js';
-import { documentClassifierService, fieldExtractorService } from '@certischolar/shared/pipeline';
+import {
+  documentClassifierService,
+  fieldExtractorService,
+  requestRemoteOcrWithRetry,
+} from '@certischolar/shared/pipeline';
 
 const inFlightDocuments = new Set<string>();
 
@@ -263,6 +266,8 @@ export class InlinePipelineService {
         ocrResult?.provider === 'node-pdf-text-fallback' &&
         (ocrResult.average_confidence ?? 0) <= 0.3 &&
         (ocrResult.full_text || '').startsWith('Document: ');
+      const hasPriorRealOcr =
+        Boolean(ocrResult && ocrResult.full_text?.trim() && !isDummyFallbackOcr && ocrResult.provider !== 'node-pdf-text-fallback');
 
       if (forceOcr || !ocrResult || !ocrResult.full_text?.trim() || isDummyFallbackOcr) {
         const startedAt = Date.now();
@@ -278,40 +283,44 @@ export class InlinePipelineService {
         let averageConfidence: number | null = 0.92;
         let pages: OcrPage[] = [];
 
-        // Try Python OCR microservice first (45s timeout)
+        // Try Python OCR microservice with RapidOCR + cold-start wake retry
         let pythonSucceeded = false;
         if (env.OCR_SERVICE_URL) {
           try {
-            const ocrUrl = `${env.OCR_SERVICE_URL.replace(/\/+$/, '')}/api/v1/ocr/process`;
-            const formData = new FormData();
-            const blob = new Blob([fileBuffer], { type: document.mimeType || 'application/pdf' });
-            formData.append('file', blob, document.originalFilename || 'document.pdf');
-            formData.append('document_id', document._id.toString());
-
-            const response = await fetch(ocrUrl, {
-              method: 'POST',
-              body: formData,
-              signal: AbortSignal.timeout(45_000),
+            const parsed = await requestRemoteOcrWithRetry({
+              ocrServiceUrl: env.OCR_SERVICE_URL,
+              fileBuffer,
+              mimeType: document.mimeType || 'application/pdf',
+              filename: document.originalFilename || 'document.pdf',
+              documentId: document._id.toString(),
+              preferredProvider: 'rapidocr',
+              timeoutMs: 120_000,
+              wakeTimeoutMs: 35_000,
             });
-
-            if (response.ok) {
-              const rawJson = await response.json();
-              const parsed = ocrProcessResponseSchema.parse(rawJson);
-              if (parsed.full_text && parsed.full_text.trim().length > 0) {
-                provider = parsed.provider;
-                executionTimeMs = parsed.execution_time_ms;
-                totalPages = parsed.total_pages;
-                fullText = parsed.full_text;
-                averageConfidence = parsed.average_confidence ?? 0.9;
-                pages = parsed.pages;
-                pythonSucceeded = true;
-              }
-            } else {
-              logger.warn(`Python OCR service returned HTTP ${response.status}; using Node PDF fallback.`);
+            if (parsed.full_text && parsed.full_text.trim().length > 0) {
+              provider = parsed.provider;
+              executionTimeMs = parsed.execution_time_ms;
+              totalPages = parsed.total_pages;
+              fullText = parsed.full_text;
+              averageConfidence = parsed.average_confidence ?? 0.9;
+              pages = parsed.pages;
+              pythonSucceeded = true;
             }
           } catch (ocrHttpErr) {
             logger.warn(`Python OCR service unreachable (${(ocrHttpErr as Error).message}); using Node PDF fallback.`);
           }
+        }
+
+        // Preserve any prior usable OCR result rather than overwriting with dummy filename fallback
+        if (!pythonSucceeded && hasPriorRealOcr && ocrResult) {
+          logger.warn(`Keeping prior OCR result (${ocrResult.provider}) after retry failure for ${document.publicId}`);
+          provider = ocrResult.provider;
+          executionTimeMs = ocrResult.executionTimeMs;
+          totalPages = ocrResult.total_pages;
+          fullText = ocrResult.full_text;
+          averageConfidence = ocrResult.average_confidence ?? 0.9;
+          pages = ocrResult.pages;
+          pythonSucceeded = true;
         }
 
         // Fallback: extract embedded text from PDF buffer
