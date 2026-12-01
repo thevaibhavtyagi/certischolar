@@ -96,8 +96,11 @@ function LoginForm() {
 
       const targetUrl = searchParams.get('redirect') || searchParams.get('callbackUrl');
       const userRole = res?.user?.role;
-      const destination =
-        targetUrl && isRouteAllowedForRole(targetUrl, userRole) ? targetUrl : '/dashboard';
+      const destination = res?.user?.mustChangePassword
+        ? '/force-password-change'
+        : targetUrl && isRouteAllowedForRole(targetUrl, userRole)
+          ? targetUrl
+          : '/dashboard';
 
       setTimeout(() => {
         router.push(destination);

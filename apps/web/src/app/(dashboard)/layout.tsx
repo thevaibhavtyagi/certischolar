@@ -19,10 +19,14 @@ export default function DashboardRouteLayout({
 
   const isAllowed = user ? isRouteAllowedForRole(pathname, user.role) : false;
 
+  const mustChangePassword = Boolean(user?.mustChangePassword);
+
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
         router.push(`/login?callbackUrl=${encodeURIComponent(pathname)}`);
+      } else if (mustChangePassword) {
+        router.replace('/force-password-change');
       } else if (user && !isAllowed) {
         const required = getRequiredRoleForRoute(pathname);
         router.replace(
@@ -30,7 +34,7 @@ export default function DashboardRouteLayout({
         );
       }
     }
-  }, [isLoading, isAuthenticated, user, isAllowed, pathname, router]);
+  }, [isLoading, isAuthenticated, mustChangePassword, user, isAllowed, pathname, router]);
 
   if (isLoading) {
     return (
@@ -42,6 +46,14 @@ export default function DashboardRouteLayout({
 
   if (!isAuthenticated) {
     return null;
+  }
+
+  if (mustChangePassword) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-ink-900">
+        <LoadingSpinner size="lg" text="Redirecting to permanent password setup..." className="text-white" />
+      </div>
+    );
   }
 
   // If user is authenticated but not authorized for this specific route,

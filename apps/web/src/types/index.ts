@@ -38,6 +38,7 @@ export interface User {
   department?: string;
   institution?: string;
   rollNumber?: string;
+  mustChangePassword?: boolean;
   profileUpdateCount?: number;
   lastProfileUpdateDate?: string;
   dailyUpdatesRemaining?: number;

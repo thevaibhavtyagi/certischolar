@@ -167,6 +167,7 @@ export function isRouteAllowedForRole(pathname: string, role?: string | null): b
   if (
     norm === '/dashboard' ||
     norm === '/profile' ||
+    norm === '/force-password-change' ||
     norm === '/documents' ||
     norm.startsWith('/documents/') ||
     norm === '/scholarships' ||
