@@ -21,6 +21,7 @@ import {
   BarChart3,
   ClipboardList,
   User,
+  Users,
   Search,
   Keyboard,
   Settings,
@@ -369,6 +370,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         title: 'Governance',
         href: '/dashboard',
         icon: LayoutDashboard,
+      },
+      {
+        title: 'Staff & Officers',
+        href: '/admin/staff',
+        icon: Users,
       },
       {
         title: 'Audit trail',

@@ -10,11 +10,11 @@ import {
   Activity,
   CheckCircle2,
   AlertTriangle,
-  Plus,
   RefreshCw,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { toast } from 'sonner';
+import { AdminStaffManager } from './admin-staff-manager';
 
 type ConfigTab = 'profiles' | 'thresholds' | 'providers' | 'users' | 'retention' | 'health';
 
@@ -306,58 +306,7 @@ export function AdminConfigurationSuite({ initialTab = 'profiles' }: { initialTa
         )}
 
         {/* Surface 4: Users and Access */}
-        {activeTab === 'users' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-semibold text-ink-900">Users and access</h3>
-                <p className="text-xs text-slate-500">
-                  Institutional staff roles and review permission management.
-                </p>
-              </div>
-              <Button
-                size="sm"
-                onClick={() => toast.info('Staff invitation modal opened')}
-                className="h-8 px-3 text-xs bg-lens-600 hover:bg-lens-700 text-white gap-1.5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Invite user</span>
-              </Button>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white text-xs">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-ink-900">Vikram Mehta</div>
-                  <div className="text-[11px] text-slate-500 font-mono">Verification officer</div>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-seal-50 text-seal-700 border border-seal-200">
-                  Active
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white text-xs">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-ink-900">Ananya Deshmukh</div>
-                  <div className="text-[11px] text-slate-500 font-mono">Scholarship officer</div>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-seal-50 text-seal-700 border border-seal-200">
-                  Active
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-white text-xs">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-ink-900">Neha Kapoor</div>
-                  <div className="text-[11px] text-slate-500 font-mono">Verification officer</div>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                  Invited
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
+        {activeTab === 'users' && <AdminStaffManager embedded />}
 
         {/* Surface 5: Retention Policy */}
         {activeTab === 'retention' && (

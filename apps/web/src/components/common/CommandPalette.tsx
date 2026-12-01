@@ -23,6 +23,7 @@ import {
   Sliders,
   BarChart3,
   User,
+  Users,
   LogOut,
   Keyboard,
   ShieldAlert,
@@ -178,6 +179,15 @@ export function CommandPalette({
 
           {role === 'admin' && (
             <>
+              <CommandItem
+                onSelect={() => navigateTo('/admin/staff')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Users className="h-4 w-4 text-amber-600" />
+                  <span>Staff &amp; Officer Provisioning</span>
+                </div>
+              </CommandItem>
               <CommandItem
                 onSelect={() => navigateTo('/admin/audit')}
                 className="flex items-center justify-between"
