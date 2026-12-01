@@ -15,6 +15,9 @@ import { documentRoutes } from './routes/document.routes.js';
 export function createApp(): express.Application {
   const app = express();
 
+  // Trust reverse proxy headers (Render / Vercel / Nginx) for accurate client IP rate-limiting
+  app.set('trust proxy', 1);
+
   // Correlation ID middleware (attaches X-Correlation-ID to request and response)
   app.use(correlationIdMiddleware);
 

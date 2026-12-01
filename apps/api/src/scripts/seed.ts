@@ -319,50 +319,40 @@ async function seed() {
     }
   }
 
-  // Seed sample institutional invitations for demonstration and evaluation
+  // Seed sample institutional invitations ONLY in non-production environments
   const invitationsCollection = db.collection('invitations');
   const adminUser = await usersCollection.findOne({ email: 'admin@certischolar.com' });
-  const sampleInvitations = [
-    {
-      code: 'INV-VO-CBSE2026',
-      role: UserRole.VERIFICATION_OFFICER,
-      department: 'CBSE Examination Records Verification Cell',
-      createdBy: adminUser?._id,
-      createdByName: 'admin@certischolar.com',
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      maxUses: 100,
-      useCount: 0,
-      isUsed: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      code: 'INV-SO-STATE2026',
-      role: UserRole.SCHOLARSHIP_OFFICER,
-      department: 'State Higher Education Scholarship Board',
-      createdBy: adminUser?._id,
-      createdByName: 'admin@certischolar.com',
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      maxUses: 100,
-      useCount: 0,
-      isUsed: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      code: 'INV-AD-SUPER2026',
-      role: UserRole.ADMIN,
-      department: 'CertiScholar Platform Operations',
-      createdBy: adminUser?._id,
-      createdByName: 'admin@certischolar.com',
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      maxUses: 50,
-      useCount: 0,
-      isUsed: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-  ];
+  const isProduction = process.env.NODE_ENV === 'production';
+  const sampleInvitations = isProduction
+    ? []
+    : [
+        {
+          code: 'INV-VO-CBSE2026',
+          role: UserRole.VERIFICATION_OFFICER,
+          department: 'CBSE Examination Records Verification Cell',
+          createdBy: adminUser?._id,
+          createdByName: 'admin@certischolar.com',
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+          maxUses: 100,
+          useCount: 0,
+          isUsed: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          code: 'INV-SO-STATE2026',
+          role: UserRole.SCHOLARSHIP_OFFICER,
+          department: 'State Higher Education Scholarship Board',
+          createdBy: adminUser?._id,
+          createdByName: 'admin@certischolar.com',
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+          maxUses: 100,
+          useCount: 0,
+          isUsed: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
 
   for (const inv of sampleInvitations) {
     await invitationsCollection.updateOne(
@@ -379,11 +369,15 @@ async function seed() {
   console.log('2. Verification Officer: officer@certischolar.com     / Officer@123');
   console.log('3. Scholarship Officer:  scholarship@certischolar.com / Scholarship@123');
   console.log('4. Administrator:        admin@certischolar.com       / Admin@123');
-  console.log('---------------------------------------------');
-  console.log('Sample Officer Invite Codes (Demo Evaluation):');
-  console.log('• Verification Officer:  INV-VO-CBSE2026');
-  console.log('• Scholarship Officer:   INV-SO-STATE2026');
-  console.log('• Administrator Invite:  INV-AD-SUPER2026');
+  if (sampleInvitations.length > 0) {
+    console.log('---------------------------------------------');
+    console.log('Sample Officer Invite Codes (Dev/Demo Evaluation Only):');
+    console.log('• Verification Officer:  INV-VO-CBSE2026');
+    console.log('• Scholarship Officer:   INV-SO-STATE2026');
+  } else {
+    console.log('---------------------------------------------');
+    console.log('Production mode: public demo invitations skipped. Issue invites via Admin Governance.');
+  }
   console.log('=============================================\n');
 
   await mongoose.disconnect();

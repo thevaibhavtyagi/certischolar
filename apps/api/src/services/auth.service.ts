@@ -13,8 +13,23 @@ import { RefreshToken } from '../models/refresh-token.model.js';
 import { Invitation } from '../models/invitation.model.js';
 import mongoose from 'mongoose';
 import { auditService } from './audit.service.js';
+import { emailService } from './email.service.js';
+import { generateInviteCode } from '../utils/password-generator.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/app-error.js';
+
+function buildAuthUserPayload(user: UserDocument) {
+  return {
+    id: String(user._id),
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    role: user.role,
+    department: user.department,
+    institution: user.institution,
+    mustChangePassword: Boolean(user.mustChangePassword),
+  };
+}
 
 function parseDurationMs(duration: string): number {
   const match = duration.match(/^(\d+)([smhd])$/);
@@ -65,115 +80,151 @@ export class AuthService {
     return rawToken;
   }
 
+  private async claimAndValidateInvitation(
+    inviteCode: string,
+    email: string,
+    requestedRole?: UserRole
+  ) {
+    const codeNormalized = inviteCode.trim().toUpperCase();
+    const claimed = await Invitation.findOneAndUpdate(
+      {
+        code: codeNormalized,
+        revokedAt: { $exists: false },
+        expiresAt: { $gt: new Date() },
+        $expr: { $lt: ['$useCount', '$maxUses'] },
+      },
+      { $inc: { useCount: 1 } },
+      { new: true }
+    );
+
+    if (!claimed) {
+      throw AppError.badRequest(
+        'Invalid, expired, or already redeemed institutional invitation code.',
+        'INVALID_INVITATION_CODE'
+      );
+    }
+
+    try {
+      if (claimed.role === UserRole.ADMIN) {
+        throw AppError.forbidden(
+          'Administrator accounts cannot be self-registered publicly. Administrator access is provisioned exclusively by an existing administrator.',
+          'ADMIN_REGISTRATION_PROHIBITED'
+        );
+      }
+
+      if (claimed.email && claimed.email.toLowerCase() !== email.toLowerCase()) {
+        throw AppError.forbidden(
+          `This invitation code is reserved for the institutional email ${claimed.email}.`,
+          'INVITATION_EMAIL_MISMATCH'
+        );
+      }
+
+      if (requestedRole && requestedRole !== UserRole.STUDENT && claimed.role !== requestedRole) {
+        throw AppError.badRequest(
+          `This invitation code is valid for role "${claimed.role.replace('_', ' ')}", not "${requestedRole.replace('_', ' ')}".`,
+          'INVITATION_ROLE_MISMATCH'
+        );
+      }
+
+      return claimed;
+    } catch (error) {
+      await this.releaseClaimedInvitation(claimed._id);
+      throw error;
+    }
+  }
+
+  private async releaseClaimedInvitation(invitationId: mongoose.Types.ObjectId): Promise<void> {
+    await Invitation.findByIdAndUpdate(invitationId, {
+      $inc: { useCount: -1 },
+      $set: { isUsed: false },
+    }).catch(() => {});
+  }
+
   async register(
     data: UserRegistrationInput,
     ipAddress?: string,
     userAgent?: string,
     correlationId?: string
   ): Promise<AuthResponse> {
-    const existing = await User.findOne({ email: data.email.toLowerCase() });
+    const normalizedEmail = data.email.toLowerCase().trim();
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       throw AppError.conflict('An account with this email address already exists', 'EMAIL_ALREADY_EXISTS');
+    }
+
+    // Security Hardening: Admin accounts can NEVER be created via public self-service registration
+    if (data.role === UserRole.ADMIN) {
+      throw AppError.forbidden(
+        'Administrator accounts cannot be self-registered publicly. Administrator access is provisioned exclusively by an existing administrator.',
+        'ADMIN_REGISTRATION_PROHIBITED'
+      );
+    }
+
+    const hasInviteCode = Boolean(data.inviteCode && data.inviteCode.trim());
+    if (data.role && data.role !== UserRole.STUDENT && !hasInviteCode) {
+      throw AppError.forbidden(
+        `Registration as ${data.role.replace('_', ' ')} is strictly invitation-only. Please enter a valid institutional invitation code.`,
+        'INVITATION_REQUIRED'
+      );
+    }
+
+    let matchedInvitation: Awaited<ReturnType<AuthService['claimAndValidateInvitation']>> | null = null;
+    let assignedRole: UserRole = UserRole.STUDENT;
+
+    if (hasInviteCode && data.inviteCode) {
+      matchedInvitation = await this.claimAndValidateInvitation(
+        data.inviteCode,
+        normalizedEmail,
+        data.role
+      );
+      assignedRole = matchedInvitation.role;
     }
 
     const salt = await bcrypt.genSalt(env.BCRYPT_SALT_ROUNDS);
     const passwordHash = await bcrypt.hash(data.password, salt);
 
-    let assignedRole: UserRole = UserRole.STUDENT;
-    let matchedInvitation: any = null;
-
-    // Security Hardening: Admin accounts can NEVER be created via public self-service registration
-    if (data.role === UserRole.ADMIN) {
-      throw AppError.forbidden(
-        'Administrator accounts cannot be self-registered publicly. Administrator access is provisioned exclusively through institutional platform operations.',
-        'ADMIN_REGISTRATION_PROHIBITED'
-      );
-    }
-
-    if (data.role && data.role !== UserRole.STUDENT) {
-      // Non-student role requested: must provide valid institutional invitation code
-      if (!data.inviteCode || !data.inviteCode.trim()) {
-        throw AppError.forbidden(
-          `Registration as ${data.role.replace('_', ' ')} is strictly invitation-only. Please enter a valid institutional invitation code.`,
-          'INVITATION_REQUIRED'
-        );
-      }
-
-      const codeNormalized = data.inviteCode.trim().toUpperCase();
-      matchedInvitation = await Invitation.findOne({
-        code: codeNormalized,
-        expiresAt: { $gt: new Date() },
-      });
-
-      if (!matchedInvitation || matchedInvitation.useCount >= matchedInvitation.maxUses) {
-        throw AppError.badRequest(
-          'Invalid, expired, or already redeemed institutional invitation code.',
-          'INVALID_INVITATION_CODE'
-        );
-      }
-
-      if (matchedInvitation.email && matchedInvitation.email.toLowerCase() !== data.email.toLowerCase()) {
-        throw AppError.forbidden(
-          `This invitation code is reserved for the institutional email ${matchedInvitation.email}.`,
-          'INVITATION_EMAIL_MISMATCH'
-        );
-      }
-
-      if (matchedInvitation.role !== data.role) {
-        throw AppError.badRequest(
-          `This invitation code is valid for role "${matchedInvitation.role.replace('_', ' ')}", not "${data.role.replace('_', ' ')}".`,
-          'INVITATION_ROLE_MISMATCH'
-        );
-      }
-
-      assignedRole = matchedInvitation.role;
-    } else if (data.inviteCode && data.inviteCode.trim()) {
-      // User entered an invitation code while role was student or unspecified
-      const codeNormalized = data.inviteCode.trim().toUpperCase();
-      matchedInvitation = await Invitation.findOne({
-        code: codeNormalized,
-        expiresAt: { $gt: new Date() },
-      });
-
-      if (!matchedInvitation || matchedInvitation.useCount >= matchedInvitation.maxUses) {
-        throw AppError.badRequest(
-          'Invalid, expired, or already redeemed institutional invitation code.',
-          'INVALID_INVITATION_CODE'
-        );
-      }
-
-      if (matchedInvitation.email && matchedInvitation.email.toLowerCase() !== data.email.toLowerCase()) {
-        throw AppError.forbidden(
-          `This invitation code is reserved for the institutional email ${matchedInvitation.email}.`,
-          'INVITATION_EMAIL_MISMATCH'
-        );
-      }
-
-      assignedRole = matchedInvitation.role;
-    } else {
-      // Default: strictly STUDENT role
-      assignedRole = UserRole.STUDENT;
-    }
-
     const user = new User({
-      email: data.email.toLowerCase(),
+      email: normalizedEmail,
       firstName: data.firstName,
       lastName: data.lastName,
       role: assignedRole,
+      department: matchedInvitation?.department,
+      invitedBy: matchedInvitation?.createdBy,
+      mustChangePassword: false,
       passwordHash,
     });
 
-    await user.save();
-
-    // Consume invitation
-    if (matchedInvitation) {
-      matchedInvitation.useCount += 1;
-      if (matchedInvitation.useCount >= matchedInvitation.maxUses) {
-        matchedInvitation.isUsed = true;
+    try {
+      await user.save();
+    } catch (error) {
+      if (matchedInvitation) {
+        await this.releaseClaimedInvitation(matchedInvitation._id);
       }
+      throw error;
+    }
+
+    if (matchedInvitation) {
+      matchedInvitation.isUsed = matchedInvitation.useCount >= matchedInvitation.maxUses;
       matchedInvitation.usedBy = user._id;
       matchedInvitation.usedAt = new Date();
       await matchedInvitation.save();
+
+      await auditService.createEntry({
+        action: AuditAction.INVITATION_REDEEMED,
+        actor: user._id,
+        actorRole: user.role,
+        resourceType: 'user',
+        resourceId: String(user._id),
+        metadata: {
+          code: matchedInvitation.code,
+          role: assignedRole,
+          department: matchedInvitation.department,
+          email: user.email,
+        },
+        ipAddress,
+        userAgent,
+        correlationId,
+      });
     }
 
     const accessToken = this.generateAccessToken(user);
@@ -185,20 +236,14 @@ export class AuthService {
       actorRole: user.role,
       resourceType: 'user',
       resourceId: String(user._id),
-      metadata: { email: user.email, role: user.role },
+      metadata: { email: user.email, role: user.role, department: user.department },
       ipAddress,
       userAgent,
       correlationId,
     });
 
     return {
-      user: {
-        id: String(user._id),
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
+      user: buildAuthUserPayload(user),
       accessToken,
       refreshToken,
     };
@@ -276,13 +321,7 @@ export class AuthService {
     });
 
     return {
-      user: {
-        id: String(user._id),
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
+      user: buildAuthUserPayload(user),
       accessToken,
       refreshToken,
     };
@@ -329,13 +368,7 @@ export class AuthService {
 
     return {
       accessToken,
-      user: {
-        id: String(user._id),
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
+      user: buildAuthUserPayload(user),
     };
   }
 
@@ -404,6 +437,8 @@ export class AuthService {
 
     const salt = await bcrypt.genSalt(env.BCRYPT_SALT_ROUNDS);
     user.passwordHash = await bcrypt.hash(newPassword, salt);
+    user.mustChangePassword = false;
+    user.passwordChangedAt = new Date();
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
@@ -421,6 +456,9 @@ export class AuthService {
     role?: UserRole;
     department?: string;
     email?: string;
+    recipientName?: string;
+    createdByName?: string;
+    expiresAt?: string;
     message?: string;
   }> {
     if (!code || !code.trim()) {
@@ -429,13 +467,21 @@ export class AuthService {
 
     const invitation = await Invitation.findOne({
       code: code.trim().toUpperCase(),
+      revokedAt: { $exists: false },
       expiresAt: { $gt: new Date() },
     });
 
     if (!invitation || invitation.useCount >= invitation.maxUses) {
       return {
         valid: false,
-        message: 'Invitation code is invalid, expired, or has reached its usage limit.',
+        message: 'Invitation code is invalid, expired, revoked, or has reached its usage limit.',
+      };
+    }
+
+    if (invitation.role === UserRole.ADMIN) {
+      return {
+        valid: false,
+        message: 'Administrator onboarding cannot be performed through public invitation links.',
       };
     }
 
@@ -444,57 +490,143 @@ export class AuthService {
       role: invitation.role,
       department: invitation.department,
       email: invitation.email,
+      recipientName: invitation.recipientName,
+      createdByName: invitation.createdByName,
+      expiresAt: invitation.expiresAt.toISOString(),
       message: `Verified: Valid invitation for ${invitation.role.replace('_', ' ')} (${invitation.department})`,
     };
   }
 
   async createInvitation(
-    adminUser: { id: string; email: string },
+    adminUser: { id: string; email: string; role?: string },
     input: {
       role: UserRole;
       department: string;
+      recipientName?: string;
       email?: string;
       expiresInDays?: number;
+      maxUses?: number;
       customCode?: string;
-    }
+    },
+    meta?: { ipAddress?: string; userAgent?: string; correlationId?: string }
   ) {
+    if (input.role === UserRole.ADMIN) {
+      throw AppError.forbidden(
+        'Public invitation links cannot be issued for Administrator accounts. Provision Administrator accounts directly from Staff Governance.',
+        'ADMIN_INVITE_PROHIBITED'
+      );
+    }
+
     const code =
-      input.customCode?.trim().toUpperCase() ||
-      `INV-${input.role === UserRole.VERIFICATION_OFFICER ? 'VO' : input.role === UserRole.SCHOLARSHIP_OFFICER ? 'SO' : 'AD'}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      input.customCode?.trim().toUpperCase() || generateInviteCode(input.role);
 
     const existing = await Invitation.findOne({ code });
     if (existing) {
       throw AppError.conflict('An invitation with this code already exists.');
     }
 
-    const days = input.expiresInDays && input.expiresInDays > 0 ? input.expiresInDays : 30;
+    const days = Math.min(90, Math.max(1, Number(input.expiresInDays) || 7));
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const maxUses = Math.min(25, Math.max(1, Number(input.maxUses) || 1));
+    const normalizedEmail = input.email?.trim().toLowerCase() || undefined;
+
+    const activationUrl = `${env.WEB_URL.replace(/\/$/, '')}/register?invite=${encodeURIComponent(code)}`;
+    const emailResult = normalizedEmail
+      ? await emailService.sendStaffInviteEmail({
+          recipientEmail: normalizedEmail,
+          recipientName: input.recipientName?.trim() || undefined,
+          role: input.role,
+          department: input.department.trim(),
+          inviteCode: code,
+          activationUrl,
+          expiresAt,
+        })
+      : null;
+
+    const emailDeliveryStatus: 'sent' | 'failed' | 'not_configured' | 'skipped' = emailResult
+      ? emailResult.delivered
+        ? 'sent'
+        : emailResult.reason === 'EMAIL_NOT_CONFIGURED'
+          ? 'not_configured'
+          : emailResult.attempted
+            ? 'failed'
+            : 'skipped'
+      : 'skipped';
 
     const invitation = await Invitation.create({
       code,
       role: input.role,
-      department: input.department,
-      email: input.email?.trim().toLowerCase() || undefined,
+      recipientName: input.recipientName?.trim() || undefined,
+      department: input.department.trim(),
+      email: normalizedEmail,
       createdBy: new mongoose.Types.ObjectId(adminUser.id),
       createdByName: adminUser.email,
+      emailDeliveryStatus,
       expiresAt,
-      maxUses: 1,
+      maxUses,
       useCount: 0,
       isUsed: false,
+    });
+
+    await auditService.createEntry({
+      action: AuditAction.INVITATION_CREATED,
+      actor: adminUser.id,
+      actorRole: adminUser.role || UserRole.ADMIN,
+      resourceType: 'user',
+      resourceId: String(invitation._id),
+      metadata: {
+        code: invitation.code,
+        role: invitation.role,
+        department: invitation.department,
+        boundEmail: invitation.email,
+        expiresAt: invitation.expiresAt.toISOString(),
+      },
+      ipAddress: meta?.ipAddress,
+      userAgent: meta?.userAgent,
+      correlationId: meta?.correlationId,
     });
 
     return invitation;
   }
 
-  async listInvitations() {
-    return Invitation.find({}).sort({ createdAt: -1 }).limit(100);
+  async listInvitations(includeRevoked = false) {
+    const query = includeRevoked ? {} : { revokedAt: { $exists: false } };
+    return Invitation.find(query).sort({ createdAt: -1 }).limit(100);
   }
 
-  async revokeInvitation(id: string) {
-    const deleted = await Invitation.findByIdAndDelete(id);
-    if (!deleted) {
+  async revokeInvitation(
+    id: string,
+    adminUser?: { id: string; email: string; role?: string },
+    meta?: { ipAddress?: string; userAgent?: string; correlationId?: string }
+  ) {
+    const existing = await Invitation.findById(id);
+    if (!existing || existing.revokedAt) {
       throw AppError.notFound('Invitation not found.');
     }
+
+    existing.revokedAt = new Date();
+    if (adminUser?.id && mongoose.Types.ObjectId.isValid(adminUser.id)) {
+      existing.revokedBy = new mongoose.Types.ObjectId(adminUser.id);
+    }
+    await existing.save();
+
+    await auditService.createEntry({
+      action: AuditAction.INVITATION_REVOKED,
+      actor: adminUser?.id || null,
+      actorRole: adminUser?.role || UserRole.ADMIN,
+      resourceType: 'user',
+      resourceId: String(existing._id),
+      metadata: {
+        code: existing.code,
+        role: existing.role,
+        department: existing.department,
+        revokedByEmail: adminUser?.email,
+      },
+      ipAddress: meta?.ipAddress,
+      userAgent: meta?.userAgent,
+      correlationId: meta?.correlationId,
+    });
+
     return { success: true, message: 'Invitation code revoked successfully.' };
   }
 
@@ -663,6 +795,10 @@ export class AuthService {
 
     const salt = await bcrypt.genSalt(env.BCRYPT_SALT_ROUNDS);
     user.passwordHash = await bcrypt.hash(input.newPassword, salt);
+    user.mustChangePassword = false;
+    user.passwordChangedAt = new Date();
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
     await user.save();
 
     await auditService.createEntry({
