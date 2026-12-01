@@ -80,7 +80,8 @@ export interface AuthResponse {
 export interface EmailDispatchStatus {
   attempted: boolean;
   delivered: boolean;
-  provider: 'disabled' | 'brevo' | 'smtp' | string;
+  provider: 'google_relay' | 'brevo' | 'disabled' | string;
+  messageId?: string;
   reason?: string;
 }
 

@@ -1,10 +1,34 @@
 import dotenv from 'dotenv';
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
-// Load environment variables from .env file
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+// Load environment variables from .env files (apps/api/.env takes priority, root .env fills missing/placeholder values)
+const localEnvPath = path.resolve(process.cwd(), '.env');
+const rootEnvPath = path.resolve(process.cwd(), '../../.env');
+dotenv.config({ path: localEnvPath });
+dotenv.config({ path: rootEnvPath });
+
+const isPlaceholderValue = (val?: string): boolean => {
+  if (!val) return true;
+  const trimmed = val.trim();
+  return (
+    !trimmed ||
+    trimmed === 'PASTE_YOUR_REAL_KEY_HERE' ||
+    trimmed.startsWith('PASTE_') ||
+    trimmed.startsWith('<')
+  );
+};
+
+// If the first .env had a placeholder value while root .env holds a real credential, promote it automatically
+if (fs.existsSync(rootEnvPath)) {
+  const parsedRoot = dotenv.parse(fs.readFileSync(rootEnvPath));
+  for (const key of ['BREVO_API_KEY', 'EMAIL_RELAY_URL', 'EMAIL_RELAY_SECRET']) {
+    if (isPlaceholderValue(process.env[key]) && !isPlaceholderValue(parsedRoot[key])) {
+      process.env[key] = parsedRoot[key];
+    }
+  }
+}
 
 const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -49,14 +73,31 @@ const rawEnvSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   OCR_SERVICE_URL: z.string().default('http://localhost:8000'),
-  EMAIL_PROVIDER: z.enum(['disabled', 'brevo', 'smtp']).default('disabled'),
-  BREVO_API_KEY: z.string().optional(),
-  EMAIL_FROM_NAME: z.string().default('CertiScholar Institutional Governance'),
-  EMAIL_FROM_ADDRESS: z.string().optional(),
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().int().positive().default(587),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
+  FRONTEND_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v.replace(/\/+$/, '') : undefined)),
+  BREVO_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (isPlaceholderValue(v) ? undefined : v)),
+  BREVO_SENDER_NAME: z.string().trim().min(1).default('CertiScholar'),
+  BREVO_SENDER_EMAIL: z.string().trim().email().default('tyagivaibhav430@gmail.com'),
+  EMAIL_RELAY_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => {
+      if (isPlaceholderValue(v)) return undefined;
+      return v;
+    }),
+  EMAIL_RELAY_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (isPlaceholderValue(v) ? undefined : v)),
 });
 
 export const envSchema = rawEnvSchema.transform((data, ctx) => {
