@@ -4,6 +4,7 @@ import { UserRole } from '@certischolar/shared';
 export interface IInvitation {
   code: string;
   role: UserRole;
+  recipientName?: string;
   email?: string;
   department: string;
   createdBy?: mongoose.Types.ObjectId;
@@ -11,6 +12,9 @@ export interface IInvitation {
   isUsed: boolean;
   usedBy?: mongoose.Types.ObjectId;
   usedAt?: Date;
+  revokedAt?: Date;
+  revokedBy?: mongoose.Types.ObjectId;
+  emailDeliveryStatus?: 'sent' | 'failed' | 'not_configured' | 'skipped';
   expiresAt: Date;
   maxUses: number;
   useCount: number;
@@ -39,6 +43,11 @@ const invitationSchema = new Schema<IInvitation, InvitationModelType>(
       type: String,
       enum: [UserRole.VERIFICATION_OFFICER, UserRole.SCHOLARSHIP_OFFICER, UserRole.ADMIN],
       required: [true, 'Role is required'],
+    },
+    recipientName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
     },
     email: {
       type: String,
@@ -69,6 +78,19 @@ const invitationSchema = new Schema<IInvitation, InvitationModelType>(
     },
     usedAt: {
       type: Date,
+    },
+    revokedAt: {
+      type: Date,
+      index: true,
+    },
+    revokedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    emailDeliveryStatus: {
+      type: String,
+      enum: ['sent', 'failed', 'not_configured', 'skipped'],
+      default: 'skipped',
     },
     expiresAt: {
       type: Date,

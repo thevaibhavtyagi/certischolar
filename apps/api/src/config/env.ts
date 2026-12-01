@@ -49,6 +49,14 @@ const rawEnvSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   OCR_SERVICE_URL: z.string().default('http://localhost:8000'),
+  EMAIL_PROVIDER: z.enum(['disabled', 'brevo', 'smtp']).default('disabled'),
+  BREVO_API_KEY: z.string().optional(),
+  EMAIL_FROM_NAME: z.string().default('CertiScholar Institutional Governance'),
+  EMAIL_FROM_ADDRESS: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
 });
 
 export const envSchema = rawEnvSchema.transform((data, ctx) => {

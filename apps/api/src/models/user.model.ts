@@ -16,6 +16,11 @@ export interface IUser {
   profileUpdateCount?: number;
   lastProfileUpdateDate?: Date;
   isActive: boolean;
+  mustChangePassword?: boolean;
+  invitedBy?: mongoose.Types.ObjectId;
+  passwordChangedAt?: Date;
+  statusUpdatedAt?: Date;
+  statusUpdatedBy?: mongoose.Types.ObjectId;
   lastLogin?: Date;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
@@ -98,6 +103,24 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
       type: Boolean,
       default: true,
     },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
+    invitedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    passwordChangedAt: {
+      type: Date,
+    },
+    statusUpdatedAt: {
+      type: Date,
+    },
+    statusUpdatedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
     lastLogin: {
       type: Date,
     },
@@ -114,6 +137,8 @@ const userSchema = new Schema<IUser, UserModel, IUserMethods>(
     toJSON: {
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret.passwordHash;
+        delete ret.resetPasswordToken;
+        delete ret.resetPasswordExpires;
         delete ret.__v;
         return ret;
       },
