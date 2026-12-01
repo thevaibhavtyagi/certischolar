@@ -382,16 +382,16 @@ export function DocumentList() {
           actionText={searchTerm || segment !== 'all' ? undefined : 'Upload document'}
         />
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200/90 shadow-cs-1 overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-cs-1 overflow-x-auto">
           <Table>
             <TableHeader className="bg-slate-50/80">
               <TableRow className="border-b border-slate-200/80">
                 <TableHead className="font-semibold text-ink-900 text-xs py-3">Document</TableHead>
-                <TableHead className="font-semibold text-ink-900 text-xs py-3">Type</TableHead>
-                <TableHead className="font-semibold text-ink-900 text-xs py-3">Status</TableHead>
-                <TableHead className="font-semibold text-ink-900 text-xs py-3">Trust Level</TableHead>
-                <TableHead className="font-semibold text-ink-900 text-xs py-3">Uploaded</TableHead>
-                <TableHead className="font-semibold text-ink-900 text-xs py-3 text-right">Actions</TableHead>
+                <TableHead className="font-semibold text-ink-900 text-xs py-3 whitespace-nowrap">Type</TableHead>
+                <TableHead className="font-semibold text-ink-900 text-xs py-3 whitespace-nowrap">Status</TableHead>
+                <TableHead className="font-semibold text-ink-900 text-xs py-3 whitespace-nowrap">Trust Level</TableHead>
+                <TableHead className="hidden xl:table-cell font-semibold text-ink-900 text-xs py-3 whitespace-nowrap">Uploaded</TableHead>
+                <TableHead className="font-semibold text-ink-900 text-xs py-3 text-right whitespace-nowrap">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-slate-100">
@@ -411,8 +411,8 @@ export function DocumentList() {
                     }`}
                   >
                     {/* Document Name & ID */}
-                    <TableCell className="py-3.5">
-                      <div className="flex items-center gap-3">
+                    <TableCell className="py-3.5 max-w-[240px] xl:max-w-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div
                           className={`p-2 rounded-lg shrink-0 ${
                             isReturned
@@ -425,7 +425,7 @@ export function DocumentList() {
                         <div className="min-w-0 space-y-0.5">
                           <Link
                             href={`/documents/${doc.id || (doc as any).publicId}`}
-                            className="font-semibold text-ink-900 text-sm truncate max-w-xs hover:text-lens-600 hover:underline block"
+                            className="font-semibold text-ink-900 text-sm truncate hover:text-lens-600 hover:underline block"
                           >
                             {doc.originalFilename}
                           </Link>
@@ -433,7 +433,7 @@ export function DocumentList() {
                             ID: {doc.id || (doc as any).publicId} · {formatBytes(doc.fileSizeBytes || (doc as any).fileSize || 0)}
                           </p>
                           {doc.description && (
-                            <p className="text-xs text-slate-500 italic truncate max-w-xs">
+                            <p className="text-xs text-slate-500 italic truncate">
                               {doc.description}
                             </p>
                           )}
@@ -442,24 +442,24 @@ export function DocumentList() {
                     </TableCell>
 
                     {/* Type */}
-                    <TableCell className="py-3.5">
+                    <TableCell className="py-3.5 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 capitalize">
                         {(doc.documentType || 'document').replace('_', ' ')}
                       </span>
                     </TableCell>
 
                     {/* Status Chip (from presentation engine) */}
-                    <TableCell className="py-3.5">
+                    <TableCell className="py-3.5 whitespace-nowrap">
                       <StatusChip presentation={presentation} size="sm" />
                     </TableCell>
 
                     {/* Trust Rail */}
-                    <TableCell className="py-3.5">
-                      <TrustRail tier={presentation.trustTier} size="sm" showLabels={true} />
+                    <TableCell className="py-3.5 whitespace-nowrap">
+                      <TrustRail tier={presentation.trustTier} size="sm" showLabels={false} />
                     </TableCell>
 
                     {/* Uploaded */}
-                    <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap py-3.5">
+                    <TableCell className="hidden xl:table-cell text-xs text-slate-500 font-mono whitespace-nowrap py-3.5">
                       {formatIndianDate(doc.createdAt)}
                     </TableCell>
 

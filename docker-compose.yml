@@ -41,7 +41,10 @@ services:
     environment:
       - OCR_SERVICE_PORT=8000
       - LOG_LEVEL=info
-      - OCR_PROVIDER=tesseract
+      - OCR_PROVIDER=rapidocr
+      - OMP_NUM_THREADS=1
+      - OPENBLAS_NUM_THREADS=1
+      - MALLOC_ARENA_MAX=2
     healthcheck:
       test: ['CMD', 'curl', '-f', 'http://localhost:8000/health']
       interval: 15s
