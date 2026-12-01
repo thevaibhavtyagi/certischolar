@@ -10,7 +10,12 @@ import {
   type AcademicConsistencyCheck,
   type AcademicCalculatedValues,
   type AcademicOverallStatus,
+  type OcrPage,
 } from '@certischolar/shared';
+import {
+  buildSpatialRows,
+  extractSchoolSubjectsFromPages,
+} from '@certischolar/shared/pipeline';
 import { DocumentModel } from '../models/document.model.js';
 import { OcrResultModel } from '../models/ocr-result.model.js';
 import { ExtractionResultModel, type IExtractionResult } from '../models/extraction-result.model.js';
@@ -55,8 +60,8 @@ export class AcademicCalculationService {
     // 1. Resolve Authoritative Inputs with strict M5 > M4 > M2 Precedence
     const authoritativeInputs = this.resolveAuthoritativeInputs(extractionResult, ocrResult?.full_text || '');
 
-    // 2. Parse Subject-level breakdown from OCR / text
-    const subjects = this.parseSubjects(ocrResult?.full_text || '', ocrResult?.pages?.[0]?.lines);
+    // 2. Parse Subject-level breakdown from all OCR pages / text
+    const subjects = this.parseSubjects(ocrResult?.full_text || '', ocrResult?.pages || []);
 
     // 3. Compute Academic Values (Totals, Percentages, SGPA)
     const calculatedValues = this.computeAcademicValues(authoritativeInputs, subjects);
@@ -388,70 +393,115 @@ export class AcademicCalculationService {
    * - "CS101 Programming Credits: 4 Grade Point: 9"
    * - Tabular university course rows with course codes (e.g. CSE211, INT219), credits, and letter grades (O, A+, A, B+)
    */
-  private parseSubjects(fullText: string, ocrLines?: any[]): AcademicSubjectItem[] {
+  private parseSubjects(fullText: string, ocrPagesOrLines?: OcrPage[] | any[]): AcademicSubjectItem[] {
     const subjects: AcademicSubjectItem[] = [];
 
-    // 1. Table parser for University course tables (Course code, credits, letter grades)
-    if (ocrLines && ocrLines.length > 5) {
-      const courseLines = ocrLines.filter((l) =>
-        l && l.text && /\b([A-Z]{2,4}\d{2,4})\b/i.test(l.text)
-      );
+    const pages: OcrPage[] = Array.isArray(ocrPagesOrLines) && ocrPagesOrLines.length > 0
+      ? 'lines' in (ocrPagesOrLines[0] || {})
+        ? (ocrPagesOrLines as OcrPage[])
+        : [{ page_number: 1, width: 1, height: 1, text: fullText, lines: ocrPagesOrLines as OcrPage['lines'] }]
+      : [];
 
-      if (courseLines.length >= 3) {
+    const spatialRows = pages.length > 0 ? buildSpatialRows(pages) : [];
+
+    // 1. Dynamic University Course Table parser across ALL pages
+    if (spatialRows.length >= 3) {
+      const courseRows = spatialRows.filter((r) => /\b([A-Z]{2,5}\d{2,4})\b/i.test(r.text));
+      if (courseRows.length >= 3) {
         const UGC_LETTER_GRADES: Record<string, number> = {
           o: 10,
-          '0': 10, // OCR confusion for capital letter O
+          '0': 10,
           'a+': 9,
           a: 8,
           'b+': 7,
           b: 6,
+          'c+': 5,
           c: 5,
+          d: 4,
           p: 4,
           f: 0,
         };
 
+        // Dynamically detect Credit and Grade column X coordinates if table headers exist
+        let creditColX: number | null = null;
+        let gradeColX: number | null = null;
+        for (const row of spatialRows.slice(0, 25)) {
+          for (const seg of row.items) {
+            const toks = seg.words.length > 0 ? seg.words : [{ text: seg.text, bbox: seg.bbox }];
+            for (const t of toks) {
+              const txt = t.text.trim();
+              if (creditColX === null && /^(?:cr(?:edit)?s?)$/i.test(txt)) creditColX = t.bbox.x;
+              if (gradeColX === null && /^(?:grade|gr\.?|lg)$/i.test(txt)) gradeColX = t.bbox.x;
+            }
+          }
+        }
+
         const parsedTableSubjects: AcademicSubjectItem[] = [];
-
-        for (const cLine of courseLines) {
-          const codeMatch = cLine.text.match(/\b([A-Z]{2,4}\d{2,4})\b/i);
-          const code = codeMatch && codeMatch[1] ? codeMatch[1].toUpperCase() : '';
-          const cleanName = cLine.text
+        for (const row of courseRows) {
+          const codeMatch = row.text.match(/\b([A-Z]{2,5}\d{2,4})\b/i);
+          const code = codeMatch?.[1] ? codeMatch[1].toUpperCase() : '';
+          const cleanName = row.text
             .replace(/^[0-9\s\.\:\-]+/, '')
-            .replace(/\b[A-Z]{2,4}\d{2,4}\b\s*[:\-]*\s*/i, '')
+            .replace(/\b[A-Z]{2,5}\d{2,4}\b\s*[:\-]*\s*/i, '')
+            .replace(/\b(?:[1-6](?:\.0{1,2})?|O|A\+|A|B\+|B|C\+|C|D|P|F)\b\s*$/gi, '')
             .trim();
-
-          const y = cLine.bbox.y;
-          const rowTokens = ocrLines.filter(
-            (l) => l && l !== cLine && l.bbox && Math.abs(l.bbox.y - y) <= 0.022
-          );
 
           let credits = 3.0;
           let gradePoint = 8.0;
           let grade = 'A';
+          let matchedCreditOrGrade = false;
 
-          for (const t of rowTokens) {
-            const text = t.text.trim();
-            if (/^[1-6](?:\.0{1,2})?$/.test(text) && t.bbox.x >= 0.65 && t.bbox.x <= 0.85) {
-              credits = parseFloat(text);
-            } else if (/^(?:O|0|A\+|A|B\+|B|C|P|F)$/i.test(text) && t.bbox.x >= 0.85) {
-              grade = text.toUpperCase() === '0' ? 'O' : text.toUpperCase();
-              gradePoint = UGC_LETTER_GRADES[text.toLowerCase()] ?? 8;
+          for (const seg of row.items) {
+            const toks = seg.words.length > 0 ? seg.words : [{ text: seg.text, bbox: seg.bbox }];
+            for (const t of toks) {
+              const text = t.text.trim();
+              const x = t.bbox.x;
+              const inCreditBand =
+                creditColX !== null ? Math.abs(x - creditColX) <= 0.08 : x >= 0.55 && x <= 0.88;
+              const inGradeBand =
+                gradeColX !== null ? Math.abs(x - gradeColX) <= 0.08 : x >= 0.68;
+
+              if (/^[1-6](?:\.0{1,2})?$/.test(text) && inCreditBand) {
+                credits = parseFloat(text);
+                matchedCreditOrGrade = true;
+              } else if (/^(?:O|0|A\+|A|B\+|B|C\+|C|D|P|F)$/i.test(text) && inGradeBand) {
+                grade = text.toUpperCase() === '0' ? 'O' : text.toUpperCase();
+                gradePoint = UGC_LETTER_GRADES[text.toLowerCase()] ?? 8;
+                matchedCreditOrGrade = true;
+              }
             }
           }
 
-          parsedTableSubjects.push({
-            subjectCode: code,
-            subjectName: cleanName || code,
-            credits,
-            gradePoint,
-            grade,
-            isPass: gradePoint >= 4.0,
-          });
+          if (matchedCreditOrGrade) {
+            parsedTableSubjects.push({
+              subjectCode: code,
+              subjectName: cleanName || code,
+              credits,
+              gradePoint,
+              grade,
+              isPass: gradePoint >= 4.0,
+            });
+          }
         }
 
         if (parsedTableSubjects.length >= 3) {
           return parsedTableSubjects;
         }
+      }
+    }
+
+    // 2. Shared Spatial School Subject Table parser (CBSE, ICSE, State Boards)
+    if (pages.length > 0) {
+      const schoolTable = extractSchoolSubjectsFromPages(pages);
+      if (schoolTable && schoolTable.subjects.length >= 3) {
+        return schoolTable.subjects.map((s) => ({
+          subjectCode: s.subjectCode,
+          subjectName: s.subjectName,
+          marksObtained: s.total,
+          maximumMarks: s.max,
+          grade: s.grade,
+          isPass: s.max > 0 ? s.total / s.max >= 0.33 : true,
+        }));
       }
     }
 
@@ -931,16 +981,28 @@ export class AcademicCalculationService {
 
   private extractFallbackFromOcr(key: string, fullText: string): unknown {
     if (key === 'total_marks_obtained') {
-      const m = fullText.match(/(?:total|marks\s*obtained)\s*[:\-]?\s*(\d{2,4})/i);
-      return m && m[1] ? parseFloat(m[1]) : undefined;
+      const m = fullText.match(
+        /(?:total\s*(?:marks)?\s*obtained|grand\s*total|marks\s*obtained)\s*[:\-]?\s*(\d{2,4})/i
+      );
+      if (m?.[1]) {
+        const val = parseFloat(m[1]);
+        if (!(val >= 1980 && val <= 2040)) return val;
+      }
+      return undefined;
     }
     if (key === 'maximum_marks') {
       const m = fullText.match(/(?:max(?:imum)?\s*marks|out\s*of)\s*[:\-]?\s*(\d{2,4})/i);
       return m && m[1] ? parseFloat(m[1]) : undefined;
     }
     if (key === 'percentage') {
-      const m = fullText.match(/(\d{1,3}(?:\.\d{1,2})?)\s*\%/);
-      return m && m[1] ? parseFloat(m[1]) : undefined;
+      for (const line of fullText.split(/\r?\n/)) {
+        if (/(?:minimum|min\.?|attendance|criteria|qualifying|rule|requirement|under|below)/i.test(line)) {
+          continue;
+        }
+        const m = line.match(/(\d{1,3}(?:\.\d{1,2})?)\s*%/);
+        if (m && m[1]) return parseFloat(m[1]);
+      }
+      return undefined;
     }
     return undefined;
   }
