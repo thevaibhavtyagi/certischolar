@@ -102,6 +102,9 @@ export const authService = {
     role?: string;
     department?: string;
     email?: string;
+    recipientName?: string;
+    createdByName?: string;
+    expiresAt?: string;
     message?: string;
   }> {
     return apiClient.post<{
@@ -109,6 +112,9 @@ export const authService = {
       role?: string;
       department?: string;
       email?: string;
+      recipientName?: string;
+      createdByName?: string;
+      expiresAt?: string;
       message?: string;
     }>('/auth/verify-invite', { code });
   },
