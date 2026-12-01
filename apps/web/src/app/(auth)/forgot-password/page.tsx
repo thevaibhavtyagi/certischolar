@@ -24,17 +24,21 @@ export default function ForgotPasswordPage() {
 
     setIsLoading(true);
     try {
-      // In development mode, the backend returns resetToken in the response body for local testing
       const res = await authService.forgotPassword(cleanEmail.toLowerCase());
       if (res?.resetToken) {
         setResetTokenDebug(res.resetToken);
       }
-    } catch {
-      // Blueprint Page 62 Security Rule:
-      // Silently proceed so we never reveal whether an account exists
+      setIsSubmitted(true);
+    } catch (err: any) {
+      const status = err?.status || err?.statusCode || err?.response?.status;
+      if (status === 429) {
+        setErrorMessage('Too many reset requests. Please wait 15 minutes before trying again.');
+      } else {
+        // OWASP User Enumeration Prevention: behave identically regardless of whether account exists
+        setIsSubmitted(true);
+      }
     } finally {
       setIsLoading(false);
-      setIsSubmitted(true);
     }
   };
 
@@ -45,7 +49,7 @@ export default function ForgotPasswordPage() {
         Reset your password
       </h1>
       <p className="mt-1.5 text-[14px] text-slate-500">
-        We’ll email you a link if the address is registered.
+        We’ll email you a single-use reset link valid for 15 minutes if the address is registered.
       </p>
 
       {/* Error Banner */}
@@ -96,7 +100,7 @@ export default function ForgotPasswordPage() {
             <div>
               <div className="font-semibold text-lens-700">Check your inbox</div>
               <div className="text-[12.5px] mt-1 text-slate-600 leading-relaxed">
-                If an account exists for <span className="font-mono font-medium text-ink-900">{email}</span>, a single-use reset link has been dispatched.
+                If an account exists for <span className="font-mono font-medium text-ink-900">{email}</span>, a single-use reset link expiring in 15 minutes has been sent. Check your spam or junk folder if you do not see it within a minute.
               </div>
             </div>
           </div>

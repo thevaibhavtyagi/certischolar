@@ -84,6 +84,12 @@ export const authService = {
     });
   },
 
+  async verifyResetToken(token: string): Promise<{ valid: boolean }> {
+    return apiClient.post<{ valid: boolean }>('/auth/verify-reset-token', {
+      token,
+    });
+  },
+
   async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
     return apiClient.post<{ message: string }>('/auth/reset-password', {
       token,

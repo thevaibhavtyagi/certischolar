@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
@@ -8,8 +8,14 @@ import { authService } from '../../../services/auth.service';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
+  const urlToken = searchParams.get('token') || '';
+  const isOnboarding = searchParams.get('onboarding') === '1';
 
+  const capturedTokenRef = useRef<string>(urlToken);
+  const [token, setToken] = useState(urlToken);
+  const [tokenState, setTokenState] = useState<'checking' | 'valid' | 'invalid'>(
+    urlToken ? 'checking' : 'invalid'
+  );
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -18,14 +24,53 @@ function ResetPasswordForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  // Capture token in memory ref, verify validity, then scrub ?token= from URL bar without resetting state
+  useEffect(() => {
+    const activeToken = urlToken || capturedTokenRef.current;
+    if (!activeToken) {
+      setTokenState('invalid');
+      return;
+    }
+
+    if (urlToken) {
+      capturedTokenRef.current = urlToken;
+      setToken(urlToken);
+    } else {
+      // SearchParams re-rendered after history.replaceState scrubbed the query token; keep existing verified state
+      return;
+    }
+
+    let cancelled = false;
+    setTokenState('checking');
+    authService
+      .verifyResetToken(activeToken)
+      .then((res) => {
+        if (cancelled) return;
+        setTokenState(res?.valid ? 'valid' : 'invalid');
+        if (typeof window !== 'undefined') {
+          const cleanUrl = isOnboarding ? '/reset-password?onboarding=1' : '/reset-password';
+          window.history.replaceState(null, '', cleanUrl);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTokenState('invalid');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [urlToken, isOnboarding]);
+
   // 4-segment password strength score
   const passwordStrengthScore = (pw: string) => {
     if (!pw) return 0;
     let score = 0;
     if (pw.length >= 8) score++;
-    if (pw.length >= 10) score++;
+    if (pw.length >= 12) score++;
     if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
-    if (/[0-9!@#$%^&*]/.test(pw)) score++;
+    if (/[0-9]/.test(pw)) score++;
     return Math.max(1, score);
   };
 
@@ -35,13 +80,18 @@ function ResetPasswordForm() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!token) {
-      setErrorMessage('Reset token is missing or expired. Request a new reset link.');
+    if (!token || tokenState !== 'valid') {
+      setErrorMessage('Reset token is missing, expired, or already used. Please request a new reset link.');
       return;
     }
 
     if (password.length < 8) {
       setErrorMessage('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+      setErrorMessage('Password must include uppercase letters, lowercase letters, and at least one number.');
       return;
     }
 
@@ -55,6 +105,10 @@ function ResetPasswordForm() {
       await authService.resetPassword(token, password);
       setIsSuccess(true);
     } catch (err: any) {
+      const code = err?.code || err?.response?.data?.error?.code;
+      if (code === 'INVALID_RESET_TOKEN') {
+        setTokenState('invalid');
+      }
       setErrorMessage(
         err?.response?.data?.message ||
         err?.message ||
@@ -69,21 +123,31 @@ function ResetPasswordForm() {
     <div className="auth-enter">
       {/* Title & Subtitle per Blueprint Page 62 */}
       <h1 className="font-serif font-medium text-[30px] leading-[1.15] text-ink-900">
-        Choose a new password
+        {isOnboarding ? 'Set your permanent password' : 'Choose a new password'}
       </h1>
       <p className="mt-1.5 text-[14px] text-slate-500">
-        Reset links are single-use and expire after 1 hour.
+        {isOnboarding
+          ? 'Complete your institutional onboarding. Links are single-use and invalidate temporary passwords.'
+          : 'Reset links are single-use and expire after 15 minutes.'}
       </p>
 
-      {/* Missing Token Warning */}
-      {!token && !isSuccess && (
+      {/* Token Verification Loading */}
+      {tokenState === 'checking' && !isSuccess && (
+        <div className="mt-6 p-4 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 text-[13px] flex items-center gap-2.5">
+          <Loader2 className="w-4 h-4 animate-spin text-lens-600 shrink-0" />
+          <span>Verifying security link...</span>
+        </div>
+      )}
+
+      {/* Missing / Expired / Used Token Warning */}
+      {tokenState === 'invalid' && !isSuccess && (
         <div
           role="alert"
           className="err-enter mt-5 p-3.5 rounded-lg bg-crimson-100/80 border border-crimson-500/35 text-crimson-700 text-[13px] flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-crimson-600" aria-hidden="true" />
           <div>
-            <div className="font-semibold text-crimson-700">This link has expired or is invalid.</div>
+            <div className="font-semibold text-crimson-700">This link has expired or has already been used.</div>
             <Link href="/forgot-password" className="mt-1 inline-block underline font-medium hover:text-crimson-800">
               Request a new reset link
             </Link>
@@ -102,7 +166,7 @@ function ResetPasswordForm() {
         </div>
       )}
 
-      {!isSuccess ? (
+      {!isSuccess && tokenState === 'valid' ? (
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           {/* New Password */}
           <div>
@@ -190,7 +254,7 @@ function ResetPasswordForm() {
             <span>Update password</span>
           </button>
         </form>
-      ) : (
+      ) : isSuccess ? (
         <div className="mt-6 space-y-4">
           <div
             role="status"
@@ -212,7 +276,7 @@ function ResetPasswordForm() {
             Sign in
           </Link>
         </div>
-      )}
+      ) : null}
 
       {/* Footer Return Link */}
       <div className="mt-6 pt-5 border-t border-slate-200 text-[13px]">
