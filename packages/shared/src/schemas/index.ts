@@ -446,3 +446,91 @@ export type QueryTimelineInput = z.input<typeof queryTimelineSchema>;
 export type QueryAuditInput = z.input<typeof queryAuditSchema>;
 export type ExportAuditInput = z.input<typeof exportAuditSchema>;
 export type QueryReportsInput = z.input<typeof queryReportsSchema>;
+
+// ============================================================================
+// Institutional Staff Provisioning & Invitation Governance Schemas
+// ============================================================================
+
+export const staffRoleSchema = z.enum([
+  UserRole.VERIFICATION_OFFICER,
+  UserRole.SCHOLARSHIP_OFFICER,
+  UserRole.ADMIN,
+]);
+
+export const inviteRoleSchema = z.enum([
+  UserRole.VERIFICATION_OFFICER,
+  UserRole.SCHOLARSHIP_OFFICER,
+]);
+
+export const createInvitationSchema = z.object({
+  role: inviteRoleSchema,
+  department: z.string().trim().min(2, 'Department is required').max(150),
+  recipientName: z.string().trim().min(2).max(100).optional(),
+  email: z
+    .union([z.string().trim().email('Valid email address required').max(255), z.literal('')])
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  expiresInDays: z.coerce.number().int().min(1).max(90).optional().default(7),
+  maxUses: z.coerce.number().int().min(1).max(25).optional().default(1),
+  customCode: z.string().trim().min(6).max(40).optional(),
+});
+
+const optionalStrongPasswordSchema = z
+  .union([z.string().min(10, 'Password must be at least 10 characters').max(128), z.literal('')])
+  .optional()
+  .transform((v) => (v === '' ? undefined : v));
+
+export const adminCreateStaffSchema = z.object({
+  firstName: z.string().trim().min(2, 'First name must be at least 2 characters').max(50),
+  lastName: z.string().trim().min(2, 'Last name must be at least 2 characters').max(50),
+  email: z.string().trim().email('Valid institutional email is required').max(255),
+  role: staffRoleSchema,
+  department: z.string().trim().min(2, 'Department or authority unit is required').max(150),
+  institution: z.string().trim().max(200).optional(),
+  password: optionalStrongPasswordSchema,
+  autoGeneratePassword: z.boolean().optional().default(true),
+  requirePasswordChange: z.boolean().optional().default(true),
+  sendOnboardingEmail: z.boolean().optional().default(false),
+});
+
+export const queryStaffDirectorySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  role: z
+    .enum([
+      'all',
+      UserRole.VERIFICATION_OFFICER,
+      UserRole.SCHOLARSHIP_OFFICER,
+      UserRole.ADMIN,
+    ])
+    .optional()
+    .default('all'),
+  status: z
+    .enum(['all', 'active', 'suspended', 'pending_password'])
+    .optional()
+    .default('all'),
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(25),
+});
+
+export const updateStaffStatusSchema = z.object({
+  isActive: z.boolean(),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const updateStaffRoleSchema = z.object({
+  role: staffRoleSchema,
+  department: z.string().trim().min(2).max(150).optional(),
+});
+
+export const resetStaffCredentialsSchema = z.object({
+  requirePasswordChange: z.boolean().optional().default(true),
+  customPassword: optionalStrongPasswordSchema,
+  sendResetEmail: z.boolean().optional().default(false),
+});
+
+export type CreateInvitationInput = z.input<typeof createInvitationSchema>;
+export type AdminCreateStaffInput = z.input<typeof adminCreateStaffSchema>;
+export type QueryStaffDirectoryInput = z.input<typeof queryStaffDirectorySchema>;
+export type UpdateStaffStatusInput = z.input<typeof updateStaffStatusSchema>;
+export type UpdateStaffRoleInput = z.input<typeof updateStaffRoleSchema>;
+export type ResetStaffCredentialsInput = z.input<typeof resetStaffCredentialsSchema>;

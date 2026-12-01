@@ -69,9 +69,81 @@ export interface AuthResponse {
     firstName: string;
     lastName: string;
     role: UserRole;
+    department?: string;
+    institution?: string;
+    mustChangePassword?: boolean;
   };
   accessToken: string;
   refreshToken?: string;
+}
+
+export interface EmailDispatchStatus {
+  attempted: boolean;
+  delivered: boolean;
+  provider: 'disabled' | 'brevo' | 'smtp' | string;
+  reason?: string;
+}
+
+export type StaffRole =
+  | UserRole.VERIFICATION_OFFICER
+  | UserRole.SCHOLARSHIP_OFFICER
+  | UserRole.ADMIN;
+
+export interface StaffMemberSummary {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  department?: string;
+  institution?: string;
+  phone?: string;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  invitedBy?: string;
+  lastLogin?: string;
+  passwordChangedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StaffDirectorySummary {
+  totalStaff: number;
+  activeStaff: number;
+  suspendedStaff: number;
+  pendingPasswordChange: number;
+  verificationOfficers: number;
+  scholarshipOfficers: number;
+  admins: number;
+  activeInvitations: number;
+}
+
+export interface StaffListResponse {
+  staff: StaffMemberSummary[];
+  summary: StaffDirectorySummary;
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface ProvisionStaffResponse {
+  user: StaffMemberSummary;
+  temporaryPassword: string;
+  onboardingSetupLink?: string;
+  onboardingExpiresAt?: string;
+  emailDispatch: EmailDispatchStatus;
+}
+
+export interface ResetStaffCredentialsResponse {
+  userId: string;
+  email: string;
+  temporaryPassword: string;
+  onboardingSetupLink?: string;
+  onboardingExpiresAt?: string;
+  emailDispatch: EmailDispatchStatus;
 }
 
 // Upload response
