@@ -1,3 +1,4 @@
+import gc
 import io
 import time
 import logging
@@ -259,13 +260,30 @@ class RapidOcrProvider(BaseOcrProvider):
 
     def __init__(self):
         try:
-            self._engine = RapidOCR()
+            self._engine = RapidOCR(
+                intra_op_num_threads=1,
+                inter_op_num_threads=1,
+                max_side_len=1600,
+                rec_batch_num=2,
+            )
             self._initialized = True
-            logger.info("RapidOCR ONNX engine initialized successfully")
+            logger.info("RapidOCR ONNX engine initialized successfully (low-memory single-thread mode)")
         except Exception as e:
             logger.error(f"Failed to initialize RapidOCR engine: {e}")
             self._engine = None
             self._initialized = False
+
+    @staticmethod
+    def _cap_image_dimensions(img: np.ndarray, max_side: int = 1600) -> np.ndarray:
+        """Downscales oversized images in-place-safe manner to prevent OOM on 512 MB containers."""
+        h, w = img.shape[:2]
+        longest = max(h, w)
+        if longest <= max_side:
+            return img
+        scale = max_side / float(longest)
+        new_w = max(1, int(round(w * scale)))
+        new_h = max(1, int(round(h * scale)))
+        return cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
 
     @property
     def provider_name(self) -> str:
@@ -330,18 +348,26 @@ class RapidOcrProvider(BaseOcrProvider):
     def _process_image(self, image_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
         """Processes raw image bytes with EXIF orientation normalization using RapidOCR ONNX."""
         try:
-            pil_img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
-            img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+            with Image.open(io.BytesIO(image_bytes)) as raw_pil:
+                pil_img = ImageOps.exif_transpose(raw_pil).convert("RGB")
+                img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                pil_img.close()
         except Exception:
             nparr = np.frombuffer(image_bytes, np.uint8)
             img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            del nparr
 
         if img is None:
             raise ValueError("Unable to decode image payload for OCR processing")
 
+        img = self._cap_image_dimensions(img)
         h, w = img.shape[:2]
 
-        result, _elapse_list = self._engine(img)
+        try:
+            result, _elapse_list = self._engine(img)
+        finally:
+            del img
+            gc.collect()
         segments, confidences = self._rapidocr_boxes_to_segments(result, w, h)
         lines, full_text_parts = _cluster_segments_to_lines(segments)
 
@@ -386,16 +412,17 @@ class RapidOcrProvider(BaseOcrProvider):
            scans with broken embedded OCR layers.
         """
         doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-        total_pages = len(doc)
-        pages: List[OcrPage] = []
-        full_text_list: List[str] = []
-        all_confidences: List[float] = []
+        try:
+            total_pages = len(doc)
+            pages: List[OcrPage] = []
+            full_text_list: List[str] = []
+            all_confidences: List[float] = []
 
-        for p_idx in range(total_pages):
-            page_num = p_idx + 1
-            page = doc[p_idx]
-            page_w = int(page.rect.width) if page.rect.width > 0 else 612
-            page_h = int(page.rect.height) if page.rect.height > 0 else 792
+            for p_idx in range(total_pages):
+                page_num = p_idx + 1
+                page = doc[p_idx]
+                page_w = int(page.rect.width) if page.rect.width > 0 else 612
+                page_h = int(page.rect.height) if page.rect.height > 0 else 792
 
             direct_text = page.get_text() or ""
             words_raw = page.get_text("words")
@@ -433,17 +460,25 @@ class RapidOcrProvider(BaseOcrProvider):
                 )
 
             else:
-                logger.info(f"Page {page_num} routed to high-DPI RapidOCR raster inference.")
-                pix = page.get_pixmap(dpi=220)
+                logger.info(f"Page {page_num} routed to RapidOCR raster inference (150 DPI).")
+                pix = page.get_pixmap(dpi=150)
                 img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
 
                 if pix.n == 4:
                     img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGBA2BGR)
                 elif pix.n == 3:
                     img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGB2BGR)
+                else:
+                    img_arr = img_arr.copy()
 
-                rw, rh = pix.width, pix.height
-                result, _ = self._engine(img_arr)
+                del pix
+                img_arr = self._cap_image_dimensions(img_arr)
+                rh, rw = img_arr.shape[:2]
+                try:
+                    result, _ = self._engine(img_arr)
+                finally:
+                    del img_arr
+                    gc.collect()
                 segments, page_confs = self._rapidocr_boxes_to_segments(result, rw, rh)
                 all_confidences.extend(page_confs)
 
@@ -459,6 +494,10 @@ class RapidOcrProvider(BaseOcrProvider):
                         lines=scanned_lines
                     )
                 )
+
+        finally:
+            doc.close()
+            gc.collect()
 
         full_text = "\n\n".join(full_text_list)
         avg_conf = (

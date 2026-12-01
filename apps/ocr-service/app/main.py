@@ -1,3 +1,5 @@
+import asyncio
+import gc
 import logging
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
@@ -9,6 +11,9 @@ from app.services.ocr_service import ocr_service
 
 logging.basicConfig(level=settings.LOG_LEVEL.upper())
 logger = logging.getLogger("certischolar.ocr.api")
+
+# Serialize heavy OCR/PDF-rendering operations to avoid concurrent RAM spikes on 512 MB hosts
+_heavy_op_semaphore = asyncio.Semaphore(1)
 
 app = FastAPI(
     title="CertiScholar OCR Microservice",
@@ -76,12 +81,13 @@ async def process_document_ocr(
             f"filename={file.filename}, mime={mime_type}, bytes={len(file_bytes)}"
         )
 
-        response = ocr_service.process(
-            file_bytes=file_bytes,
-            mime_type=mime_type,
-            document_id=document_id,
-            provider_name=provider
-        )
+        async with _heavy_op_semaphore:
+            response = ocr_service.process(
+                file_bytes=file_bytes,
+                mime_type=mime_type,
+                document_id=document_id,
+                provider_name=provider
+            )
 
         return response
     except HTTPException:
@@ -121,22 +127,31 @@ async def render_document_preview(
     }
 
     if is_pdf:
+        doc = None
         try:
             import pymupdf
-            doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-            total_pages = len(doc)
-            if total_pages == 0:
-                raise HTTPException(status_code=400, detail="PDF has 0 pages")
-            p_idx = max(0, min(total_pages - 1, page_number - 1))
-            page = doc[p_idx]
-            pix = page.get_pixmap(dpi=150)
-            png_bytes = pix.tobytes("png")
-            headers["X-Total-Pages"] = str(total_pages)
-            headers["X-Current-Page"] = str(p_idx + 1)
-            return Response(content=png_bytes, media_type="image/png", headers=headers)
+            async with _heavy_op_semaphore:
+                doc = pymupdf.open(stream=file_bytes, filetype="pdf")
+                total_pages = len(doc)
+                if total_pages == 0:
+                    raise HTTPException(status_code=400, detail="PDF has 0 pages")
+                p_idx = max(0, min(total_pages - 1, page_number - 1))
+                page = doc[p_idx]
+                pix = page.get_pixmap(dpi=150)
+                png_bytes = pix.tobytes("png")
+                del pix
+                headers["X-Total-Pages"] = str(total_pages)
+                headers["X-Current-Page"] = str(p_idx + 1)
+                return Response(content=png_bytes, media_type="image/png", headers=headers)
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"PDF rendering failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Failed to render PDF page: {e}")
+        finally:
+            if doc is not None:
+                doc.close()
+            gc.collect()
     else:
         # Normalize EXIF orientation so raster preview coordinates match OCR pixel coordinates 1:1
         headers["X-Total-Pages"] = "1"
