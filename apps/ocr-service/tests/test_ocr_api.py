@@ -156,3 +156,57 @@ def test_ocr_dark_background_image():
     assert data["success"] is True
     assert data["total_pages"] == 1
     assert "FINAL" in data["full_text"] or "RESULT" in data["full_text"] or "80" in data["full_text"]
+
+
+def test_ocr_clusters_jittered_horizontal_tokens_in_reading_order():
+    # Verifies _cluster_segments_to_lines repairs 1-2px Y-jitter so left-to-right order is preserved
+    from app.providers.rapidocr_provider import _cluster_segments_to_lines
+
+    segments = [
+        {"text": "ROHAN VERMA", "confidence": 0.99, "x": 0.275, "y": 0.3022, "width": 0.14, "height": 0.015},
+        {"text": "This is to certify that", "confidence": 0.98, "x": 0.074, "y": 0.3020, "width": 0.18, "height": 0.014},
+        {"text": "25609137", "confidence": 0.99, "x": 0.160, "y": 0.3368, "width": 0.07, "height": 0.012},
+        {"text": "Roll No.", "confidence": 0.96, "x": 0.084, "y": 0.3388, "width": 0.055, "height": 0.012},
+    ]
+
+    lines, text_lines = _cluster_segments_to_lines(segments)
+    assert len(text_lines) == 2
+    assert text_lines[0] == "This is to certify that ROHAN VERMA"
+    assert text_lines[1] == "Roll No. 25609137"
+    assert len(lines[0].words) >= 6
+    assert lines[1].words[-1].text == "25609137"
+    assert abs(lines[1].words[-1].bbox.x - 0.160) < 0.005
+
+
+def test_ocr_exif_rotated_image_orientation_normalized():
+    # Create portrait-oriented visual image stored sideways with EXIF Orientation=6 (90 deg CW needed)
+    img = Image.new("RGB", (300, 600), color=(255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((30, 40), "INCOME CERTIFICATE", fill=(0, 0, 0))
+    draw.text((30, 90), "Certificate No: 10/2025", fill=(0, 0, 0))
+    # Rotate counter-clockwise 90 deg and stamp EXIF tag Orientation=6
+    rotated = img.rotate(90, expand=True)
+    exif = Image.Exif()
+    exif[274] = 6
+    buf = io.BytesIO()
+    rotated.save(buf, format="JPEG", exif=exif)
+    exif_bytes = buf.getvalue()
+
+    res_ocr = client.post(
+        "/api/v1/ocr/process",
+        files={"file": ("rotated_cert.jpg", exif_bytes, "image/jpeg")},
+        data={"document_id": "doc_exif_test"}
+    )
+    assert res_ocr.status_code == 200
+    ocr_data = res_ocr.json()
+    assert ocr_data["pages"][0]["width"] == 300
+    assert ocr_data["pages"][0]["height"] == 600
+
+    res_prev = client.post(
+        "/api/v1/ocr/render-preview",
+        files={"file": ("rotated_cert.jpg", exif_bytes, "image/jpeg")},
+        data={"page_number": "1"}
+    )
+    assert res_prev.status_code == 200
+    prev_img = Image.open(io.BytesIO(res_prev.content))
+    assert prev_img.size == (300, 600)
