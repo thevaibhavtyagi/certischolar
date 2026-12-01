@@ -126,6 +126,7 @@ export const authService = {
   async createInvitation(payload: {
     role: string;
     department: string;
+    recipientName?: string;
     email?: string;
     expiresInDays?: number;
     maxUses?: number;
