@@ -10,6 +10,7 @@ import {
   updateProfile,
   changePassword,
   forgotPassword,
+  verifyResetToken,
   resetPassword,
   verifyInvite,
   createInvitation,
@@ -48,10 +49,31 @@ const authSensitiveLimiter = rateLimit({
   },
 });
 
+// Tighter limiter specifically on password-reset abuse vectors in production
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skip: (req) =>
+    env.NODE_ENV !== 'production' ||
+    req.ip === '127.0.0.1' ||
+    req.ip === '::1' ||
+    req.ip === '::ffff:127.0.0.1',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+      message: 'Too many password reset requests. Please try again in 15 minutes.',
+    },
+  },
+});
+
 router.post('/register', authSensitiveLimiter, validateRegister, register);
 router.post('/login', authSensitiveLimiter, validateLogin, login);
-router.post('/forgot-password', authSensitiveLimiter, forgotPassword);
-router.post('/reset-password', authSensitiveLimiter, resetPassword);
+router.post('/forgot-password', passwordResetLimiter, forgotPassword);
+router.post('/verify-reset-token', authSensitiveLimiter, verifyResetToken);
+router.post('/reset-password', passwordResetLimiter, resetPassword);
 router.post('/refresh', validateRefreshToken, refreshToken);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, getProfile);

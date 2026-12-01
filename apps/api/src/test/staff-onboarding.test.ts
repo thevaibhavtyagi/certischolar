@@ -11,6 +11,7 @@ import { RefreshToken } from '../models/refresh-token.model.js';
 import { auditService } from '../services/audit.service.js';
 import { notificationService } from '../services/notification.service.js';
 import { authService } from '../services/auth.service.js';
+import { emailService } from '../services/email.service.js';
 import { staffManagementService } from '../services/staff-management.service.js';
 import { generateInviteCode, generateStrongPassword } from '../utils/password-generator.js';
 
@@ -92,7 +93,7 @@ describe('Phase 1: Staff Onboarding, Provisioning & Security Hardening', () => {
       expect(res.emailDispatch).toEqual({
         attempted: false,
         delivered: false,
-        provider: env.EMAIL_PROVIDER,
+        provider: emailService.getActiveProvider(),
         reason: 'SKIPPED_BY_ADMIN',
       });
       expect(notifSpy).toHaveBeenCalledTimes(1);

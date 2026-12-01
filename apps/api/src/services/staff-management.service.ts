@@ -221,8 +221,9 @@ export class StaffManagementService {
 
     await user.save();
 
-    const onboardingSetupLink = `${env.WEB_URL.replace(/\/$/, '')}/reset-password?token=${rawToken}&onboarding=1`;
-    const signInUrl = `${env.WEB_URL.replace(/\/$/, '')}/login`;
+    const frontendBase = (env.FRONTEND_URL || env.WEB_URL).replace(/\/+$/, '');
+    const onboardingSetupLink = `${frontendBase}/reset-password?token=${rawToken}&onboarding=1`;
+    const signInUrl = `${frontendBase}/login`;
 
     const emailDispatch = input.sendOnboardingEmail
       ? await emailService.sendStaffOnboardingEmail({
@@ -236,7 +237,7 @@ export class StaffManagementService {
       : {
           attempted: false,
           delivered: false,
-          provider: env.EMAIL_PROVIDER,
+          provider: emailService.getActiveProvider(),
           reason: 'SKIPPED_BY_ADMIN',
         };
 
@@ -431,18 +432,19 @@ export class StaffManagementService {
       { isRevoked: true }
     );
 
-    const onboardingSetupLink = `${env.WEB_URL.replace(/\/$/, '')}/reset-password?token=${rawToken}&onboarding=1`;
+    const frontendBase = (env.FRONTEND_URL || env.WEB_URL).replace(/\/+$/, '');
+    const onboardingSetupLink = `${frontendBase}/reset-password?token=${rawToken}&onboarding=1`;
     const emailDispatch = input.sendResetEmail
       ? await emailService.sendPasswordResetEmail({
           recipientEmail: target.email,
           recipientName: `${target.firstName} ${target.lastName}`.trim(),
           resetUrl: onboardingSetupLink,
-          expiresInMinutes: ONBOARDING_SETUP_TTL_HOURS * 60,
+          expiryMinutes: ONBOARDING_SETUP_TTL_HOURS * 60,
         })
       : {
           attempted: false,
           delivered: false,
-          provider: env.EMAIL_PROVIDER,
+          provider: emailService.getActiveProvider(),
           reason: 'SKIPPED_BY_ADMIN',
         };
 

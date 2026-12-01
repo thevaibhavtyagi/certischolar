@@ -172,13 +172,31 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response): 
   });
 });
 
+export const verifyResetToken = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const { token } = req.body || {};
+  if (!token || typeof token !== 'string') {
+    throw AppError.badRequest('Reset token is required.');
+  }
+
+  const result = await authService.verifyResetToken(token);
+
+  res.status(StatusCodes.OK).json({
+    success: true,
+    data: result,
+  });
+});
+
 export const resetPassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const { token, newPassword } = req.body || {};
   if (!token || !newPassword) {
     throw AppError.badRequest('Reset token and new password are required.');
   }
 
-  const result = await authService.resetPassword(token, newPassword);
+  const result = await authService.resetPassword(token, newPassword, {
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+    correlationId: req.correlationId,
+  });
 
   res.status(StatusCodes.OK).json({
     success: true,

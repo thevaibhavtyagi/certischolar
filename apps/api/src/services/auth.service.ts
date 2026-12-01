@@ -399,29 +399,85 @@ export class AuthService {
   }
 
   async forgotPassword(email: string): Promise<{ message: string; resetToken?: string }> {
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
-    if (!user) {
-      return {
-        message: 'If an account exists with that email, a password reset token has been generated.',
-      };
+    const startedAt = Date.now();
+    const genericMessage =
+      'If an account exists with that email address, a password reset link has been sent. Please check your inbox and spam folder.';
+    const RESET_EXPIRY_MINUTES = 15;
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    let devFallbackToken: string | undefined;
+
+    if (user && user.isActive) {
+      const rawToken = crypto.randomBytes(32).toString('base64url');
+      const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+      user.resetPasswordToken = hashedToken;
+      user.resetPasswordExpires = new Date(Date.now() + RESET_EXPIRY_MINUTES * 60 * 1000);
+      await user.save();
+
+      const frontendBase = (env.FRONTEND_URL || env.WEB_URL).replace(/\/+$/, '');
+      const resetUrl = `${frontendBase}/reset-password?token=${encodeURIComponent(rawToken)}`;
+
+      await emailService.sendPasswordResetEmail({
+        recipientEmail: user.email,
+        recipientName: `${user.firstName} ${user.lastName}`.trim(),
+        resetUrl,
+        expiryMinutes: RESET_EXPIRY_MINUTES,
+      });
+
+      // Never expose raw reset tokens in production OR once an email transport is configured
+      if (env.NODE_ENV !== 'production' && !emailService.isConfigured()) {
+        devFallbackToken = rawToken;
+      }
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
-
-    user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-    await user.save();
+    // Subtle timing equalization against email-existence timing probes
+    const elapsed = Date.now() - startedAt;
+    if (elapsed < 75) {
+      await new Promise((resolve) => setTimeout(resolve, 75 - elapsed));
+    }
 
     return {
-      message: 'If an account exists with that email, a password reset token has been generated.',
-      resetToken: rawToken,
+      message: genericMessage,
+      ...(devFallbackToken ? { resetToken: devFallbackToken } : {}),
     };
   }
 
-  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    if (!token || !newPassword || newPassword.length < 8) {
-      throw AppError.badRequest('Valid reset token and new password (minimum 8 characters) are required.');
+  async verifyResetToken(token: string): Promise<{ valid: boolean }> {
+    if (!token || !token.trim()) {
+      return { valid: false };
+    }
+    const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+      isActive: true,
+    })
+      .select('_id')
+      .lean();
+
+    return { valid: Boolean(user) };
+  }
+
+  async resetPassword(
+    token: string,
+    newPassword: string,
+    meta?: { ipAddress?: string; userAgent?: string; correlationId?: string }
+  ): Promise<{ message: string }> {
+    if (!token || !newPassword || newPassword.length < 8 || newPassword.length > 128) {
+      throw AppError.badRequest(
+        'Valid reset token and new password (8 to 128 characters) are required.',
+        'INVALID_PASSWORD_FORMAT'
+      );
+    }
+
+    if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      throw AppError.badRequest(
+        'New password must contain uppercase letters, lowercase letters, and at least one number.',
+        'WEAK_PASSWORD'
+      );
     }
 
     const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
@@ -429,6 +485,7 @@ export class AuthService {
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpires: { $gt: new Date() },
+      isActive: true,
     });
 
     if (!user) {
@@ -443,8 +500,23 @@ export class AuthService {
     user.resetPasswordExpires = undefined;
     await user.save();
 
-    // Revoke all prior refresh tokens for security
+    // Revoke all prior refresh tokens to invalidate every active session
     await RefreshToken.updateMany({ userId: user._id }, { isRevoked: true });
+
+    await auditService.createEntry({
+      action: AuditAction.USER_PASSWORD_CHANGED,
+      actor: user._id,
+      actorRole: user.role,
+      resourceType: 'user',
+      resourceId: String(user._id),
+      metadata: {
+        method: 'reset_token',
+        sessionsInvalidated: true,
+      },
+      ipAddress: meta?.ipAddress,
+      userAgent: meta?.userAgent,
+      correlationId: meta?.correlationId,
+    });
 
     return {
       message: 'Password has been successfully updated. You may now sign in with your new credentials.',
@@ -530,7 +602,8 @@ export class AuthService {
     const maxUses = Math.min(25, Math.max(1, Number(input.maxUses) || 1));
     const normalizedEmail = input.email?.trim().toLowerCase() || undefined;
 
-    const activationUrl = `${env.WEB_URL.replace(/\/$/, '')}/register?invite=${encodeURIComponent(code)}`;
+    const frontendBase = (env.FRONTEND_URL || env.WEB_URL).replace(/\/+$/, '');
+    const activationUrl = `${frontendBase}/register?invite=${encodeURIComponent(code)}`;
     const emailResult = normalizedEmail
       ? await emailService.sendStaffInviteEmail({
           recipientEmail: normalizedEmail,
