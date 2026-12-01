@@ -30,6 +30,16 @@ if (fs.existsSync(rootEnvPath)) {
   }
 }
 
+const normalizeFrontendUrl = (val?: string): string | undefined => {
+  if (!val) return undefined;
+  const trimmed = val.trim().replace(/\/+$/, '');
+  if (!trimmed) return undefined;
+  return trimmed.replace(
+    /^https?:\/\/(certischlor|certischolar)\.vercel\.app$/i,
+    'https://certischolar-lac.vercel.app'
+  );
+};
+
 const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MONGO_URI: z
@@ -42,7 +52,11 @@ const rawEnvSchema = z.object({
   REDIS_URL: z.string().optional(),
   REDIS_TLS: z.coerce.boolean().default(false),
   API_PORT: z.coerce.number().int().positive().default(4000),
-  WEB_URL: z.string().url().default('http://localhost:3000'),
+  WEB_URL: z
+    .string()
+    .url()
+    .default('http://localhost:3000')
+    .transform((v) => normalizeFrontendUrl(v) ?? 'http://localhost:3000'),
   API_URL: z.string().url().default('http://localhost:4000'),
   JWT_ACCESS_SECRET: z.string().min(8).default('certischolar-development-access-secret-key-32chars'),
   JWT_REFRESH_SECRET: z.string().min(8).default('certischolar-development-refresh-secret-key-32chars'),
@@ -77,7 +91,7 @@ const rawEnvSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v && v.length > 0 ? v.replace(/\/+$/, '') : undefined)),
+    .transform((v) => normalizeFrontendUrl(v)),
   BREVO_API_KEY: z
     .string()
     .trim()
