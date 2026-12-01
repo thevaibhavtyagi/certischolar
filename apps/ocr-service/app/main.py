@@ -53,7 +53,8 @@ def health_check():
         "status": "ok",
         "service": "certischolar-ocr-service",
         "version": "1.0.0",
-        "active_provider": settings.OCR_PROVIDER
+        "active_provider": settings.OCR_PROVIDER,
+        "loaded_providers": ocr_service.loaded_providers(),
     }
 
 @app.post(

@@ -210,3 +210,35 @@ def test_ocr_exif_rotated_image_orientation_normalized():
     assert res_prev.status_code == 200
     prev_img = Image.open(io.BytesIO(res_prev.content))
     assert prev_img.size == (300, 600)
+
+
+def test_ocr_multipage_pdf_preserves_all_pages():
+    # Ensures _process_pdf iterates over EVERY page rather than only the final page
+    import pymupdf
+
+    doc = pymupdf.open()
+    p1 = doc.new_page(width=612, height=792)
+    p1.insert_text((72, 100), "SEMESTER I ACADEMIC TRANSCRIPT", fontsize=16)
+    p1.insert_text((72, 140), "Registration No: 12219044", fontsize=12)
+
+    p2 = doc.new_page(width=612, height=792)
+    p2.insert_text((72, 100), "SEMESTER II SUMMARY CGPA 8.95", fontsize=16)
+    p2.insert_text((72, 140), "Equivalent Percentage: 89.50%", fontsize=12)
+
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    res = client.post(
+        "/api/v1/ocr/process",
+        files={"file": ("multipage_transcript.pdf", pdf_bytes, "application/pdf")},
+        data={"document_id": "doc_multi_pdf", "provider": "rapidocr"}
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["provider"] == "rapidocr-pdf"
+    assert data["total_pages"] == 2
+    assert len(data["pages"]) == 2
+    assert "SEMESTER I" in data["pages"][0]["text"]
+    assert "SEMESTER II" in data["pages"][1]["text"]
+    assert "12219044" in data["full_text"]
+    assert "89.50%" in data["full_text"]

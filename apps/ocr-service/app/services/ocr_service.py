@@ -11,27 +11,63 @@ from app.schemas.ocr_schema import OcrProcessResponse
 logger = logging.getLogger("certischolar.ocr.service")
 
 class OcrService:
+    """Lazy-initializing OCR engine router minimizing idle RAM on 512MB hosts."""
+
     def __init__(self):
-        self._rapidocr = RapidOcrProvider()
-        self._tesseract = TesseractProvider()
-        self._cloud = CloudTextractProvider()
-        self._mock = MockOcrProvider()
+        self._rapidocr: Optional[RapidOcrProvider] = None
+        self._tesseract: Optional[TesseractProvider] = None
+        self._cloud: Optional[CloudTextractProvider] = None
+        self._mock: Optional[MockOcrProvider] = None
+
+    def _get_rapidocr(self) -> RapidOcrProvider:
+        if self._rapidocr is None:
+            self._rapidocr = RapidOcrProvider()
+        return self._rapidocr
+
+    def _get_tesseract(self) -> TesseractProvider:
+        if self._tesseract is None:
+            self._tesseract = TesseractProvider()
+        return self._tesseract
+
+    def _get_cloud(self) -> CloudTextractProvider:
+        if self._cloud is None:
+            self._cloud = CloudTextractProvider()
+        return self._cloud
+
+    def _get_mock(self) -> MockOcrProvider:
+        if self._mock is None:
+            self._mock = MockOcrProvider()
+        return self._mock
+
+    def loaded_providers(self):
+        loaded = []
+        if self._rapidocr is not None and self._rapidocr.is_available():
+            loaded.append("rapidocr")
+        if self._tesseract is not None:
+            loaded.append("tesseract")
+        if self._cloud is not None:
+            loaded.append("cloud")
+        if self._mock is not None:
+            loaded.append("mock")
+        return loaded
 
     def get_provider(self, provider_name: Optional[str] = None) -> BaseOcrProvider:
-        name = (provider_name or settings.OCR_PROVIDER).lower()
+        name = (provider_name or settings.OCR_PROVIDER).lower().strip()
         if name in ("mock", "simulated", "mock-ocr"):
-            return self._mock
+            return self._get_mock()
         if name in ("cloud", "aws", "textract", "aws-textract"):
-            return self._cloud
+            return self._get_cloud()
         if name in ("tesseract",):
-            if self._tesseract.is_available():
-                return self._tesseract
+            tess = self._get_tesseract()
+            if tess.is_available():
+                return tess
             logger.warning("Tesseract engine not found on host. Auto-routing to RapidOCR engine.")
-            return self._rapidocr
-        # Default local engine is RapidOCR (highest accuracy, ONNX self-contained, robust)
-        if self._rapidocr.is_available():
-            return self._rapidocr
-        return self._tesseract
+            return self._get_rapidocr()
+        # Default engine: RapidOCR (high-accuracy ONNX, accurate bboxes)
+        rapid = self._get_rapidocr()
+        if rapid.is_available():
+            return rapid
+        return self._get_tesseract()
 
     def process(
         self,

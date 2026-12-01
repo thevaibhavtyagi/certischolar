@@ -261,13 +261,14 @@ class RapidOcrProvider(BaseOcrProvider):
     def __init__(self):
         try:
             self._engine = RapidOCR(
+                use_cls=False,
                 intra_op_num_threads=1,
                 inter_op_num_threads=1,
                 max_side_len=1600,
                 rec_batch_num=2,
             )
             self._initialized = True
-            logger.info("RapidOCR ONNX engine initialized successfully (low-memory single-thread mode)")
+            logger.info("RapidOCR ONNX engine initialized successfully (single-thread low-memory mode)")
         except Exception as e:
             logger.error(f"Failed to initialize RapidOCR engine: {e}")
             self._engine = None
@@ -424,76 +425,78 @@ class RapidOcrProvider(BaseOcrProvider):
                 page_w = int(page.rect.width) if page.rect.width > 0 else 612
                 page_h = int(page.rect.height) if page.rect.height > 0 else 792
 
-            direct_text = page.get_text() or ""
-            words_raw = page.get_text("words")
+                direct_text = page.get_text() or ""
+                words_raw = page.get_text("words")
 
-            if _is_embedded_pdf_text_reliable(page, words_raw, direct_text):
-                segments: List[Dict[str, Any]] = []
-                pw = max(1, page_w)
-                ph = max(1, page_h)
-                for w_item in words_raw:
-                    wx0, wy0, wx1, wy1, wstr, _, _, _ = w_item
-                    w_clean = str(wstr).strip()
-                    if not w_clean:
-                        continue
-                    all_confidences.append(1.0)
-                    segments.append({
-                        "text": w_clean,
-                        "confidence": 1.0,
-                        "x": max(0.0, min(1.0, wx0 / pw)),
-                        "y": max(0.0, min(1.0, wy0 / ph)),
-                        "width": max(0.001, min(1.0, (wx1 - wx0) / pw)),
-                        "height": max(0.001, min(1.0, (wy1 - wy0) / ph)),
-                    })
+                if _is_embedded_pdf_text_reliable(page, words_raw, direct_text):
+                    segments: List[Dict[str, Any]] = []
+                    pw = max(1, page_w)
+                    ph = max(1, page_h)
+                    for w_item in words_raw:
+                        wx0, wy0, wx1, wy1, wstr, _, _, _ = w_item
+                        w_clean = str(wstr).strip()
+                        if not w_clean:
+                            continue
+                        all_confidences.append(1.0)
+                        segments.append({
+                            "text": w_clean,
+                            "confidence": 1.0,
+                            "x": max(0.0, min(1.0, wx0 / pw)),
+                            "y": max(0.0, min(1.0, wy0 / ph)),
+                            "width": max(0.001, min(1.0, (wx1 - wx0) / pw)),
+                            "height": max(0.001, min(1.0, (wy1 - wy0) / ph)),
+                        })
 
-                page_lines, page_text_lines = _cluster_segments_to_lines(segments)
-                page_full_text = "\n".join(page_text_lines)
-                full_text_list.append(page_full_text)
-                pages.append(
-                    OcrPage(
-                        page_number=page_num,
-                        width=page_w,
-                        height=page_h,
-                        text=page_full_text,
-                        lines=page_lines
+                    page_lines, page_text_lines = _cluster_segments_to_lines(segments)
+                    page_full_text = "\n".join(page_text_lines)
+                    full_text_list.append(page_full_text)
+                    pages.append(
+                        OcrPage(
+                            page_number=page_num,
+                            width=page_w,
+                            height=page_h,
+                            text=page_full_text,
+                            lines=page_lines
+                        )
                     )
-                )
 
-            else:
-                logger.info(f"Page {page_num} routed to RapidOCR raster inference (150 DPI).")
-                pix = page.get_pixmap(dpi=150)
-                img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
-
-                if pix.n == 4:
-                    img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGBA2BGR)
-                elif pix.n == 3:
-                    img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGB2BGR)
                 else:
-                    img_arr = img_arr.copy()
+                    logger.info(f"Page {page_num} routed to RapidOCR raster inference (150 DPI).")
+                    pix = page.get_pixmap(dpi=150)
+                    img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
 
-                del pix
-                img_arr = self._cap_image_dimensions(img_arr)
-                rh, rw = img_arr.shape[:2]
-                try:
-                    result, _ = self._engine(img_arr)
-                finally:
-                    del img_arr
-                    gc.collect()
-                segments, page_confs = self._rapidocr_boxes_to_segments(result, rw, rh)
-                all_confidences.extend(page_confs)
+                    if pix.n == 4:
+                        img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGBA2BGR)
+                    elif pix.n == 3:
+                        img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGB2BGR)
+                    else:
+                        img_arr = img_arr.copy()
 
-                scanned_lines, scanned_text_parts = _cluster_segments_to_lines(segments)
-                page_full_text = "\n".join(scanned_text_parts)
-                full_text_list.append(page_full_text)
-                pages.append(
-                    OcrPage(
-                        page_number=page_num,
-                        width=page_w,
-                        height=page_h,
-                        text=page_full_text,
-                        lines=scanned_lines
+                    del pix
+                    img_arr = self._cap_image_dimensions(img_arr)
+                    rh, rw = img_arr.shape[:2]
+                    result = None
+                    try:
+                        result, _ = self._engine(img_arr)
+                    finally:
+                        del img_arr
+                        gc.collect()
+                    segments, page_confs = self._rapidocr_boxes_to_segments(result, rw, rh)
+                    del result
+                    all_confidences.extend(page_confs)
+
+                    scanned_lines, scanned_text_parts = _cluster_segments_to_lines(segments)
+                    page_full_text = "\n".join(scanned_text_parts)
+                    full_text_list.append(page_full_text)
+                    pages.append(
+                        OcrPage(
+                            page_number=page_num,
+                            width=page_w,
+                            height=page_h,
+                            text=page_full_text,
+                            lines=scanned_lines
+                        )
                     )
-                )
 
         finally:
             doc.close()

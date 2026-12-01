@@ -1,15 +1,21 @@
+import gc
 import io
 import time
-import math
 import logging
-from typing import Optional, List
-from PIL import Image
+from typing import Optional, List, Dict, Any
+import numpy as np
+import cv2
+from PIL import Image, ImageOps
 import pytesseract
 from pytesseract import Output
-import pypdf
+import pymupdf
 
 from app.config import settings
 from app.providers.base_provider import BaseOcrProvider
+from app.providers.rapidocr_provider import (
+    _cluster_segments_to_lines,
+    _is_embedded_pdf_text_reliable,
+)
 from app.services.image_preprocessor import ImagePreprocessor
 from app.schemas.ocr_schema import (
     BoundingBox,
@@ -65,99 +71,120 @@ class TesseractProvider(BaseOcrProvider):
         response.execution_time_ms = elapsed_ms
         return response
 
-    def _process_pdf(self, pdf_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
-        reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
-        total_pages = len(reader.pages)
-        pages: List[OcrPage] = []
-        full_text_list: List[str] = []
-        all_confidences: List[float] = []
-
-        for idx, page in enumerate(reader.pages, start=1):
-            page_text = page.extract_text() or ""
-            # Default PDF point dimensions (letter = 612x792)
-            try:
-                width = int(page.mediabox.width)
-                height = int(page.mediabox.height)
-            except Exception:
-                width, height = 612, 792
-
-            lines: List[OcrLine] = []
-            raw_lines = page_text.splitlines()
-
-            # If the PDF contains text lines, generate spatial tokens
-            if raw_lines and any(line.strip() for line in raw_lines):
-                line_count = len(raw_lines)
-                for l_idx, raw_line in enumerate(raw_lines):
-                    line_str = raw_line.strip()
-                    if not line_str:
-                        continue
-
-                    # Normalized vertical approximation for extracted lines
-                    y_norm = max(0.0, min(1.0, l_idx / max(1, line_count)))
-                    line_h = max(0.01, min(0.1, 1.0 / max(1, line_count)))
-
-                    words: List[OcrWordToken] = []
-                    raw_words = line_str.split()
-                    w_count = len(raw_words)
-
-                    for w_idx, raw_word in enumerate(raw_words):
-                        x_norm = max(0.0, min(1.0, w_idx / max(1, w_count)))
-                        word_w = max(0.02, min(0.5, 0.8 / max(1, w_count)))
-
-                        words.append(
-                            OcrWordToken(
-                                text=raw_word,
-                                confidence=1.0,  # Native digital PDF text has 1.0 confidence
-                                bbox=BoundingBox(
-                                    x=round(x_norm, 4),
-                                    y=round(y_norm, 4),
-                                    width=round(word_w, 4),
-                                    height=round(line_h, 4)
-                                )
-                            )
-                        )
-                        all_confidences.append(1.0)
-
-                    lines.append(
-                        OcrLine(
-                            text=line_str,
-                            confidence=1.0,
-                            bbox=BoundingBox(
-                                x=0.05,
-                                y=round(y_norm, 4),
-                                width=0.90,
-                                height=round(line_h, 4)
-                            ),
-                            words=words
-                        )
-                    )
-            else:
-                # Scanned PDF page: attempt image extraction if images are embedded
-                scanned_text = ""
-                try:
-                    for img_obj in page.images:
-                        img_res = self._process_image(img_obj.data, document_id)
-                        if img_res.full_text:
-                            scanned_text += img_res.full_text + "\n"
-                            lines.extend(img_res.pages[0].lines if img_res.pages else [])
-                            if img_res.average_confidence:
-                                all_confidences.append(img_res.average_confidence)
-                except Exception as e:
-                    logger.warning(f"Failed scanning embedded images in page {idx}: {e}")
-
-                if scanned_text:
-                    page_text = scanned_text
-
-            full_text_list.append(page_text)
-            pages.append(
-                OcrPage(
-                    page_number=idx,
-                    width=width,
-                    height=height,
-                    text=page_text,
-                    lines=lines
-                )
+    def _ocr_bgr_array(self, img_bgr: np.ndarray, page_w: int, page_h: int) -> tuple[List[OcrLine], str, List[float]]:
+        """Lightweight grayscale Tesseract OCR returning real pixel-normalized word boxes."""
+        h, w = img_bgr.shape[:2]
+        longest = max(h, w)
+        if longest > 1600:
+            scale = 1600 / float(longest)
+            img_bgr = cv2.resize(
+                img_bgr,
+                (max(1, int(round(w * scale))), max(1, int(round(h * scale)))),
+                interpolation=cv2.INTER_AREA,
             )
+            h, w = img_bgr.shape[:2]
+
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if len(img_bgr.shape) == 3 else img_bgr
+        pil_img = Image.fromarray(gray)
+        data = pytesseract.image_to_data(pil_img, output_type=Output.DICT)
+        pil_img.close()
+
+        segments: List[Dict[str, Any]] = []
+        confs: List[float] = []
+        n_boxes = len(data["text"])
+        for i in range(n_boxes):
+            text = str(data["text"][i]).strip()
+            conf = float(data["conf"][i])
+            if not text or conf < 0:
+                continue
+            conf_norm = round(max(0.0, min(1.0, conf / 100.0)), 4)
+            confs.append(conf_norm)
+            segments.append({
+                "text": text,
+                "confidence": conf_norm,
+                "x": max(0.0, min(1.0, float(data["left"][i]) / max(1, w))),
+                "y": max(0.0, min(1.0, float(data["top"][i]) / max(1, h))),
+                "width": max(0.001, min(1.0, float(data["width"][i]) / max(1, w))),
+                "height": max(0.001, min(1.0, float(data["height"][i]) / max(1, h))),
+            })
+
+        lines, text_parts = _cluster_segments_to_lines(segments)
+        return lines, "\n".join(text_parts), confs
+
+    def _process_pdf(self, pdf_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
+        """
+        Extracts accurate word-level spatial boxes via PyMuPDF for native digital PDFs,
+        and real rasterized OCR coordinates for scanned/unreliable-layer PDFs.
+        """
+        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+        try:
+            total_pages = len(doc)
+            pages: List[OcrPage] = []
+            full_text_list: List[str] = []
+            all_confidences: List[float] = []
+
+            for p_idx in range(total_pages):
+                idx = p_idx + 1
+                page = doc[p_idx]
+                width = int(page.rect.width) if page.rect.width > 0 else 612
+                height = int(page.rect.height) if page.rect.height > 0 else 792
+
+                direct_text = page.get_text() or ""
+                words_raw = page.get_text("words")
+
+                if _is_embedded_pdf_text_reliable(page, words_raw, direct_text):
+                    pw = max(1, width)
+                    ph = max(1, height)
+                    segments: List[Dict[str, Any]] = []
+                    for w_item in words_raw:
+                        wx0, wy0, wx1, wy1, wstr, _, _, _ = w_item
+                        w_clean = str(wstr).strip()
+                        if not w_clean:
+                            continue
+                        all_confidences.append(1.0)
+                        segments.append({
+                            "text": w_clean,
+                            "confidence": 1.0,
+                            "x": max(0.0, min(1.0, wx0 / pw)),
+                            "y": max(0.0, min(1.0, wy0 / ph)),
+                            "width": max(0.001, min(1.0, (wx1 - wx0) / pw)),
+                            "height": max(0.001, min(1.0, (wy1 - wy0) / ph)),
+                        })
+                    lines, text_parts = _cluster_segments_to_lines(segments)
+                    page_text = "\n".join(text_parts)
+                else:
+                    pix = page.get_pixmap(dpi=150)
+                    img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
+                    if pix.n == 4:
+                        img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGBA2BGR)
+                    elif pix.n == 3:
+                        img_arr = cv2.cvtColor(img_arr, cv2.COLOR_RGB2BGR)
+                    else:
+                        img_arr = img_arr.copy()
+                    del pix
+                    try:
+                        lines, page_text, page_confs = self._ocr_bgr_array(img_arr, width, height)
+                        all_confidences.extend(page_confs)
+                    except Exception as e:
+                        logger.warning(f"Failed Tesseract raster OCR on page {idx}: {e}")
+                        lines, page_text = [], ""
+                    finally:
+                        del img_arr
+                        gc.collect()
+
+                full_text_list.append(page_text)
+                pages.append(
+                    OcrPage(
+                        page_number=idx,
+                        width=width,
+                        height=height,
+                        text=page_text,
+                        lines=lines,
+                    )
+                )
+        finally:
+            doc.close()
+            gc.collect()
 
         full_text = "\n\n".join(full_text_list)
         avg_conf = (
@@ -169,7 +196,7 @@ class TesseractProvider(BaseOcrProvider):
         return OcrProcessResponse(
             success=True,
             document_id=document_id,
-            provider="tesseract-pdf",
+            provider="tesseract-pdf-spatial",
             execution_time_ms=0,
             total_pages=total_pages,
             full_text=full_text,
@@ -179,77 +206,29 @@ class TesseractProvider(BaseOcrProvider):
         )
 
     def _process_image(self, image_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
-        preprocessed_img, telemetry = ImagePreprocessor.preprocess(image_bytes)
-        pil_img = Image.fromarray(preprocessed_img)
-        w, h = pil_img.size
+        try:
+            with Image.open(io.BytesIO(image_bytes)) as raw_pil:
+                exif_img = ImageOps.exif_transpose(raw_pil).convert("RGB")
+                img_bgr = cv2.cvtColor(np.array(exif_img), cv2.COLOR_RGB2BGR)
+                exif_img.close()
+        except Exception:
+            nparr = np.frombuffer(image_bytes, np.uint8)
+            img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            del nparr
 
-        lines: List[OcrLine] = []
-        full_text_parts: List[str] = []
-        confidences: List[float] = []
-        engine_used = "tesseract-image"
+        if img_bgr is None:
+            raise ValueError("Unable to decode image payload for OCR processing")
+
+        h, w = img_bgr.shape[:2]
+        telemetry = {"original_width": w, "original_height": h}
 
         try:
-            # Attempt real Tesseract image_to_data
-            data = pytesseract.image_to_data(pil_img, output_type=Output.DICT)
-            
-            # Group words by (block_num, par_num, line_num)
-            line_groups = {}
-            n_boxes = len(data["text"])
-
-            for i in range(n_boxes):
-                text = data["text"][i].strip()
-                conf = float(data["conf"][i])
-
-                if not text or conf < 0:
-                    continue
-
-                conf_norm = round(max(0.0, min(1.0, conf / 100.0)), 4)
-                confidences.append(conf_norm)
-
-                key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
-                if key not in line_groups:
-                    line_groups[key] = []
-
-                bx = round(float(data["left"][i]) / max(1, w), 4)
-                by = round(float(data["top"][i]) / max(1, h), 4)
-                bw = round(float(data["width"][i]) / max(1, w), 4)
-                bh = round(float(data["height"][i]) / max(1, h), 4)
-
-                line_groups[key].append(
-                    OcrWordToken(
-                        text=text,
-                        confidence=conf_norm,
-                        bbox=BoundingBox(x=bx, y=by, width=bw, height=bh)
-                    )
-                )
-
-            for key, words in line_groups.items():
-                if not words:
-                    continue
-                line_text = " ".join(token.text for token in words)
-                full_text_parts.append(line_text)
-
-                min_x = min(tok.bbox.x for tok in words)
-                min_y = min(tok.bbox.y for tok in words)
-                max_x = max(tok.bbox.x + tok.bbox.width for tok in words)
-                max_y = max(tok.bbox.y + tok.bbox.height for tok in words)
-                line_conf = round(sum(tok.confidence or 1.0 for tok in words) / len(words), 4)
-
-                lines.append(
-                    OcrLine(
-                        text=line_text,
-                        confidence=line_conf,
-                        bbox=BoundingBox(
-                            x=round(min_x, 4),
-                            y=round(min_y, 4),
-                            width=round(max(0.01, max_x - min_x), 4),
-                            height=round(max(0.01, max_y - min_y), 4)
-                        ),
-                        words=words
-                    )
-                )
-
+            lines, full_text, confidences = self._ocr_bgr_array(img_bgr, w, h)
+            del img_bgr
+            gc.collect()
         except Exception as e:
+            del img_bgr
+            gc.collect()
             logger.warning(f"Tesseract OCR execution failed ({e}). Falling back to RapidOCR engine.")
             try:
                 from app.providers.rapidocr_provider import RapidOcrProvider
@@ -269,7 +248,6 @@ class TesseractProvider(BaseOcrProvider):
                 f"Tesseract OCR engine is unavailable or failed to process image: {str(e)}"
             )
 
-        full_text = "\n".join(full_text_parts)
         avg_conf = (
             round(sum(confidences) / len(confidences), 4)
             if confidences
@@ -287,7 +265,7 @@ class TesseractProvider(BaseOcrProvider):
         return OcrProcessResponse(
             success=True,
             document_id=document_id,
-            provider=engine_used,
+            provider="tesseract-image",
             execution_time_ms=0,
             total_pages=1,
             full_text=full_text,
