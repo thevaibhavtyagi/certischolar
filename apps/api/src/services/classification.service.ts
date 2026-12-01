@@ -14,7 +14,7 @@ import { DocumentModel } from '../models/document.model.js';
 import { ClassificationResultModel, type IClassificationResult } from '../models/classification-result.model.js';
 import { OcrResultModel } from '../models/ocr-result.model.js';
 import { AuditEntryModel } from '../models/audit-entry.model.js';
-import { getProfileForCategory } from './classification/extraction-profiles.registry.js';
+import { getProfileForCategory } from '@certischolar/shared/pipeline';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 import { getRedisClient } from '../config/redis.js';

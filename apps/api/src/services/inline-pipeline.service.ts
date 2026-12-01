@@ -19,10 +19,10 @@ import {
   ExtractionResultModel,
   type IExtractionResult,
 } from '../models/extraction-result.model.js';
+import { AcademicCalculationModel } from '../models/academic-calculation.model.js';
 import { storageService } from './storage.service.js';
 import { auditService } from './audit.service.js';
-import { documentClassifierService } from './classification/document-classifier.service.js';
-import { fieldExtractorService } from './extraction/field-extractor.service.js';
+import { documentClassifierService, fieldExtractorService } from '@certischolar/shared/pipeline';
 
 const inFlightDocuments = new Set<string>();
 
@@ -476,6 +476,7 @@ export class InlinePipelineService {
 
       document.extractionResultId = extractionResult._id;
       document.extractionReviewReason = extractionOutcome.reviewReason;
+      document.academicCalculationId = undefined;
       document.status = finalStatus;
       document.processingHistory.push({
         status: finalStatus,
@@ -488,6 +489,9 @@ export class InlinePipelineService {
         },
       });
       await document.save();
+
+      // Clear any stale M6 calculation so next view recomputes with latest M2/M4 output
+      await AcademicCalculationModel.deleteMany({ documentId: document._id }).catch(() => {});
 
       await auditService
         .createEntry({
