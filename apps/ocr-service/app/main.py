@@ -138,9 +138,21 @@ async def render_document_preview(
             logger.error(f"PDF rendering failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Failed to render PDF page: {e}")
     else:
-        # Pass-through image with cross-origin headers
+        # Normalize EXIF orientation so raster preview coordinates match OCR pixel coordinates 1:1
         headers["X-Total-Pages"] = "1"
         headers["X-Current-Page"] = "1"
+        try:
+            import io
+            from PIL import Image, ImageOps
+            pil_img = Image.open(io.BytesIO(file_bytes))
+            exif_orientation = pil_img.getexif().get(274, 1)
+            if exif_orientation != 1:
+                transposed = ImageOps.exif_transpose(pil_img).convert("RGB")
+                out_buf = io.BytesIO()
+                transposed.save(out_buf, format="PNG")
+                return Response(content=out_buf.getvalue(), media_type="image/png", headers=headers)
+        except Exception:
+            pass
         return Response(content=file_bytes, media_type=mime or "image/jpeg", headers=headers)
 
 if __name__ == "__main__":

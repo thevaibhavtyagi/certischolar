@@ -1,11 +1,10 @@
 import io
 import time
-import math
 import logging
 from typing import Optional, List, Dict, Any, Tuple
 import numpy as np
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps
 import pymupdf
 from rapidocr_onnxruntime import RapidOCR
 
@@ -20,6 +19,232 @@ from app.schemas.ocr_schema import (
 )
 
 logger = logging.getLogger("certischolar.ocr.rapidocr")
+
+
+def _cluster_segments_to_lines(
+    segments: List[Dict[str, Any]],
+    col_gap_threshold: float = 0.08,
+) -> Tuple[List[OcrLine], List[str]]:
+    """
+    Reconstructs natural reading-order visual lines from raw normalized OCR/PDF boxes.
+    Clusters horizontally aligned boxes by Y-center overlap (preventing 1-2px vertical
+    jitter from scrambling word order), sorts left-to-right within each row, splits across
+    wide multi-column gaps, and preserves exact word-level BoundingBoxes.
+    """
+    if not segments:
+        return [], []
+
+    # Sort primarily by vertical center so visual rows assemble cleanly
+    ordered = sorted(segments, key=lambda s: (s["y"] + s["height"] * 0.5, s["x"]))
+
+    rows: List[List[Dict[str, Any]]] = []
+    current_row: List[Dict[str, Any]] = []
+    row_yc = 0.0
+    row_h = 0.015
+
+    for seg in ordered:
+        seg_yc = seg["y"] + seg["height"] * 0.5
+        seg_h = seg["height"]
+        # Tall vertical stamp/watermark fragments should not bridge unrelated text rows
+        is_tall_noise = seg_h > 0.10 and len(seg["text"]) <= 4
+
+        if not current_row:
+            current_row = [seg]
+            row_yc = seg_yc
+            row_h = min(0.04, max(0.008, seg_h))
+            continue
+
+        tol = min(0.020, max(0.008, 0.55 * min(row_h, seg_h if not is_tall_noise else row_h)))
+        y_overlap = max(
+            0.0,
+            min(current_row[-1]["y"] + current_row[-1]["height"], seg["y"] + seg_h)
+            - max(current_row[-1]["y"], seg["y"]),
+        )
+        min_h = max(0.001, min(current_row[-1]["height"], seg_h))
+
+        if (not is_tall_noise and abs(seg_yc - row_yc) <= tol) or (
+            not is_tall_noise and (y_overlap / min_h) >= 0.45 and abs(seg_yc - row_yc) <= 0.025
+        ):
+            current_row.append(seg)
+            # Recompute running median/mean center cleanly ignoring outliers
+            normal_heights = [s["height"] for s in current_row if s["height"] <= 0.06]
+            if normal_heights:
+                row_h = sum(normal_heights) / len(normal_heights)
+                row_yc = sum(
+                    s["y"] + s["height"] * 0.5 for s in current_row if s["height"] <= 0.06
+                ) / len(normal_heights)
+        else:
+            rows.append(current_row)
+            current_row = [seg]
+            row_yc = seg_yc
+            row_h = min(0.04, max(0.008, seg_h))
+
+    if current_row:
+        rows.append(current_row)
+
+    ocr_lines: List[OcrLine] = []
+    text_lines: List[str] = []
+
+    for row in rows:
+        # Sort row segments strictly left-to-right
+        row_sorted = sorted(row, key=lambda s: s["x"])
+
+        # Partition row into coherent column spans so far-apart columns don't bleed together
+        groups: List[List[Dict[str, Any]]] = []
+        current_group: List[Dict[str, Any]] = [row_sorted[0]]
+        for seg in row_sorted[1:]:
+            prev = current_group[-1]
+            prev_right = prev["x"] + prev["width"]
+            gap = seg["x"] - prev_right
+            if gap <= col_gap_threshold:
+                current_group.append(seg)
+            else:
+                groups.append(current_group)
+                current_group = [seg]
+        groups.append(current_group)
+
+        for grp in groups:
+            grp_texts = [g["text"].strip() for g in grp if g["text"].strip()]
+            if not grp_texts:
+                continue
+
+            combined_text = " ".join(grp_texts)
+            text_lines.append(combined_text)
+
+            x_min = max(0.0, min(g["x"] for g in grp))
+            y_min = max(0.0, min(g["y"] for g in grp))
+            x_max = min(1.0, max(g["x"] + g["width"] for g in grp))
+            y_max = min(1.0, max(g["y"] + g["height"] for g in grp))
+
+            line_bbox = BoundingBox(
+                x=round(x_min, 4),
+                y=round(y_min, 4),
+                width=round(max(0.001, x_max - x_min), 4),
+                height=round(max(0.001, y_max - y_min), 4),
+            )
+
+            word_tokens: List[OcrWordToken] = []
+            confs: List[float] = []
+            for g in grp:
+                g_conf = float(g.get("confidence", 1.0))
+                confs.append(g_conf)
+                raw_words = g["text"].split()
+                if len(raw_words) <= 1:
+                    word_tokens.append(
+                        OcrWordToken(
+                            text=g["text"].strip(),
+                            confidence=round(g_conf, 4),
+                            bbox=BoundingBox(
+                                x=round(g["x"], 4),
+                                y=round(g["y"], 4),
+                                width=round(max(0.001, g["width"]), 4),
+                                height=round(max(0.001, g["height"]), 4),
+                            ),
+                        )
+                    )
+                else:
+                    total_chars = max(1, sum(len(w) for w in raw_words))
+                    curr_x = g["x"]
+                    for w_str in raw_words:
+                        w_share = len(w_str) / total_chars
+                        w_w = round(max(0.003, g["width"] * w_share), 4)
+                        word_tokens.append(
+                            OcrWordToken(
+                                text=w_str,
+                                confidence=round(g_conf, 4),
+                                bbox=BoundingBox(
+                                    x=round(min(1.0, curr_x), 4),
+                                    y=round(g["y"], 4),
+                                    width=round(min(1.0 - min(1.0, curr_x), w_w), 4),
+                                    height=round(max(0.001, g["height"]), 4),
+                                ),
+                            )
+                        )
+                        curr_x += g["width"] * w_share
+
+            avg_line_conf = round(sum(confs) / max(1, len(confs)), 4)
+            ocr_lines.append(
+                OcrLine(
+                    text=combined_text,
+                    confidence=avg_line_conf,
+                    bbox=line_bbox,
+                    words=word_tokens,
+                )
+            )
+
+    return ocr_lines, text_lines
+
+
+def _is_embedded_pdf_text_reliable(page: pymupdf.Page, words_raw: List[Any], direct_text: str) -> bool:
+    """
+    Detects broken/scanner-injected OCR text layers (e.g. legacy KrutiDev Devanagari mojibake
+    or glued sans-space tokens) overlaying full-page raster scans, while preserving native
+    digital PDFs at 1.0 confidence.
+    """
+    if not words_raw or len(words_raw) < 5 or not direct_text.strip():
+        return False
+
+    images = page.get_images(full=False)
+    if not images:
+        return True
+
+    # Measure max image coverage on page
+    page_area = max(1.0, float(page.rect.width * page.rect.height))
+    max_img_ratio = 0.0
+    try:
+        for img_info in images:
+            for rect in page.get_image_rects(img_info[0]):
+                ratio = (rect.width * rect.height) / page_area
+                if ratio > max_img_ratio:
+                    max_img_ratio = ratio
+    except Exception:
+        max_img_ratio = 0.0
+
+    # Digital PDFs with small embedded logos/stamps (< 55% coverage) are reliable
+    if max_img_ratio < 0.55:
+        return True
+
+    # Scanned-page PDF with embedded text layer: inspect for mojibake or glued uppercase artifacts
+    tokens = [str(w[4]).strip() for w in words_raw if str(w[4]).strip()]
+    if not tokens:
+        return False
+
+    garble_count = 0
+    glued_alpha_count = 0
+    for tok in tokens:
+        # Mojibake symbols inside alphabetic tokens (e.g. 'tfArTE', 'êâufrs', 'Treftfr=gRrE')
+        has_latin_ext = any(0x00C0 <= ord(c) <= 0x024F for c in tok)
+        has_weird_mix = any(c in "=|~^" for c in tok) and any(c.isalpha() for c in tok)
+        if has_latin_ext or has_weird_mix:
+            garble_count += 1
+        # Scanner OCR spans lacking word spaces (e.g. 'BOARDOF', 'VAIBHAVTYAGI', 'STATEMENTCUM')
+        alpha_only = "".join(c for c in tok if c.isalpha())
+        if len(alpha_only) >= 12 and alpha_only.isupper() and alpha_only not in {
+            "EXAMINATION",
+            "CERTIFICATE",
+            "MATHEMATICS",
+            "INFORMATION",
+            "SCHOLASTICALLY",
+            "RECOGNITION",
+            "QUALIFICATION",
+            "ACHIEVEMENTS",
+            "SCHOLARSHIPS",
+            "ENGINEERING",
+            "TECHNOLOGY",
+            "DISTRIBUTION",
+            "PROVISIONAL",
+        }:
+            glued_alpha_count += 1
+
+    if garble_count >= 2 or glued_alpha_count >= 2:
+        logger.info(
+            f"Detected unreliable scanner text layer over full-page image "
+            f"(img_ratio={max_img_ratio:.2f}, garble={garble_count}, glued={glued_alpha_count}). "
+            f"Switching to RapidOCR visual inference."
+        )
+        return False
+
+    return True
 
 class RapidOcrProvider(BaseOcrProvider):
     """
@@ -66,88 +291,59 @@ class RapidOcrProvider(BaseOcrProvider):
         response.execution_time_ms = elapsed_ms
         return response
 
+    def _rapidocr_boxes_to_segments(
+        self, result: Optional[List[Any]], width: int, height: int
+    ) -> Tuple[List[Dict[str, Any]], List[float]]:
+        """Converts raw RapidOCR quad detections into normalized [0..1] box segments."""
+        segments: List[Dict[str, Any]] = []
+        confs: List[float] = []
+        if not result:
+            return segments, confs
+
+        w = max(1, width)
+        h = max(1, height)
+        for item in result:
+            box_pts, text_raw, score = item
+            text_clean = str(text_raw).strip()
+            if not text_clean:
+                continue
+
+            conf_norm = round(max(0.0, min(1.0, float(score))), 4)
+            confs.append(conf_norm)
+
+            x_min = max(0.0, min(p[0] for p in box_pts))
+            x_max = min(float(w), max(p[0] for p in box_pts))
+            y_min = max(0.0, min(p[1] for p in box_pts))
+            y_max = min(float(h), max(p[1] for p in box_pts))
+
+            segments.append({
+                "text": text_clean,
+                "confidence": conf_norm,
+                "x": max(0.0, min(1.0, x_min / w)),
+                "y": max(0.0, min(1.0, y_min / h)),
+                "width": max(0.001, min(1.0, (x_max - x_min) / w)),
+                "height": max(0.001, min(1.0, (y_max - y_min) / h)),
+            })
+
+        return segments, confs
+
     def _process_image(self, image_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
-        """Processes raw image bytes using RapidOCR ONNX model."""
-        # 1. Decode image into OpenCV BGR numpy array
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        if img is None:
-            # Fallback using PIL
-            pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        """Processes raw image bytes with EXIF orientation normalization using RapidOCR ONNX."""
+        try:
+            pil_img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
             img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+        except Exception:
+            nparr = np.frombuffer(image_bytes, np.uint8)
+            img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+        if img is None:
+            raise ValueError("Unable to decode image payload for OCR processing")
 
         h, w = img.shape[:2]
 
-        # 2. Run RapidOCR inference
-        result, elapse_list = self._engine(img)
-
-        lines: List[OcrLine] = []
-        full_text_parts: List[str] = []
-        confidences: List[float] = []
-
-        if result:
-            # Sort detected boxes top-to-bottom, then left-to-right
-            # Box structure: [ [ [x0, y0], [x1, y1], [x2, y2], [x3, y3] ], text, score ]
-            sorted_boxes = sorted(result, key=lambda item: (min(p[1] for p in item[0]), min(p[0] for p in item[0])))
-
-            for item in sorted_boxes:
-                box_pts, text_raw, score = item
-                text_clean = str(text_raw).strip()
-                if not text_clean:
-                    continue
-
-                conf_norm = round(max(0.0, min(1.0, float(score))), 4)
-                confidences.append(conf_norm)
-                full_text_parts.append(text_clean)
-
-                x_min = max(0.0, min(p[0] for p in box_pts))
-                x_max = min(float(w), max(p[0] for p in box_pts))
-                y_min = max(0.0, min(p[1] for p in box_pts))
-                y_max = min(float(h), max(p[1] for p in box_pts))
-
-                norm_x = round(max(0.0, min(1.0, x_min / max(1, w))), 4)
-                norm_y = round(max(0.0, min(1.0, y_min / max(1, h))), 4)
-                norm_w = round(max(0.001, min(1.0, (x_max - x_min) / max(1, w))), 4)
-                norm_h = round(max(0.001, min(1.0, (y_max - y_min) / max(1, h))), 4)
-
-                line_bbox = BoundingBox(x=norm_x, y=norm_y, width=norm_w, height=norm_h)
-
-                # Segment words inside line for spatial word token queries
-                words_list = text_clean.split()
-                line_words: List[OcrWordToken] = []
-
-                if len(words_list) <= 1:
-                    line_words.append(
-                        OcrWordToken(text=text_clean, confidence=conf_norm, bbox=line_bbox)
-                    )
-                else:
-                    total_chars = max(1, sum(len(w) for w in words_list))
-                    curr_x = norm_x
-                    for word_idx, w_str in enumerate(words_list):
-                        w_share = len(w_str) / total_chars
-                        w_width = round(max(0.005, norm_w * w_share), 4)
-                        line_words.append(
-                            OcrWordToken(
-                                text=w_str,
-                                confidence=conf_norm,
-                                bbox=BoundingBox(
-                                    x=round(curr_x, 4),
-                                    y=norm_y,
-                                    width=w_width,
-                                    height=norm_h,
-                                )
-                            )
-                        )
-                        curr_x += w_width
-
-                lines.append(
-                    OcrLine(
-                        text=text_clean,
-                        confidence=conf_norm,
-                        bbox=line_bbox,
-                        words=line_words
-                    )
-                )
+        result, _elapse_list = self._engine(img)
+        segments, confidences = self._rapidocr_boxes_to_segments(result, w, h)
+        lines, full_text_parts = _cluster_segments_to_lines(segments)
 
         full_text = "\n".join(full_text_parts)
         avg_conf = (
@@ -184,8 +380,10 @@ class RapidOcrProvider(BaseOcrProvider):
     def _process_pdf(self, pdf_bytes: bytes, document_id: Optional[str]) -> OcrProcessResponse:
         """
         Processes PDF documents:
-        1. Checks for native digital text stream with high-fidelity word coordinates.
-        2. If scanned or lacking text, rasterizes pages to high-resolution pixmaps and runs RapidOCR.
+        1. Validates native digital text quality; uses PyMuPDF word boxes with baseline clustering
+           when genuine digital text is present.
+        2. Falls back to high-DPI rasterization + RapidOCR visual inference for scanned PDFs or
+           scans with broken embedded OCR layers.
         """
         doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
         total_pages = len(doc)
@@ -200,77 +398,28 @@ class RapidOcrProvider(BaseOcrProvider):
             page_h = int(page.rect.height) if page.rect.height > 0 else 792
 
             direct_text = page.get_text() or ""
-            words_raw = page.get_text("words")  # List of (x0, y0, x1, y1, word, block_no, line_no, word_no)
+            words_raw = page.get_text("words")
 
-            # Check if page has sufficient native digital text
-            if words_raw and len(words_raw) >= 5 and direct_text.strip():
-                # Group words into lines using (block_no, line_no)
-                line_dict: Dict[Tuple[int, int], List[Any]] = {}
+            if _is_embedded_pdf_text_reliable(page, words_raw, direct_text):
+                segments: List[Dict[str, Any]] = []
+                pw = max(1, page_w)
+                ph = max(1, page_h)
                 for w_item in words_raw:
-                    x0, y0, x1, y1, w_str, b_no, l_no, _ = w_item
-                    key = (b_no, l_no)
-                    if key not in line_dict:
-                        line_dict[key] = []
-                    line_dict[key].append(w_item)
-
-                page_lines: List[OcrLine] = []
-                page_text_lines: List[str] = []
-
-                # Sort lines top-to-bottom
-                sorted_keys = sorted(
-                    line_dict.keys(),
-                    key=lambda k: min(item[1] for item in line_dict[k])
-                )
-
-                for key in sorted_keys:
-                    raw_line_words = sorted(line_dict[key], key=lambda item: item[0])
-                    line_str = " ".join(item[4] for item in raw_line_words).strip()
-                    if not line_str:
+                    wx0, wy0, wx1, wy1, wstr, _, _, _ = w_item
+                    w_clean = str(wstr).strip()
+                    if not w_clean:
                         continue
+                    all_confidences.append(1.0)
+                    segments.append({
+                        "text": w_clean,
+                        "confidence": 1.0,
+                        "x": max(0.0, min(1.0, wx0 / pw)),
+                        "y": max(0.0, min(1.0, wy0 / ph)),
+                        "width": max(0.001, min(1.0, (wx1 - wx0) / pw)),
+                        "height": max(0.001, min(1.0, (wy1 - wy0) / ph)),
+                    })
 
-                    page_text_lines.append(line_str)
-
-                    min_x = min(item[0] for item in raw_line_words)
-                    max_x = max(item[2] for item in raw_line_words)
-                    min_y = min(item[1] for item in raw_line_words)
-                    max_y = max(item[3] for item in raw_line_words)
-
-                    norm_lx = round(max(0.0, min(1.0, min_x / max(1, page_w))), 4)
-                    norm_ly = round(max(0.0, min(1.0, min_y / max(1, page_h))), 4)
-                    norm_lw = round(max(0.001, min(1.0, (max_x - min_x) / max(1, page_w))), 4)
-                    norm_lh = round(max(0.001, min(1.0, (max_y - min_y) / max(1, page_h))), 4)
-
-                    word_tokens: List[OcrWordToken] = []
-                    for item in raw_line_words:
-                        wx0, wy0, wx1, wy1, wstr, _, _, _ = item
-                        word_tokens.append(
-                            OcrWordToken(
-                                text=wstr,
-                                confidence=1.0,
-                                bbox=BoundingBox(
-                                    x=round(max(0.0, min(1.0, wx0 / max(1, page_w))), 4),
-                                    y=round(max(0.0, min(1.0, wy0 / max(1, page_h))), 4),
-                                    width=round(max(0.001, min(1.0, (wx1 - wx0) / max(1, page_w))), 4),
-                                    height=round(max(0.001, min(1.0, (wy1 - wy0) / max(1, page_h))), 4),
-                                )
-                            )
-                        )
-                        all_confidences.append(1.0)
-
-                    page_lines.append(
-                        OcrLine(
-                            text=line_str,
-                            confidence=1.0,
-                            bbox=BoundingBox(
-                                x=norm_lx,
-                                y=norm_ly,
-                                width=norm_lw,
-                                height=norm_lh
-                            ),
-                            words=word_tokens
-                        )
-                    )
-
+                page_lines, page_text_lines = _cluster_segments_to_lines(segments)
                 page_full_text = "\n".join(page_text_lines)
                 full_text_list.append(page_full_text)
                 pages.append(
@@ -284,9 +433,8 @@ class RapidOcrProvider(BaseOcrProvider):
                 )
 
             else:
-                # Scanned or image-based PDF page: rasterize to high-DPI image and run RapidOCR
-                logger.info(f"Page {page_num} lacks text layer. Rasterizing for RapidOCR inference.")
-                pix = page.get_pixmap(dpi=200)
+                logger.info(f"Page {page_num} routed to high-DPI RapidOCR raster inference.")
+                pix = page.get_pixmap(dpi=220)
                 img_arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape((pix.height, pix.width, pix.n))
 
                 if pix.n == 4:
@@ -296,74 +444,10 @@ class RapidOcrProvider(BaseOcrProvider):
 
                 rw, rh = pix.width, pix.height
                 result, _ = self._engine(img_arr)
+                segments, page_confs = self._rapidocr_boxes_to_segments(result, rw, rh)
+                all_confidences.extend(page_confs)
 
-                scanned_lines: List[OcrLine] = []
-                scanned_text_parts: List[str] = []
-
-                if result:
-                    sorted_boxes = sorted(
-                        result,
-                        key=lambda item: (min(p[1] for p in item[0]), min(p[0] for p in item[0]))
-                    )
-
-                    for item in sorted_boxes:
-                        box_pts, text_raw, score = item
-                        text_clean = str(text_raw).strip()
-                        if not text_clean:
-                            continue
-
-                        conf_norm = round(max(0.0, min(1.0, float(score))), 4)
-                        all_confidences.append(conf_norm)
-                        scanned_text_parts.append(text_clean)
-
-                        x_min = max(0.0, min(p[0] for p in box_pts))
-                        x_max = min(float(rw), max(p[0] for p in box_pts))
-                        y_min = max(0.0, min(p[1] for p in box_pts))
-                        y_max = min(float(rh), max(p[1] for p in box_pts))
-
-                        norm_x = round(max(0.0, min(1.0, x_min / max(1, rw))), 4)
-                        norm_y = round(max(0.0, min(1.0, y_min / max(1, rh))), 4)
-                        norm_w = round(max(0.001, min(1.0, (x_max - x_min) / max(1, rw))), 4)
-                        norm_h = round(max(0.001, min(1.0, (y_max - y_min) / max(1, rh))), 4)
-
-                        line_bbox = BoundingBox(x=norm_x, y=norm_y, width=norm_w, height=norm_h)
-
-                        words_list = text_clean.split()
-                        line_words: List[OcrWordToken] = []
-
-                        if len(words_list) <= 1:
-                            line_words.append(
-                                OcrWordToken(text=text_clean, confidence=conf_norm, bbox=line_bbox)
-                            )
-                        else:
-                            total_chars = max(1, sum(len(w) for w in words_list))
-                            curr_x = norm_x
-                            for word_idx, w_str in enumerate(words_list):
-                                w_share = len(w_str) / total_chars
-                                w_width = round(max(0.005, norm_w * w_share), 4)
-                                line_words.append(
-                                    OcrWordToken(
-                                        text=w_str,
-                                        confidence=conf_norm,
-                                        bbox=BoundingBox(
-                                            x=round(curr_x, 4),
-                                            y=norm_y,
-                                            width=w_width,
-                                            height=norm_h,
-                                        )
-                                    )
-                                )
-                                curr_x += w_width
-
-                        scanned_lines.append(
-                            OcrLine(
-                                text=text_clean,
-                                confidence=conf_norm,
-                                bbox=line_bbox,
-                                words=line_words
-                            )
-                        )
-
+                scanned_lines, scanned_text_parts = _cluster_segments_to_lines(segments)
                 page_full_text = "\n".join(scanned_text_parts)
                 full_text_list.append(page_full_text)
                 pages.append(
