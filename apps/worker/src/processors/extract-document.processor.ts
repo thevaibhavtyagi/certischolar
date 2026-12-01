@@ -13,7 +13,7 @@ import { OcrResultModel, type IOcrResult } from '../models/ocr-result.model.js';
 import { ClassificationResultModel, type IClassificationResult } from '../models/classification-result.model.js';
 import { ExtractionResultModel, type IExtractionResult } from '../models/extraction-result.model.js';
 import { AuditEntryModel } from '../models/audit-entry.model.js';
-import { fieldExtractorService } from '../services/extraction/field-extractor.service.js';
+import { fieldExtractorService } from '@certischolar/shared/pipeline';
 import {
   READY_FOR_REVIEW_QUEUE,
   type ExtractDocumentJobData,

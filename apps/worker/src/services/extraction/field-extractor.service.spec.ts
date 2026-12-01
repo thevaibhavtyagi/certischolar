@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DocumentCategory, ExtractionReviewReason } from '@certischolar/shared';
-import { fieldExtractorService } from './field-extractor.service.js';
+import { fieldExtractorService } from '@certischolar/shared/pipeline';
 
 describe('Module M4: FieldExtractorService', () => {
   it('should cleanly extract marksheet fields and verify consistent percentage', () => {
@@ -361,5 +361,301 @@ describe('Module M4: FieldExtractorService', () => {
     const divField = outcome.fields.find((f) => f.fieldName === 'division_or_grade');
     expect(divField?.bbox).toBeDefined();
     expect(divField?.bbox?.y).toBeCloseTo(0.8, 2);
+  });
+
+  it('should accurately extract jittered CBSE Class 12 marksheet fields, distinguish Roll No from Regn No, and aggregate 6 academic subjects', () => {
+    const pages = [
+      {
+        page_number: 1,
+        width: 800,
+        height: 1120,
+        text: '',
+        lines: [
+          {
+            text: 'Regn. No.',
+            confidence: 0.96,
+            bbox: { x: 0.72, y: 0.08, width: 0.06, height: 0.015 },
+            words: [{ text: 'Regn. No.', confidence: 0.96, bbox: { x: 0.72, y: 0.08, width: 0.06, height: 0.015 } }],
+          },
+          {
+            text: 'U224/99001/0012',
+            confidence: 0.99,
+            bbox: { x: 0.79, y: 0.08, width: 0.12, height: 0.015 },
+            words: [{ text: 'U224/99001/0012', confidence: 0.99, bbox: { x: 0.79, y: 0.08, width: 0.12, height: 0.015 } }],
+          },
+          {
+            text: 'CENTRAL BOARD OF SECONDARY EDUCATION',
+            confidence: 0.99,
+            bbox: { x: 0.22, y: 0.16, width: 0.56, height: 0.025 },
+            words: [
+              { text: 'CENTRAL BOARD OF SECONDARY EDUCATION', confidence: 0.99, bbox: { x: 0.22, y: 0.16, width: 0.56, height: 0.025 } },
+            ],
+          },
+          {
+            text: 'SENIOR SCHOOL CERTIFICATE EXAMINATION, 2024',
+            confidence: 0.98,
+            bbox: { x: 0.28, y: 0.22, width: 0.44, height: 0.02 },
+            words: [
+              { text: 'SENIOR', confidence: 0.98, bbox: { x: 0.28, y: 0.22, width: 0.08, height: 0.02 } },
+              { text: '2024', confidence: 0.98, bbox: { x: 0.66, y: 0.22, width: 0.06, height: 0.02 } },
+            ],
+          },
+          // Jittered split row: "This is to" / "certify" / "that" / "ROHAN VERMA"
+          {
+            text: 'This is to',
+            confidence: 0.95,
+            bbox: { x: 0.1, y: 0.28, width: 0.08, height: 0.015 },
+            words: [{ text: 'This is to', confidence: 0.95, bbox: { x: 0.1, y: 0.28, width: 0.08, height: 0.015 } }],
+          },
+          {
+            text: 'ROHAN VERMA',
+            confidence: 0.99,
+            bbox: { x: 0.3, y: 0.284, width: 0.14, height: 0.015 },
+            words: [{ text: 'ROHAN VERMA', confidence: 0.99, bbox: { x: 0.3, y: 0.284, width: 0.14, height: 0.015 } }],
+          },
+          {
+            text: 'certify that',
+            confidence: 0.94,
+            bbox: { x: 0.185, y: 0.288, width: 0.09, height: 0.015 },
+            words: [{ text: 'certify that', confidence: 0.94, bbox: { x: 0.185, y: 0.288, width: 0.09, height: 0.015 } }],
+          },
+          // Split Roll + No. + 25601122
+          {
+            text: 'Roll No.',
+            confidence: 0.97,
+            bbox: { x: 0.1, y: 0.315, width: 0.07, height: 0.015 },
+            words: [
+              { text: 'Roll', confidence: 0.97, bbox: { x: 0.1, y: 0.315, width: 0.03, height: 0.015 } },
+              { text: 'No.', confidence: 0.97, bbox: { x: 0.135, y: 0.315, width: 0.035, height: 0.015 } },
+            ],
+          },
+          {
+            text: '25601122',
+            confidence: 0.99,
+            bbox: { x: 0.22, y: 0.317, width: 0.08, height: 0.015 },
+            words: [{ text: '25601122', confidence: 0.99, bbox: { x: 0.22, y: 0.317, width: 0.08, height: 0.015 } }],
+          },
+          {
+            text: "Mother's Name SUDHA VERMA",
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.34, width: 0.28, height: 0.015 },
+            words: [{ text: "Mother's Name SUDHA VERMA", confidence: 0.98, bbox: { x: 0.1, y: 0.34, width: 0.28, height: 0.015 } }],
+          },
+          {
+            text: "Father's / Guardian's Name VIKRAM VERMA",
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.365, width: 0.35, height: 0.015 },
+            words: [{ text: "Father's / Guardian's Name VIKRAM VERMA", confidence: 0.98, bbox: { x: 0.1, y: 0.365, width: 0.35, height: 0.015 } }],
+          },
+          // Table Header with TOTAL column around x=0.58
+          {
+            text: 'SUB CODE SUBJECT THEORY IA TOTAL TOTAL(IN WORDS) GRADE',
+            confidence: 0.97,
+            bbox: { x: 0.1, y: 0.45, width: 0.8, height: 0.02 },
+            words: [
+              { text: 'THEORY', confidence: 0.97, bbox: { x: 0.42, y: 0.45, width: 0.06, height: 0.02 } },
+              { text: 'TOTAL', confidence: 0.97, bbox: { x: 0.57, y: 0.45, width: 0.05, height: 0.02 } },
+              { text: 'GRADE', confidence: 0.97, bbox: { x: 0.84, y: 0.45, width: 0.05, height: 0.02 } },
+            ],
+          },
+          // 6 scored academic subjects -> 93 + 88 + 55 + 53 + 56 + 97 = 442 / 600 = 73.67%
+          ...[
+            ['301 ENGLISH CORE', '073', '020', '093', 'NINETY THREE', 'A1', 0.49],
+            ['302 HINDI CORE', '068', '020', '088', 'EIGHTY EIGHT', 'A1', 0.515],
+            ['041 MATHEMATICS', '035', '020', '055', 'FIFTY FIVE', 'C2', 0.54],
+            ['042 PHYSICS', '023', '030', '053', 'FIFTY THREE', 'D1', 0.565],
+            ['043 CHEMISTRY', '026', '030', '056', 'FIFTY SIX', 'D1', 0.59],
+            ['048 PHYSICAL EDUCATION', '067', '030', '097', 'NINETY SEVEN', 'A1', 0.615],
+          ].map(([name, th, ia, tot, wordsTxt, gr, y]) => ({
+            text: `${name} ${th} ${ia} ${tot} ${wordsTxt} ${gr}`,
+            confidence: 0.98,
+            bbox: { x: 0.1, y: y as number, width: 0.8, height: 0.015 },
+            words: [
+              { text: String(name).split(' ')[0]!, confidence: 0.98, bbox: { x: 0.1, y: y as number, width: 0.04, height: 0.015 } },
+              { text: String(name).split(' ').slice(1).join(' '), confidence: 0.98, bbox: { x: 0.16, y: y as number, width: 0.2, height: 0.015 } },
+              { text: String(th), confidence: 0.98, bbox: { x: 0.43, y: y as number, width: 0.04, height: 0.015 } },
+              { text: String(ia), confidence: 0.98, bbox: { x: 0.5, y: y as number, width: 0.04, height: 0.015 } },
+              { text: String(tot), confidence: 0.98, bbox: { x: 0.58, y: y as number, width: 0.04, height: 0.015 } },
+              { text: String(gr), confidence: 0.98, bbox: { x: 0.85, y: y as number, width: 0.03, height: 0.015 } },
+            ],
+          })),
+          // 3 co-scholastic subjects that must be excluded
+          {
+            text: '500 WORK EXPERIENCE A1',
+            confidence: 0.97,
+            bbox: { x: 0.1, y: 0.64, width: 0.78, height: 0.015 },
+            words: [{ text: '500 WORK EXPERIENCE A1', confidence: 0.97, bbox: { x: 0.1, y: 0.64, width: 0.78, height: 0.015 } }],
+          },
+          {
+            text: 'Result PASS',
+            confidence: 0.99,
+            bbox: { x: 0.42, y: 0.72, width: 0.15, height: 0.018 },
+            words: [{ text: 'PASS', confidence: 0.99, bbox: { x: 0.51, y: 0.72, width: 0.05, height: 0.018 } }],
+          },
+        ],
+      },
+    ];
+
+    const outcome = fieldExtractorService.extract({
+      fullText: 'This is to certify that ROHAN VERMA Roll No. 25601122',
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+      pages,
+    });
+
+    expect(outcome.missingRequiredCount).toBe(0);
+    const getVal = (k: string) => outcome.fields.find((f) => f.fieldName === k);
+
+    expect(getVal('candidate_name')?.value).toBe('ROHAN VERMA');
+    expect(getVal('candidate_name')?.bbox?.y).toBeCloseTo(0.284, 2);
+    expect(getVal('roll_number')?.value).toBe('25601122');
+    expect(getVal('examination_year')?.value).toBe(2024);
+    expect(getVal('total_marks_obtained')?.value).toBe(442);
+    expect(getVal('maximum_marks')?.value).toBe(600);
+    expect(getVal('percentage')?.value).toBe(73.67);
+    // Must highlight subject table region (y >= 0.49), NOT the TOTAL header at y=0.45
+    expect(getVal('total_marks_obtained')?.bbox?.y).toBeGreaterThanOrEqual(0.48);
+  });
+
+  it('should extract Gujarat digital income certificate with split delimiters, TalaticumMantri, and clean validity period', () => {
+    const pages = [
+      {
+        page_number: 1,
+        width: 800,
+        height: 1120,
+        text: '',
+        lines: [
+          {
+            text: 'Certificate No.::',
+            confidence: 0.96,
+            bbox: { x: 0.45, y: 0.16, width: 0.13, height: 0.016 },
+            words: [{ text: 'Certificate No.::', confidence: 0.96, bbox: { x: 0.45, y: 0.16, width: 0.13, height: 0.016 } }],
+          },
+          {
+            text: '10/2025',
+            confidence: 0.99,
+            bbox: { x: 0.62, y: 0.162, width: 0.08, height: 0.016 },
+            words: [{ text: '10/2025', confidence: 0.99, bbox: { x: 0.62, y: 0.162, width: 0.08, height: 0.016 } }],
+          },
+          {
+            text: 'Date ::',
+            confidence: 0.95,
+            bbox: { x: 0.45, y: 0.22, width: 0.07, height: 0.016 },
+            words: [{ text: 'Date ::', confidence: 0.95, bbox: { x: 0.45, y: 0.22, width: 0.07, height: 0.016 } }],
+          },
+          {
+            text: '16/04/2025',
+            confidence: 0.99,
+            bbox: { x: 0.61, y: 0.222, width: 0.1, height: 0.016 },
+            words: [{ text: '16/04/2025', confidence: 0.99, bbox: { x: 0.61, y: 0.222, width: 0.1, height: 0.016 } }],
+          },
+          {
+            text: 'Government of Gujarat',
+            confidence: 0.99,
+            bbox: { x: 0.3, y: 0.26, width: 0.38, height: 0.025 },
+            words: [{ text: 'Government of Gujarat', confidence: 0.99, bbox: { x: 0.3, y: 0.26, width: 0.38, height: 0.025 } }],
+          },
+          {
+            text: 'This is certify that Mr. KARAN NARANBHAI SOLANKI',
+            confidence: 0.98,
+            bbox: { x: 0.18, y: 0.33, width: 0.56, height: 0.018 },
+            words: [{ text: 'KARAN NARANBHAI SOLANKI', confidence: 0.98, bbox: { x: 0.42, y: 0.33, width: 0.32, height: 0.018 } }],
+          },
+          {
+            text: 'Son of',
+            confidence: 0.97,
+            bbox: { x: 0.12, y: 0.355, width: 0.06, height: 0.016 },
+            words: [{ text: 'Son of', confidence: 0.97, bbox: { x: 0.12, y: 0.355, width: 0.06, height: 0.016 } }],
+          },
+          {
+            text: 'NARANBHAI SOLANKI',
+            confidence: 0.98,
+            bbox: { x: 0.2, y: 0.355, width: 0.22, height: 0.016 },
+            words: [{ text: 'NARANBHAI SOLANKI', confidence: 0.98, bbox: { x: 0.2, y: 0.355, width: 0.22, height: 0.016 } }],
+          },
+          {
+            text: 'and his/her family annual income from all resources for last financial year is Rs.92000/-',
+            confidence: 0.97,
+            bbox: { x: 0.12, y: 0.42, width: 0.75, height: 0.018 },
+            words: [{ text: 'Rs.92000/-', confidence: 0.97, bbox: { x: 0.72, y: 0.42, width: 0.12, height: 0.018 } }],
+          },
+          {
+            text: 'Rs. In words ( Ninety two Thousand Only )',
+            confidence: 0.97,
+            bbox: { x: 0.12, y: 0.45, width: 0.45, height: 0.018 },
+            words: [{ text: 'Ninety two Thousand Only', confidence: 0.97, bbox: { x: 0.24, y: 0.45, width: 0.25, height: 0.018 } }],
+          },
+          {
+            text: '(1) This Certificate is validforthreeyearsincludingthecurrentfinancialyear.',
+            confidence: 0.96,
+            bbox: { x: 0.12, y: 0.67, width: 0.66, height: 0.018 },
+            words: [{ text: 'validforthreeyearsincludingthecurrentfinancialyear', confidence: 0.96, bbox: { x: 0.32, y: 0.67, width: 0.44, height: 0.018 } }],
+          },
+          {
+            text: 'TalaticumMantri',
+            confidence: 0.96,
+            bbox: { x: 0.6, y: 0.79, width: 0.18, height: 0.02 },
+            words: [{ text: 'TalaticumMantri', confidence: 0.96, bbox: { x: 0.6, y: 0.79, width: 0.18, height: 0.02 } }],
+          },
+        ],
+      },
+    ];
+
+    const outcome = fieldExtractorService.extract({
+      fullText: pages[0]!.lines.map((l) => l.text).join('\n'),
+      category: DocumentCategory.INCOME_CERTIFICATE,
+      pages,
+    });
+
+    expect(outcome.missingRequiredCount).toBe(0);
+    const getVal = (k: string) => outcome.fields.find((f) => f.fieldName === k)?.value;
+
+    expect(getVal('beneficiary_name')).toContain('KARAN NARANBHAI SOLANKI');
+    expect(getVal('father_or_guardian_name')).toBe('NARANBHAI SOLANKI');
+    expect(getVal('annual_income')).toBe(92000);
+    expect(getVal('certificate_number')).toBe('10/2025');
+    expect(getVal('issue_date')).toBe('2025-04-16');
+    expect(getVal('issuing_authority')).toBe('Talati cum Mantri');
+    expect(getVal('validity_period')).toBe('Valid for three years');
+  });
+
+  it('should extract multi-page University semester transcripts and bilingual Aadhaar Identity docs accurately', () => {
+    const uniText = `
+      NATIONAL INSTITUTE OF TECHNOLOGY
+      BACHELOR OF TECHNOLOGY - SEMESTER VI TRANSCRIPT
+      Student Name: KABIR DESHMUKH
+      Registration No: 12219044
+      Examination: MAY 2025
+      CGPA: 8.74
+      Equivalent Percentage: 87.40%
+      Result: PASSED WITH DISTINCTION
+    `;
+    const uniOutcome = fieldExtractorService.extract({
+      fullText: uniText,
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+    });
+    expect(uniOutcome.missingRequiredCount).toBe(0);
+    expect(uniOutcome.fields.find((f) => f.fieldName === 'candidate_name')?.value).toBe('KABIR DESHMUKH');
+    expect(uniOutcome.fields.find((f) => f.fieldName === 'roll_number')?.value).toBe('12219044');
+    expect(uniOutcome.fields.find((f) => f.fieldName === 'percentage')?.value).toBe(87.4);
+    expect(uniOutcome.fields.find((f) => f.fieldName === 'examination_year')?.value).toBe(2025);
+
+    const aadhaarText = `
+      GOVERNMENT OF INDIA
+      Unique Identification Authority of India
+      MEERA KULKARNI
+      DOB: 14/09/2003
+      Gender: FEMALE
+      VID: 9123 4567 8901 2345
+      4821 9034 7712
+    `;
+    const idOutcome = fieldExtractorService.extract({
+      fullText: aadhaarText,
+      category: DocumentCategory.IDENTITY_DOCUMENT,
+    });
+    expect(idOutcome.missingRequiredCount).toBe(0);
+    expect(idOutcome.fields.find((f) => f.fieldName === 'full_name')?.value).toBe('MEERA KULKARNI');
+    expect(idOutcome.fields.find((f) => f.fieldName === 'date_of_birth')?.value).toBe('2003-09-14');
+    expect(idOutcome.fields.find((f) => f.fieldName === 'identity_number')?.value).toBe('4821 9034 7712');
+    expect(idOutcome.fields.find((f) => f.fieldName === 'gender')?.value).toBe('FEMALE');
   });
 });

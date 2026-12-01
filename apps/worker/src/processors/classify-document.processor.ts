@@ -15,7 +15,7 @@ import {
   type IClassificationResult,
 } from '../models/classification-result.model.js';
 import { AuditEntryModel } from '../models/audit-entry.model.js';
-import { documentClassifierService } from '../services/classification/document-classifier.service.js';
+import { documentClassifierService } from '@certischolar/shared/pipeline';
 import {
   READY_FOR_EXTRACTION_QUEUE,
   type ClassifyDocumentJobData,

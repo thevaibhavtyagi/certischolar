@@ -4,9 +4,7 @@ import {
   DocumentType,
   ClassificationReviewReason,
 } from '@certischolar/shared';
-import {
-  documentClassifierService,
-} from './document-classifier.service.js';
+import { documentClassifierService } from '@certischolar/shared/pipeline';
 
 describe('DocumentClassifierService', () => {
   it('should classify standard CBSE Class X marksheet with high confidence', () => {
@@ -145,5 +143,60 @@ describe('DocumentClassifierService', () => {
       outcome.reviewReason === ClassificationReviewReason.LOW_CONFIDENCE ||
       outcome.reviewReason === ClassificationReviewReason.UNKNOWN_DOCUMENT
     ).toBe(true);
+  });
+
+  it('should classify spaceless CBSE Class XII PDF text and Gujarat Income Certificates accurately', () => {
+    const cbseSpaceless = `
+      CENTRALBOARDOFSECONDARYEDUCATION
+      MARKSOFSTATEMENTCUMCERTIFICATE
+      SENIORSCHOOLEXAMINATION 2024
+      Roll No. 25601122
+      Regn. No. U224/99001/0012
+      This is to certify that ROHAN VERMA
+      301 ENGLISH CORE 073 020 093 NINETY THREE A1
+    `;
+    const cbseRes = documentClassifierService.classify({
+      fullText: cbseSpaceless,
+      declaredType: DocumentType.MARKSHEET,
+    });
+    expect(cbseRes.detectedCategory).toBe(DocumentCategory.ACADEMIC_MARKSHEET);
+    expect(cbseRes.mismatchDetected).toBe(false);
+
+    const gujaratIncome = `
+      Certificate No.:: 10/2025
+      Gram Panchayat Devliya
+      Date :: 16/04/2025
+      Government of Gujarat
+      Income Certificate
+      This is certify that Mr. KARAN NARANBHAI SOLANKI
+      Total annual Income Rs. 92000
+      TalaticumMantri
+      Digital Gujarat
+    `;
+    const incomeRes = documentClassifierService.classify({
+      fullText: gujaratIncome,
+      declaredType: DocumentType.INCOME_CERTIFICATE,
+    });
+    expect(incomeRes.detectedCategory).toBe(DocumentCategory.INCOME_CERTIFICATE);
+    expect(incomeRes.mismatchDetected).toBe(false);
+  });
+
+  it('should classify University semester transcripts and State Board grade cards as ACADEMIC_MARKSHEET', () => {
+    const uniTranscript = `
+      LOVELY PROFESSIONAL UNIVERSITY
+      PROVISIONAL ACADEMIC TRANSCRIPT
+      PROGRAMME: BACHELOR OF TECHNOLOGY (COMPUTER SCIENCE & ENGINEERING)
+      Registration No: 12219044 Student Name: KABIR DESHMUKH
+      Course Code Course Title Credits Grade
+      INT219 Front End Web 3 A+
+      CSE322 Formal Languages 4 O
+      TGPA: 8.65 CGPA: 8.52 Semester: IV
+    `;
+    const res = documentClassifierService.classify({
+      fullText: uniTranscript,
+      declaredType: DocumentType.MARKSHEET,
+    });
+    expect(res.detectedCategory).toBe(DocumentCategory.ACADEMIC_MARKSHEET);
+    expect(res.requiresReview).toBe(false);
   });
 });

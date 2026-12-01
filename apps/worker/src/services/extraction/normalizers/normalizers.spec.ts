@@ -5,7 +5,7 @@ import {
   normalizeCurrency,
   normalizePercentage,
   normalizeText,
-} from './index.js';
+} from '@certischolar/shared/pipeline';
 
 describe('Module M4: Field Normalizers', () => {
   describe('Date Normalizer', () => {
