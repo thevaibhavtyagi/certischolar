@@ -295,7 +295,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
     };
 
     const primaryRollLabels = [
-      /\broll\s*no\.?|\broll\s*number|\brollno\b|\broi[!l1]\s*no\.?|\br[o0i!|l]{2,4}\.?\s*no\.?|अनुक्रमांक/i,
+      /\broll\s*no\.?|\broll\s*number|\brollno\b|\broi[!l1]\s*no\.?|\brail\s*no\.?|\br[o0i!|la]{2,4}\.?\s*no\.?|अनुक्रमांक/i,
       /\bseat\s*(?:no\.?|number)|\bhall\s*ticket\s*(?:no\.?|number)|\bht\s*no\.?|\busn\b|\bprn\b/i,
     ];
     const secondaryRegLabels = [
@@ -315,7 +315,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
 
     // Phase 1 text match
     const primaryMatch = searchText.match(
-      /(?:roll\s*no\.?|roll\s*number|rollno\.?|roi[!l1]\s*no\.?|seat\s*no\.?|hall\s*ticket\s*no\.?|\busn\b|\bprn\b|अनुक्रमांक)\s*[：:\.\-]?\s*([A-Za-z0-9\-\/]{5,18})/i
+      /(?:roll\s*no\.?|roll\s*number|rollno\.?|roi[!l1]\s*no\.?|rail\s*no\.?|seat\s*no\.?|hall\s*ticket\s*no\.?|\busn\b|\bprn\b|अनुक्रमांक)\s*[：:\.\-]?\s*([A-Za-z0-9\-\/]{5,18})/i
     );
     if (primaryMatch?.[1]) {
       const val = parseRollToken(primaryMatch[1]);
@@ -325,7 +325,7 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // Line-adjacent primary roll fallback
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]!;
-      if (/(?:roll\s*(?:no\.?|num)|roi[!l1]\s*no|अनुक्रमांक|seat\s*no)/i.test(line)) {
+      if (/(?:roll\s*(?:no\.?|num)|roi[!l1]\s*no|rail\s*no|अनुक्रमांक|seat\s*no)/i.test(line)) {
         if (i + 1 < lines.length) {
           const next = parseRollToken(lines[i + 1]!);
           if (next) return { value: next, evidence: lines[i + 1] };

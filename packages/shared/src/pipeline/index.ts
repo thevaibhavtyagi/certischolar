@@ -5,3 +5,4 @@ export * from './extraction/spatial-helper.js';
 export * from './extraction/spatial-matcher.js';
 export * from './extraction/extractors/index.js';
 export * from './extraction/field-extractor.service.js';
+export * from './ocr/remote-ocr.client.js';
