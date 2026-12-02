@@ -14,6 +14,7 @@ import {
 import { useAudit } from '../../hooks/use-audit';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { toast } from 'sonner';
 
 export function AuditTrailExplorer() {
   const {
@@ -58,36 +59,52 @@ export function AuditTrailExplorer() {
   });
 
   // Action Chip Styling per Blueprint Page 81:
-  // correction -> Indigo
-  // award -> Seal
-  // failure -> Crimson
-  // routine -> Slate
+  // Always display the real normalized audit action rather than collapsing unknown actions.
   const getActionChip = (action: string) => {
-    const act = (action || '').toUpperCase();
-    if (act.includes('CORRECT') || act.includes('EDIT')) {
-      return (
-        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-          FIELD_CORRECTED
-        </span>
-      );
+    const raw = (action || 'system.event').trim();
+    const normalizedLabel = raw.replace(/\./g, '_').toUpperCase();
+    const act = normalizedLabel;
+
+    let chipStyle = 'bg-slate-100 text-slate-700 border-slate-200';
+    if (act.includes('CORRECT') || act.includes('EDIT') || act.includes('OVERRIDE')) {
+      chipStyle = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    } else if (
+      act.includes('AWARD') ||
+      act.includes('APPROV') ||
+      act.includes('VERIF') ||
+      act.includes('PASSED')
+    ) {
+      chipStyle = 'bg-seal-50 text-seal-700 border-seal-200';
+    } else if (
+      act.includes('FAIL') ||
+      act.includes('REJECT') ||
+      act.includes('INFECTED') ||
+      act.includes('DENIED')
+    ) {
+      chipStyle = 'bg-crimson-50 text-crimson-700 border-crimson-200';
+    } else if (
+      act.includes('UPLOAD') ||
+      act.includes('CREATED') ||
+      act.includes('SUBMITTED') ||
+      act.includes('RESUBMIT') ||
+      act.includes('PROVISIONED')
+    ) {
+      chipStyle = 'bg-amber-50 text-amber-800 border-amber-200';
+    } else if (
+      act.includes('LOGIN') ||
+      act.includes('LOGOUT') ||
+      act.includes('REGISTER') ||
+      act.includes('PASSWORD')
+    ) {
+      chipStyle = 'bg-sky-50 text-sky-700 border-sky-200';
     }
-    if (act.includes('AWARD')) {
-      return (
-        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-seal-50 text-seal-700 border border-seal-200">
-          AWARD_DECISION
-        </span>
-      );
-    }
-    if (act.includes('FAIL') || act.includes('REJECT') || act.includes('QUARANTINE')) {
-      return (
-        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-crimson-50 text-crimson-700 border border-crimson-200">
-          {act.includes('LOGIN') ? 'LOGIN_FAILED' : 'REJECTED'}
-        </span>
-      );
-    }
+
     return (
-      <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-        DOCUMENT_VIEWED
+      <span
+        title={raw}
+        className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${chipStyle}`}
+      >
+        {normalizedLabel}
       </span>
     );
   };
@@ -121,7 +138,12 @@ export function AuditTrailExplorer() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleExport('csv')}
+            onClick={async () => {
+              const ok = await handleExport('csv');
+              if (ok) {
+                toast.success('Audit trail exported to CSV.');
+              }
+            }}
             disabled={isExporting}
             className="h-8 px-3 text-xs border-slate-300 text-slate-800 hover:bg-slate-50 gap-1.5 shadow-2xs font-medium"
           >
@@ -156,9 +178,13 @@ export function AuditTrailExplorer() {
           >
             <option value="">All</option>
             <option value="correct">Corrections</option>
-            <option value="award">Awards</option>
-            <option value="view">Views</option>
-            <option value="fail">Failures</option>
+            <option value="review">Document Reviews</option>
+            <option value="award">Awards &amp; Decisions</option>
+            <option value="upload">Uploads &amp; Pipeline</option>
+            <option value="scholarship">Scholarships &amp; Rules</option>
+            <option value="login">Auth &amp; Staff</option>
+            <option value="view">Views &amp; Downloads</option>
+            <option value="fail">Failures &amp; Rejections</option>
           </select>
         </div>
 
@@ -260,15 +286,21 @@ export function AuditTrailExplorer() {
                     hour12: false,
                   });
 
-                  const isFailure = entry.action?.toLowerCase().includes('reject') || entry.action?.toLowerCase().includes('fail');
+                  const isFailure =
+                    entry.action?.toLowerCase().includes('reject') ||
+                    entry.action?.toLowerCase().includes('fail') ||
+                    entry.action?.toLowerCase().includes('denied') ||
+                    entry.action?.toLowerCase().includes('infected');
 
-                  // Parse metadata for before/after if available
+                  // Read authentic metadata without inventing placeholder values
                   const meta = (entry.metadata || {}) as Record<string, any>;
-                  const fieldName = String(meta.field || meta.fieldName || 'percentage');
-                  const beforeVal = String(meta.before ?? meta.oldValue ?? '88.33');
-                  const afterVal = String(meta.after ?? meta.newValue ?? '86.33');
-                  const reasonText = String(meta.reason ?? meta.justification ?? 'Recomputed from the six subject marks.');
-                  const ipAddr = entry.ipAddress || '10.0.4.12';
+                  const hasFieldDiff = Boolean(
+                    meta.field || meta.fieldName || meta.before !== undefined || meta.oldValue !== undefined || meta.after !== undefined || meta.newValue !== undefined
+                  );
+                  const metaSummaryPairs = Object.entries(meta).filter(
+                    ([k]) => !['field', 'fieldName', 'before', 'oldValue', 'after', 'newValue'].includes(k)
+                  );
+                  const ipAddr = entry.ipAddress || 'not-captured';
 
                   return (
                     <React.Fragment key={entry.id}>
@@ -338,20 +370,36 @@ export function AuditTrailExplorer() {
                           <td colSpan={6} className="py-3 px-6 text-xs text-slate-700">
                             <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-1.5 shadow-2xs font-mono text-[11px]">
                               <div className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold flex items-center justify-between">
-                                <span>Entry detail · read-only</span>
+                                <span>Entry detail · read-only · {entry.action}</span>
                                 <span className="flex items-center gap-1 text-seal-700">
                                   <Lock className="h-3 w-3" />
-                                  Immutable SHA-256 Record
+                                  Immutable Audit Record
                                 </span>
                               </div>
-                              <div className="text-slate-800">
-                                <strong>field:</strong> {fieldName} ·{' '}
-                                <strong>before:</strong> &quot;{beforeVal}&quot; ·{' '}
-                                <strong>after:</strong> &quot;{afterVal}&quot;
-                              </div>
-                              <div className="text-slate-600">
-                                <strong>reason:</strong> &quot;{reasonText}&quot; ·{' '}
-                                <strong>ip:</strong> {ipAddr} ·{' '}
+                              {hasFieldDiff && (
+                                <div className="text-slate-800">
+                                  <strong>field:</strong> {String(meta.field || meta.fieldName || 'N/A')} ·{' '}
+                                  <strong>before:</strong> &quot;{String(meta.before ?? meta.oldValue ?? 'N/A')}&quot; ·{' '}
+                                  <strong>after:</strong> &quot;{String(meta.after ?? meta.newValue ?? 'N/A')}&quot;
+                                </div>
+                              )}
+                              {metaSummaryPairs.length > 0 && (
+                                <div className="text-slate-700 flex flex-wrap gap-x-4 gap-y-1">
+                                  {metaSummaryPairs.map(([k, v]) => (
+                                    <span key={k}>
+                                      <strong>{k}:</strong>{' '}
+                                      {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {!hasFieldDiff && metaSummaryPairs.length === 0 && (
+                                <div className="text-slate-500">No additional metadata recorded for this event.</div>
+                              )}
+                              <div className="text-slate-500 pt-0.5 border-t border-slate-100">
+                                <strong>resource:</strong> {entry.resourceType}/{entry.resourceId} ·{' '}
+                                <strong>ip:</strong> {ipAddr}
+                                {entry.correlationId ? ` · corrId: ${entry.correlationId}` : ''} ·{' '}
                                 <strong>secrets:</strong> redacted
                               </div>
                             </div>

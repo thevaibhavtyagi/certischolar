@@ -56,26 +56,38 @@ export function TimelineFeed({
 
   const [viewMode, setViewMode] = useState<'spine' | 'all'>('spine');
 
-  // Match real audit and lifecycle events
-  const uploadEvt = events.find((e) => String(e.action).includes('UPLOAD') || e.category === 'document');
-  const scanEvt = events.find((e) => String(e.action).includes('SCAN') || e.title.includes('Security'));
-  const ocrEvt = events.find((e) => String(e.action).includes('OCR') || String(e.action).includes('EXTRACT'));
-  const reviewEvt = events.find((e) => String(e.action).includes('REVIEW'));
-  const arithmeticEvt = events.find((e) => String(e.action).includes('CALCULATION') || e.title.includes('Arithmetic'));
-  const authorityEvt = events.find((e) => String(e.action).includes('VERIFICATION') || String(e.action).includes('AUTHORITY'));
+  // Match real audit and lifecycle events (case-insensitive because AuditAction values are lowercase dot-separated)
+  const actUpper = (action: unknown) => String(action || '').toUpperCase();
+  const uploadEvt =
+    events.find((e) => actUpper(e.action).includes('UPLOAD')) ||
+    events.find((e) => e.category === 'document');
+  const scanEvt = events.find(
+    (e) => actUpper(e.action).includes('SCAN') || actUpper(e.action).includes('STORED') || e.title.includes('Security')
+  );
+  const ocrEvt = events.find(
+    (e) => actUpper(e.action).includes('OCR') || actUpper(e.action).includes('EXTRACT')
+  );
+  const reviewEvt = events.find((e) => actUpper(e.action).includes('REVIEW'));
+  const arithmeticEvt = events.find(
+    (e) => actUpper(e.action).includes('CALCULATION') || e.title.includes('Arithmetic')
+  );
+  const authorityEvt = events.find(
+    (e) => actUpper(e.action).includes('VERIFICATION') || actUpper(e.action).includes('AUTHORITY')
+  );
   const rulesEvt = events.find(
     (e) =>
-      String(e.action).includes('EVALUATION') ||
-      String(e.action).includes('RECOMMENDATION') ||
-      String(e.action).includes('RULE')
+      actUpper(e.action).includes('EVALUATION') ||
+      actUpper(e.action).includes('RECOMMENDATION') ||
+      actUpper(e.action).includes('RULE') ||
+      actUpper(e.action).includes('APPLICATION')
   );
   const decisionEvt = events.find(
     (e) =>
-      String(e.action).includes('AWARD') ||
-      String(e.action).includes('REJECT') ||
-      String(e.action).includes('DECISION')
+      actUpper(e.action).includes('AWARD') ||
+      actUpper(e.action).includes('REJECT') ||
+      actUpper(e.action).includes('DECISION')
   );
-  const appEvt = events.find((e) => String(e.action).includes('APPLICATION'));
+  const appEvt = events.find((e) => actUpper(e.action).includes('APPLICATION'));
 
   const hasAnyJourneyActivity = Boolean(uploadEvt || scanEvt || ocrEvt || reviewEvt || appEvt);
 

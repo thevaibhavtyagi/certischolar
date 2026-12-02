@@ -54,7 +54,7 @@ export function useAudit(initialParams?: QueryAuditInput) {
     fetchAudit();
   }, [fetchAudit]);
 
-  const handleExport = async (format: 'csv' | 'json') => {
+  const handleExport = async (format: 'csv' | 'json'): Promise<boolean> => {
     setIsExporting(true);
     try {
       const exportParams: ExportAuditInput = {
@@ -63,8 +63,10 @@ export function useAudit(initialParams?: QueryAuditInput) {
         resourceType: filterResourceType !== 'all' ? filterResourceType : undefined,
       };
       await auditService.downloadExport(exportParams);
+      return true;
     } catch (err: any) {
       setError(err?.message || 'Failed to export audit log');
+      return false;
     } finally {
       setIsExporting(false);
     }

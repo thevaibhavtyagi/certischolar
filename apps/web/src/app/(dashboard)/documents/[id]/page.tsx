@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDocument } from '../../../../hooks/use-documents';
+import { useAuth } from '../../../../hooks/use-auth';
 import { useExtractedFields } from '../../../../hooks/use-extraction';
 import { useOcrResult, useRetryOcr } from '../../../../hooks/use-ocr';
 import { useTimeline } from '../../../../hooks/use-timeline';
@@ -51,6 +52,15 @@ import {
 export default function DocumentDetailPage() {
   const params = useParams();
   const documentId = params?.id as string;
+  const { user } = useAuth();
+  const normalizedRole = user?.role?.toLowerCase();
+  const canResubmit = normalizedRole === 'student' || normalizedRole === 'admin';
+  const backLabel =
+    normalizedRole === 'scholarship_officer'
+      ? 'Candidate records'
+      : normalizedRole === 'verification_officer' || normalizedRole === 'admin'
+      ? 'All documents'
+      : 'My documents';
 
   const { data: document, isLoading: isDocLoading, refetch: refetchDoc } = useDocument(documentId);
   const { data: extraction, isLoading: isExtractionLoading, refetch: refetchExtraction } = useExtractedFields(documentId);
@@ -210,7 +220,7 @@ export default function DocumentDetailPage() {
         <Link href="/documents">
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-slate-500 hover:text-ink-900 -ml-2">
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>My documents</span>
+            <span>{backLabel}</span>
           </Button>
         </Link>
 
@@ -237,7 +247,7 @@ export default function DocumentDetailPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {isReturned && (
+            {isReturned && canResubmit && (
               <Button
                 variant="default"
                 size="sm"
@@ -284,12 +294,14 @@ export default function DocumentDetailPage() {
               </blockquote>
             </div>
 
-            <Button
-              onClick={() => setIsReplaceModalOpen(true)}
-              className="bg-[#E27335] hover:bg-[#CC6328] text-white font-medium text-xs h-8 px-4 shrink-0 shadow-xs"
-            >
-              Upload replacement
-            </Button>
+            {canResubmit && (
+              <Button
+                onClick={() => setIsReplaceModalOpen(true)}
+                className="bg-[#E27335] hover:bg-[#CC6328] text-white font-medium text-xs h-8 px-4 shrink-0 shadow-xs"
+              >
+                Upload replacement
+              </Button>
+            )}
           </div>
         </motion.div>
       )}

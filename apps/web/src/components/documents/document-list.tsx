@@ -100,6 +100,9 @@ export function DocumentList() {
   const resubmitMutation = useResubmitDocument();
 
   const documents = data?.documents || [];
+  const normalizedRole = user?.role?.toLowerCase();
+  const canUploadOrDelete = normalizedRole === 'student' || normalizedRole === 'admin';
+  const canReview = normalizedRole === 'verification_officer' || normalizedRole === 'admin';
 
   // Categorize counts for Blueprint §6.3 segmented filter
   const { needsActionCount, inProgressCount, doneCount } = useMemo(() => {
@@ -372,14 +375,24 @@ export function DocumentList() {
       ) : filteredDocuments.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="No documents yet"
+          title={canUploadOrDelete ? 'No documents yet' : 'No candidate documents found'}
           description={
             searchTerm || segment !== 'all'
               ? 'No documents match your active filter. Try resetting filters.'
-              : 'Upload your academic marksheet or income certificate to get started.'
+              : canUploadOrDelete
+              ? 'Upload your academic marksheet or income certificate to get started.'
+              : 'Submitted student documents will appear here once uploaded and processed.'
           }
-          actionHref={searchTerm || segment !== 'all' ? undefined : '/documents/upload'}
-          actionText={searchTerm || segment !== 'all' ? undefined : 'Upload document'}
+          actionHref={
+            searchTerm || segment !== 'all' || !canUploadOrDelete
+              ? undefined
+              : '/documents/upload'
+          }
+          actionText={
+            searchTerm || segment !== 'all' || !canUploadOrDelete
+              ? undefined
+              : 'Upload document'
+          }
         />
       ) : (
         <div className="bg-white rounded-xl border border-slate-200/90 shadow-cs-1 overflow-x-auto">
@@ -466,7 +479,7 @@ export function DocumentList() {
                     {/* Actions */}
                     <TableCell className="text-right py-3.5">
                       <div className="flex items-center justify-end gap-2">
-                        {isReturned ? (
+                        {isReturned && canUploadOrDelete ? (
                           <Button
                             size="sm"
                             onClick={() => setResubmittingDoc(doc)}
@@ -528,7 +541,7 @@ export function DocumentList() {
                               <Tag className="h-3.5 w-3.5 text-purple-600" />
                               <span>Taxonomy &amp; Classification</span>
                             </DropdownMenuItem>
-                            {(user?.role === 'verification_officer' || user?.role === 'admin' || doc.status === DocumentStatus.REVIEW_PENDING) && (
+                            {canReview && (
                               <DropdownMenuItem asChild className="cursor-pointer gap-2 font-medium text-lens-700 bg-lens-50/60">
                                 <Link href={`/documents/${doc.id || (doc as any).publicId}/review`} className="flex items-center gap-2 w-full">
                                   <UserCheck className="h-3.5 w-3.5 text-lens-600" />
@@ -558,13 +571,15 @@ export function DocumentList() {
                               <Download className="h-3.5 w-3.5 text-slate-500" />
                               <span>Download Original</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => setDocumentToDelete(doc)}
-                              className="text-crimson-600 focus:text-crimson-600 cursor-pointer gap-2"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>Delete</span>
-                            </DropdownMenuItem>
+                            {canUploadOrDelete && (
+                              <DropdownMenuItem
+                                onClick={() => setDocumentToDelete(doc)}
+                                className="text-crimson-600 focus:text-crimson-600 cursor-pointer gap-2"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Delete</span>
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>

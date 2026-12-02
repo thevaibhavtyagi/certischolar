@@ -76,10 +76,14 @@ export function VerificationDetailModal({
 
   if (!isOpen || !documentId) return null;
 
+  const normalizedRole = userRole?.toLowerCase();
   const isOfficerOrAdmin =
-    userRole === 'VERIFICATION_OFFICER' ||
-    userRole === 'SCHOLARSHIP_OFFICER' ||
-    userRole === 'ADMIN';
+    normalizedRole === 'verification_officer' ||
+    normalizedRole === 'scholarship_officer' ||
+    normalizedRole === 'admin';
+  const canApplyManualFallback =
+    normalizedRole === 'verification_officer' ||
+    normalizedRole === 'admin';
 
   const result = statusData?.result;
   const isSimulated = Boolean(result?.isSimulatedData);
@@ -364,7 +368,7 @@ export function VerificationDetailModal({
                 )}
 
                 {/* Officer Manual Fallback Action Box */}
-                {isOfficerOrAdmin && (
+                {canApplyManualFallback && (
                   <div className="pt-2 flex justify-between items-center text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <span>
                       External authority gateway offline or experiencing service disruption?

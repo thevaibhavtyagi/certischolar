@@ -36,10 +36,19 @@ export function AuthorityPanel({ documentId }: AuthorityPanelProps) {
   const triggerMutation = useTriggerVerification();
   const manualFallbackMutation = useManualFallback();
 
-  const [selectedAdapterId, setSelectedAdapterId] = useState<string>('digilocker');
+  const [selectedAdapterId, setSelectedAdapterId] = useState<string>('DIGILOCKER_NAD');
   const [manualModalOpen, setManualModalOpen] = useState<boolean>(false);
   const [manualNote, setManualNote] = useState<string>('');
   const [manualRefNumber, setManualRefNumber] = useState<string>('');
+
+  React.useEffect(() => {
+    if (adapters && adapters.length > 0) {
+      const hasSelected = adapters.some((a) => a.identifier === selectedAdapterId);
+      if (!hasSelected && adapters[0]?.identifier) {
+        setSelectedAdapterId(adapters[0].identifier);
+      }
+    }
+  }, [adapters, selectedAdapterId]);
 
   const currentResult = statusData?.result;
   const isSimulated = currentResult?.isSimulatedData ?? true;
