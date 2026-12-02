@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Building2,
-  FileText,
   ShieldCheck,
   Check,
   Info,
@@ -214,63 +212,74 @@ export function ApplicationDecisionWorkspace({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column (2 Cols): Evidence Panel & Explainable Breakdown */}
         <div className="lg:col-span-2 space-y-6">
-          {/* 1. Evidence Panel (Blueprint Page 79) */}
+          {/* 1. Evidence & Source Signals Derived From Evaluation (Blueprint Page 79) */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <span className="font-semibold text-xs text-ink-900">
-                Verified evidence documents
+                Evaluated Evidence &amp; Verification Sources
               </span>
               <span className="text-[11px] font-mono text-slate-400">
-                Level 3 Sovereign Ladder
+                {criteria.length > 0 ? `${criteria.filter((c: any) => c.isSatisfied).length}/${criteria.length} Checks Met` : 'Awaiting Rule Evaluation'}
               </span>
             </div>
 
-            <div className="space-y-2.5">
-              {/* Marksheet row */}
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <FileText className="h-4 w-4 text-lens-600" />
-                  <span className="font-medium text-slate-800">Academic Marksheet</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
-                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
-                </div>
+            {criteria.length === 0 ? (
+              <div className="p-4 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 text-xs text-slate-500 flex items-center justify-between gap-2">
+                <span>No structured document evidence evaluation recorded yet.</span>
+                <Link href="/documents">
+                  <Button variant="outline" size="sm" className="h-7 text-[11px]">
+                    Open Candidate Records
+                  </Button>
+                </Link>
               </div>
-
-              {/* Income Certificate row */}
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <Building2 className="h-4 w-4 text-lens-600" />
-                  <span className="font-medium text-slate-800">Income Certificate</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
-                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
-                </div>
+            ) : (
+              <div className="space-y-2">
+                {Array.from(
+                  new Map(
+                    criteria.map((c: any) => [
+                      c.dataSource || c.category || c.name,
+                      c,
+                    ])
+                  ).values()
+                ).map((signal: any, idx: number) => {
+                  const isMissing = signal.status === 'MISSING_DATA' || signal.actualValue === null || signal.actualValue === undefined;
+                  const isSatisfied = Boolean(signal.isSatisfied);
+                  return (
+                    <div
+                      key={signal.criterionId || idx}
+                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ShieldCheck className="h-4 w-4 text-lens-600 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="font-medium text-slate-800 block truncate">
+                            {signal.dataSource || signal.name}
+                          </span>
+                          <span className="text-[10.5px] font-mono text-slate-400 capitalize">
+                            {signal.category || 'evidence'} signal
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold shrink-0">
+                        {isMissing ? (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-dashed border-slate-300">
+                            Not provided
+                          </span>
+                        ) : isSatisfied ? (
+                          <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700 border border-seal-200">
+                            Verified &amp; Met
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-crimson-50 text-crimson-700 border border-crimson-200">
+                            Threshold Unmet
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Identity Proof row */}
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-lens-600" />
-                  <span className="font-medium text-slate-800">Identity Document</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold">
-                  <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Read</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">Checked</span>
-                  <span>→</span>
-                  <span className="px-2 py-0.5 rounded bg-seal-100 text-seal-700">Confirmed</span>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* 2. Explainable Rule Evaluation & Condition Breakdown */}

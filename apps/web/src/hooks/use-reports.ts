@@ -64,6 +64,7 @@ export function useReports() {
       await reportingService.downloadAwardeeRoster();
     } catch (err: any) {
       setError(err?.message || 'Failed to export awardee roster');
+      throw err;
     } finally {
       setIsExportingRoster(false);
     }

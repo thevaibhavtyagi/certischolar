@@ -12,9 +12,9 @@ interface QuotaGaugeProps {
 }
 
 /**
- * Reusable SVG Quota Gauge (Blueprint Page 48 & Page 78)
+ * Reusable SVG Semi-Circle Quota Gauge (Blueprint Page 48 & Page 78)
  * Displays remaining scholarship places from server atomic quota counter.
- * Turns Amber when scarce (<= 3 places left). Recharts-free SVG implementation.
+ * Turns Amber when scarce (<= 3 places left). Recharts-free native SVG arc path.
  */
 export function QuotaGauge({
   name,
@@ -28,12 +28,7 @@ export function QuotaGauge({
   const percentLeft = Math.min(100, Math.round((safeLeft / safeTotal) * 100));
   const isScarce = safeLeft <= 3 && safeTotal > 3;
 
-  // Gauge SVG Math (180-degree semi-circle arc)
-  const radius = 38;
-  const circumference = Math.PI * radius; // Half-circle perimeter
-  const strokeDashoffset = circumference - (circumference * percentLeft) / 100;
-
-  const colorClass = isScarce ? 'stroke-amber-500' : 'stroke-lens-600';
+  const arcStrokeClass = isScarce ? 'text-amber-500' : 'text-lens-600';
   const textColorClass = isScarce ? 'text-amber-800' : 'text-ink-900';
   const badgeColorClass = isScarce
     ? 'bg-amber-100 text-amber-800 border-amber-300'
@@ -61,7 +56,7 @@ export function QuotaGauge({
       </div>
 
       {/* Center Metrics & Semi-Circle Gauge */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex items-center justify-between gap-3 pt-1">
         <div>
           <div className="text-[11px] text-slate-500 font-medium">places left</div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -74,41 +69,38 @@ export function QuotaGauge({
           </div>
         </div>
 
-        {/* Recharts-Free Precision SVG Semi-Circle Gauge */}
-        <div className="relative w-20 h-12 flex items-end justify-center overflow-hidden">
+        {/* Precision SVG Semi-Circle Gauge (zero transform clipping) */}
+        <div className="relative w-24 h-14 shrink-0 flex flex-col items-center justify-end">
           <svg
-            className="w-20 h-20 -rotate-180 transform"
-            viewBox="0 0 100 100"
+            className="w-24 h-14 overflow-visible"
+            viewBox="0 0 100 58"
             aria-hidden="true"
           >
-            {/* Background Track */}
-            <circle
-              cx="50"
-              cy="50"
-              r={radius}
+            {/* Background Semi-Circle Track (left 9 o'clock -> top 12 -> right 3 o'clock) */}
+            <path
+              d="M 10 50 A 40 40 0 0 1 90 50"
               fill="none"
               stroke="#E2E8F0"
               strokeWidth="8"
-              strokeDasharray={circumference}
-              strokeDashoffset="0"
+              strokeLinecap="round"
+              pathLength={100}
             />
-            {/* Active Gauge Fill */}
-            <motion.circle
-              cx="50"
-              cy="50"
-              r={radius}
+            {/* Active Quota Arc */}
+            <motion.path
+              d="M 10 50 A 40 40 0 0 1 90 50"
               fill="none"
               stroke="currentColor"
-              className={colorClass}
+              className={arcStrokeClass}
               strokeWidth="8"
               strokeLinecap="round"
-              strokeDasharray={circumference}
-              initial={{ strokeDashoffset: circumference }}
-              animate={{ strokeDashoffset }}
+              pathLength={100}
+              strokeDasharray="100"
+              initial={{ strokeDashoffset: 100 }}
+              animate={{ strokeDashoffset: 100 - percentLeft }}
               transition={{ duration: 0.64, ease: [0.05, 0.7, 0.1, 1] }}
             />
           </svg>
-          <div className="absolute bottom-0 text-[10px] font-mono font-semibold text-slate-500">
+          <div className="absolute bottom-0.5 inset-x-0 text-center text-[11px] font-mono font-semibold text-slate-600">
             {percentLeft}%
           </div>
         </div>

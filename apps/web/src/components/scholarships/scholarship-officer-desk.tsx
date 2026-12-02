@@ -70,7 +70,7 @@ export function ScholarshipOfficerDesk({ readOnly = false }: ScholarshipOfficerD
   const [decisionRemarks, setDecisionRemarks] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
 
-  const { data, isLoading, refetch } = useApplications({
+  const { data, isLoading, isFetching, error: appsError, refetch } = useApplications({
     status: statusFilter as any,
     search: search.trim() || undefined,
   });
@@ -180,7 +180,7 @@ export function ScholarshipOfficerDesk({ readOnly = false }: ScholarshipOfficerD
 
   const filterTabs = [
     { key: 'all', label: 'All Applications' },
-    { key: 'SUBMITTED', label: 'Triage Queue' },
+    { key: 'PENDING_TRIAGE', label: 'Triage Queue' },
     { key: 'ELIGIBLE', label: 'Eligible for Award' },
     { key: 'INELIGIBLE', label: 'Ineligible' },
     { key: 'AWARDED', label: 'Awarded' },
@@ -205,16 +205,47 @@ export function ScholarshipOfficerDesk({ readOnly = false }: ScholarshipOfficerD
           </p>
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by student or app #..."
-            className="pl-9 text-sm"
-          />
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <div className="relative flex-1 md:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by student or app #..."
+              className="pl-9 text-sm"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="h-9 px-3 text-xs gap-1.5 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
         </div>
       </div>
+
+      {appsError && (
+        <div className="p-3.5 rounded-xl bg-crimson-50 border border-crimson-200 text-xs text-crimson-700 flex items-center justify-between gap-3">
+          <span>
+            <strong>Failed to load application queue:</strong>{' '}
+            {(appsError as any)?.message || 'Check API connection and retry.'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refetch()}
+            className="h-7 px-2.5 text-[11px] border-crimson-200 text-crimson-700 hover:bg-crimson-100 shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">

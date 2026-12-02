@@ -13,15 +13,24 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { LoadingSpinner } from '../common/loading-spinner';
 import { QuotaGauge } from './quota-gauge';
+import { resolveApplicationEvaluation } from './evaluation-helpers';
 import { useApplications } from '../../hooks/use-applications';
 import { useReports } from '../../hooks/use-reports';
 import { useScholarships } from '../../hooks/use-scholarships';
 import { toast } from 'sonner';
 
 export function AwardsDesk() {
-  const { data: appsData, isLoading: isAppsLoading, refetch: refetchApps } = useApplications();
-  const { data: scholarshipsData, refetch: refetchSchol } = useScholarships();
-  const { funnel, overview, capacity, isExportingRoster, handleExportAwardeeRoster } = useReports();
+  const { data: appsData, isLoading: isAppsLoading, error: appsError, refetch: refetchApps } = useApplications();
+  const { data: scholarshipsData, refetch: refetchSchol } = useScholarships({ activeOnly: false });
+  const {
+    funnel,
+    overview,
+    capacity,
+    error: reportsError,
+    isExportingRoster,
+    handleExportAwardeeRoster,
+    refetch: refetchReports,
+  } = useReports();
 
   const [search, setSearch] = useState<string>('');
   const [scholarshipFilter] = useState<string>('all');
@@ -54,7 +63,7 @@ export function AwardsDesk() {
     });
   }, [applications, scholarshipFilter, search]);
 
-  // Derived or default Quota Gauges (Blueprint Page 78)
+  // Real-time Quota Gauges derived purely from live backend telemetry or schemes
   const quotaItems = useMemo(() => {
     if (capacity?.scholarships && capacity.scholarships.length > 0) {
       return capacity.scholarships.map((s) => ({
@@ -63,6 +72,7 @@ export function AwardsDesk() {
         code: s.code,
         placesLeft: Math.max(0, s.maxRecipients - s.currentAwardedCount),
         totalPlaces: s.maxRecipients,
+        category: undefined as string | undefined,
       }));
     }
 
@@ -77,19 +87,14 @@ export function AwardsDesk() {
       }));
     }
 
-    // Default institutional quotas if mock/empty
-    return [
-      { id: '1', name: 'Merit-cum-Means Scholarship 2026', code: 'SCH-MCM', placesLeft: 3, totalPlaces: 10 },
-      { id: '2', name: 'State Higher Education Merit Award', code: 'SCH-STA', placesLeft: 18, totalPlaces: 40 },
-      { id: '3', name: 'Women in STEM Academic Grant', code: 'SCH-WST', placesLeft: 1, totalPlaces: 12 },
-    ];
+    return [];
   }, [capacity, scholarships]);
 
-  // Funnel numbers (Blueprint Page 78)
-  const funnelSubmitted = funnel?.statusDistribution?.SUBMITTED ?? overview?.totalApplications ?? 142;
-  const funnelUnderReview = funnel?.statusDistribution?.UNDER_REVIEW ?? 96;
-  const funnelEligible = funnel?.statusDistribution?.ELIGIBLE ?? 61;
-  const funnelAwarded = funnel?.statusDistribution?.AWARDED ?? overview?.totalAwardedApplications ?? 38;
+  // Authentic Funnel counts from live database aggregation (never fake mock numbers)
+  const funnelSubmitted = funnel?.statusDistribution?.SUBMITTED ?? 0;
+  const funnelUnderReview = funnel?.statusDistribution?.UNDER_REVIEW ?? 0;
+  const funnelEligible = funnel?.statusDistribution?.ELIGIBLE ?? 0;
+  const funnelAwarded = funnel?.statusDistribution?.AWARDED ?? overview?.totalAwardedApplications ?? 0;
 
   const handleExportRoster = async () => {
     try {
@@ -97,9 +102,9 @@ export function AwardsDesk() {
       toast.success('Roster Export Initiated', {
         description: 'Downloaded official awardee CSV ledger.',
       });
-    } catch {
+    } catch (err: any) {
       toast.error('Export Failed', {
-        description: 'Could not export awardee roster.',
+        description: err?.message || 'Could not export awardee roster.',
       });
     }
   };
@@ -124,8 +129,9 @@ export function AwardsDesk() {
             variant="outline"
             size="sm"
             onClick={() => {
-              refetchApps();
-              refetchSchol();
+              void refetchApps();
+              void refetchSchol();
+              void refetchReports();
             }}
             className="h-9 px-3 text-xs border-slate-200 text-slate-600 hover:text-ink-900 gap-1.5"
           >
@@ -142,10 +148,32 @@ export function AwardsDesk() {
             className="h-9 px-3.5 text-xs border-slate-300 text-slate-800 hover:bg-slate-50 gap-2 font-medium shadow-2xs"
           >
             <Download className="h-4 w-4 text-slate-500" />
-            <span>Export award list</span>
+            <span>{isExportingRoster ? 'Exporting CSV...' : 'Export award list'}</span>
           </Button>
         </div>
       </div>
+
+      {(reportsError || appsError) && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-3">
+          <span>
+            <strong>Telemetry sync notice:</strong>{' '}
+            {reportsError || (appsError as any)?.message || 'Some metrics could not be loaded cleanly.'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void refetchApps();
+              void refetchSchol();
+              void refetchReports();
+            }}
+            className="h-7 px-2.5 text-[11px] border-amber-300 text-amber-900 hover:bg-amber-100 shrink-0"
+          >
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* 1. REAL-TIME QUOTA GAUGES (Blueprint Page 78)                   */}
@@ -154,17 +182,32 @@ export function AwardsDesk() {
         <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2 font-semibold">
           Remaining places per scholarship (Atomic Quota)
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {quotaItems.map((item) => (
-            <QuotaGauge
-              key={item.id}
-              name={item.name}
-              code={item.code}
-              placesLeft={item.placesLeft}
-              totalPlaces={item.totalPlaces}
-            />
-          ))}
-        </div>
+        {quotaItems.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center space-y-2">
+            <p className="text-xs font-medium text-ink-900">No scholarship schemes configured yet</p>
+            <p className="text-[11px] text-slate-500">
+              Define active scholarship schemes and criteria to monitor atomic quota capacity here.
+            </p>
+            <Link href="/scholarships">
+              <Button size="sm" variant="outline" className="mt-1 h-8 text-xs">
+                Manage Scholarship Schemes
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {quotaItems.map((item) => (
+              <QuotaGauge
+                key={item.id}
+                name={item.name}
+                code={item.code}
+                placesLeft={item.placesLeft}
+                totalPlaces={item.totalPlaces}
+                category={item.category}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ============================================================== */}
@@ -264,8 +307,9 @@ export function AwardsDesk() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {readyForDecisionApps.map((app) => {
-                    const score = (app as any).eligibilityScore ?? 78;
-                    const mandatoryStatus = (app as any).isAllMandatorySatisfied ?? true;
+                    const rowEvaluation = resolveApplicationEvaluation(app);
+                    const score = rowEvaluation?.eligibilityScore;
+                    const mandatoryStatus = rowEvaluation?.isAllMandatorySatisfied;
 
                     return (
                       <tr
@@ -291,21 +335,31 @@ export function AwardsDesk() {
 
                         {/* Composite Explainable Score */}
                         <td className="py-3 px-4 text-center">
-                          <span className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-slate-100 text-ink-900 font-mono font-bold text-xs border border-slate-200">
-                            {score}
-                          </span>
+                          {typeof score === 'number' ? (
+                            <span className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-slate-100 text-ink-900 font-mono font-bold text-xs border border-slate-200">
+                              {score}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center justify-center px-2 py-1 rounded bg-slate-100 text-slate-500 font-mono text-[11px] border border-slate-200">
+                              Pending
+                            </span>
+                          )}
                         </td>
 
                         {/* Mandatory Rules Status */}
                         <td className="py-3 px-4">
-                          {mandatoryStatus ? (
+                          {mandatoryStatus === true ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
                               <CheckCircle2 className="h-3 w-3" />
                               <span>All met</span>
                             </span>
+                          ) : mandatoryStatus === false ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-crimson-50 text-crimson-700 border border-crimson-200">
+                              <span>Criteria unmet</span>
+                            </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-dashed border-slate-300">
-                              <span>1 not provided</span>
+                              <span>Not evaluated</span>
                             </span>
                           )}
                         </td>

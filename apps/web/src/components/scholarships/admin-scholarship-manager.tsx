@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   useScholarships,
   useToggleScholarshipActive,
 } from '../../hooks/use-scholarships';
+import { useAuth } from '../../hooks/use-auth';
 import { ScholarshipRuleBuilderModal } from './scholarship-rule-builder-modal';
 import { RuleSandboxModal } from './rule-sandbox-modal';
 import { Card, CardContent } from '../ui/card';
@@ -26,10 +28,14 @@ import {
   FlaskConical,
   Power,
   Sliders,
+  ClipboardList,
 } from 'lucide-react';
 import type { ScholarshipItem } from '@certischolar/shared';
 
 export function AdminScholarshipManager() {
+  const { user } = useAuth();
+  const isScholarshipOfficer = user?.role?.toLowerCase() === 'scholarship_officer';
+
   const [search, setSearch] = useState('');
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
   const [isSandboxOpen, setIsSandboxOpen] = useState(false);
@@ -37,7 +43,7 @@ export function AdminScholarshipManager() {
 
   const { data, isLoading } = useScholarships({
     search: search.trim() || undefined,
-    activeOnly: false, // Admins see both active and inactive
+    activeOnly: false, // Officers and Admins see both active and inactive schemes
   });
 
   const toggleMutation = useToggleScholarshipActive();
@@ -67,20 +73,23 @@ export function AdminScholarshipManager() {
 
   return (
     <div className="space-y-6">
-      {/* Admin Action Header */}
+      {/* Officer / Admin Scheme & Rules Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Sliders className="w-6 h-6 text-indigo-600" />
-            Scholarship Rules & Program Architecture
+            {isScholarshipOfficer
+              ? 'Scholarship Schemes & Eligibility Criteria'
+              : 'Scholarship Rules & Program Architecture'}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Manage scholarship definitions, configure controlled deterministic evaluation rules,
-            simulate candidate criteria, and version eligibility policies.
+            {isScholarshipOfficer
+              ? 'Manage active grant allocations, inspect or refine deterministic eligibility rules, and simulate applicant scenarios in the sandbox.'
+              : 'Manage scholarship definitions, configure controlled deterministic evaluation rules, simulate candidate criteria, and version eligibility policies.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-64">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             <Input
@@ -90,6 +99,15 @@ export function AdminScholarshipManager() {
               className="pl-9 text-xs"
             />
           </div>
+
+          {isScholarshipOfficer && (
+            <Link href="/scholarships/triage">
+              <Button variant="outline" size="sm" className="text-xs whitespace-nowrap gap-1.5 border-slate-300">
+                <ClipboardList className="w-4 h-4 text-slate-600" />
+                Triage Board
+              </Button>
+            </Link>
+          )}
 
           <Button
             size="sm"

@@ -16,6 +16,7 @@ import { CapacityTable } from './capacity-table';
 import { OfficerWorkloadTable } from './officer-workload-table';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
+import { toast } from 'sonner';
 
 export function OperationalReportingDashboard() {
   const {
@@ -31,6 +32,17 @@ export function OperationalReportingDashboard() {
     handleExportAwardeeRoster,
     refetch,
   } = useReports();
+
+  const onExportRosterClick = async () => {
+    try {
+      await handleExportAwardeeRoster();
+      toast.success('Awardee roster CSV exported');
+    } catch (err: any) {
+      toast.error('Export Failed', {
+        description: err?.message || 'Unable to export awardee roster.',
+      });
+    }
+  };
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -75,7 +87,7 @@ export function OperationalReportingDashboard() {
 
           <Button
             size="sm"
-            onClick={handleExportAwardeeRoster}
+            onClick={onExportRosterClick}
             disabled={isExportingRoster || isLoading}
             className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
           >

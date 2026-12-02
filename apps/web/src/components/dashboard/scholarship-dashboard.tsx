@@ -6,6 +6,8 @@ import {
   Award,
   Sliders,
   Layers,
+  ClipboardList,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { AwardsDesk } from '../scholarships/awards-desk';
@@ -74,7 +76,16 @@ export function ScholarshipDashboard({
               className="text-xs h-8 text-slate-700 hover:text-ink-900 gap-1.5 border-slate-300"
             >
               <Sliders className="h-3.5 w-3.5 text-slate-500" />
-              <span>Scholarship schemes</span>
+              <span>Manage schemes</span>
+            </Button>
+          </Link>
+          <Link href="/scholarships/triage">
+            <Button
+              size="sm"
+              className="text-xs h-8 bg-lens-600 hover:bg-lens-700 text-white gap-1.5"
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              <span>Triage board</span>
             </Button>
           </Link>
         </div>
@@ -86,65 +97,93 @@ export function ScholarshipDashboard({
       ) : (
         /* Document Evidence Vault View */
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-ink-900">
                 Document evidence archive
               </h2>
               <p className="text-xs text-slate-500">
-                Institutional documents verified for active scholarship evaluations.
+                Institutional candidate documents verified for active scholarship evaluations.
               </p>
             </div>
+            <Link href="/documents">
+              <Button variant="outline" size="sm" className="h-8 text-xs border-slate-300">
+                Open Candidate Records
+              </Button>
+            </Link>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
-                    <th className="py-2.5 px-4 font-medium">Document</th>
-                    <th className="py-2.5 px-4 font-medium">Category</th>
-                    <th className="py-2.5 px-4 font-medium">Status</th>
-                    <th className="py-2.5 px-4 font-medium">Authority</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {documents.map((doc) => (
-                    <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-ink-900">{doc.originalFilename}</div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {formatBytes(doc.fileSizeBytes || 0)} · {formatDate(doc.createdAt)}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <ClassificationBadge category={doc.detectedCategory || (doc as any).documentType} />
-                      </td>
-                      <td className="py-3 px-4">
-                        <DocumentStatusBadge status={doc.status} />
-                      </td>
-                      <td className="py-3 px-4">
-                        <VerificationStatusBadge
-                          status={(doc as any).verificationStatus || 'PENDING'}
-                          isSimulated={(doc as any).verificationStatus === 'VERIFIED' && doc.status !== 'verified'}
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onOpenFields(doc)}
-                          className="h-7 px-2.5 text-xs text-slate-700 hover:bg-slate-50"
-                        >
-                          Inspect M4/M6
-                        </Button>
-                      </td>
+            {documents.length === 0 ? (
+              <div className="p-10 text-center text-xs text-slate-500">
+                No institutional candidate documents available yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                      <th className="py-2.5 px-4 font-medium">Document</th>
+                      <th className="py-2.5 px-4 font-medium">Category</th>
+                      <th className="py-2.5 px-4 font-medium">Status</th>
+                      <th className="py-2.5 px-4 font-medium">Authority</th>
+                      <th className="py-2.5 px-4 font-medium text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {documents.map((doc) => (
+                      <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-4">
+                          <Link
+                            href={`/documents/${doc.id}`}
+                            className="font-semibold text-ink-900 hover:text-lens-600 transition-colors block"
+                          >
+                            {doc.originalFilename}
+                          </Link>
+                          <div className="text-[11px] font-mono text-slate-400">
+                            {formatBytes(doc.fileSizeBytes || 0)} · {formatDate(doc.createdAt)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <ClassificationBadge category={doc.detectedCategory || (doc as any).documentType} />
+                        </td>
+                        <td className="py-3 px-4">
+                          <DocumentStatusBadge status={doc.status} />
+                        </td>
+                        <td className="py-3 px-4">
+                          <VerificationStatusBadge
+                            status={(doc as any).verificationStatus || 'PENDING'}
+                            isSimulated={(doc as any).verificationStatus === 'VERIFIED' && doc.status !== 'verified'}
+                          />
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onOpenFields(doc)}
+                              className="h-7 px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              Inspect M4/M6
+                            </Button>
+                            <Link href={`/documents/${doc.id}`}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-xs text-lens-700 hover:text-lens-800 hover:bg-lens-50 gap-1"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>Detail</span>
+                              </Button>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
