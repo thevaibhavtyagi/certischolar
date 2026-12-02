@@ -1,196 +1,150 @@
 # CertiScholar
 
-> **Enterprise OCR-Based Academic Document Intake, Verification and Explainable Scholarship Allocation Platform**  
-> *Architectural Track: Next.js 15 (App Router) + Node.js + Express.js / Fastify + TypeScript + MongoDB + Redis + BullMQ + Python FastAPI (Tesseract OCR & PyMuPDF)*  
-> *Built strictly in accordance with the 106-Page CertiScholar UI/UX & Frontend Implementation Blueprint (v1.0, 17 Nov 2026)*
+> **Enterprise OCR-Based Academic Document Intake, Verification & Explainable Scholarship Allocation Platform**  
+> *Monorepo Architecture: Next.js 15 (App Router) + React 18 + Node.js / Express + TypeScript + MongoDB (GridFS) + Redis + BullMQ + Python FastAPI (RapidOCR & PyMuPDF)*
 
 ---
 
 ## 1. Executive System Overview
 
-CertiScholar is a mission-critical, enterprise-grade educational credential verification and explainable scholarship allocation platform engineered for universities, state scholarship directorates, and institutional verifiers. 
+CertiScholar is an institutional credential verification, mathematical consistency auditing, and explainable scholarship allocation platform built for higher-education directorates, university review desks, and institutional scholarship committees.
 
-The platform guarantees rigorous data integrity, audited human-in-the-loop review, automated consistency checking, pluggable registry verification, AST rule engine evaluation, and multi-tier role-based access control (RBAC).
+It unifies multi-layer Role-Based Access Control (RBAC), quarantined malware intake, spatial OCR extraction, human-in-the-loop inline correction, automated percentage and credit-weighted SGPA verification, pluggable issuing-authority verification adapters, deterministic AST scholarship rule evaluation, explainable multi-factor recommendations, direct staff & officer provisioning, and transactional onboarding/security email delivery.
 
 ```text
-Student Document Intake (M1) ──► Antivirus Quarantine (M1) ──► OCR Extraction (M2)
-                                                                     │
-                                                                     ▼
-Consistency Ledger (M6) ◄── Inline Field Corrections (M5) ◄── Document Classification (M3)
-          │                                                          │
-          ▼                                                          ▼
-Authority Adapters (M7) ──► Rule Engine (M8) ──► Explainable AI Ranking (M9) ──► Governance & Audit (M10)
+Student Document Intake (M1) ──► Malware Scan & Quarantine (M1) ──► OCR & Raster Engine (M2)
+                                                                             │
+                                                                             ▼
+Consistency Ledger (M6) ◄── 3-Pane Review & Corrections (M5) ◄── Classification Engine (M3/M4)
+          │                                                                  │
+          ▼                                                                  ▼
+Authority Adapters (M7) ──► AST Rule Engine (M8) ──► Explainable Ranking (M9) ──► Audit, Staff & Governance (M10)
 ```
 
 ### Architectural Boundary & Verification Constraint
 > [!IMPORTANT]
-> **OCR and internal consistency checks do NOT establish document authenticity.**  
-> Only an authentic, affirmative verification response from an authorised issuing authority (e.g., DigiLocker NAD, CBSE Central Registry, or State Revenue Tahsildar Registry) can support an authenticity claim. Document extraction and arithmetic checks operate strictly as **extraction and consistency assessment**, never as definitive proof of authenticity.
+> **OCR extraction and internal consistency checks do NOT establish document authenticity.**  
+> Only an affirmative verification response from an authorised issuing authority registry (e.g., DigiLocker NAD, CBSE Examination Records, or State Revenue e-District Registry) supports an authenticity claim. Automated OCR and arithmetic reconciliation operate strictly as **extraction and consistency assessment**, never as definitive proof of authenticity.
 
 ---
 
-## 2. Enterprise Design System & UI/UX Standards
+## 2. Design System & UI/UX Standards
 
-CertiScholar features a custom, high-density design system adhering to the *CertiScholar UI/UX Implementation Blueprint*:
+CertiScholar implements a bespoke **Ink & Seal** editorial GovTech visual system defined in `apps/web/src/styles/tokens.css`:
 
 - **Color Palette & Semantic Tokens:**
-  - **Lens Teal (`#0E7C86` / Lens-600):** Primary brand accent, focus states, interactive highlights.
-  - **Ink Navy (`#0E1F38` / Ink-900):** Deep brand shell, navigation rails, high-contrast typography.
-  - **Seal Green (`#047857` / Seal-700):** Official affirmative verification and award state tokens.
-  - **Amber (`#B45309` / Amber-700):** Review pending, SLA aging, and action-required indicators.
-  - **Crimson (`#B91C1C` / Crimson-700):** Hard failure, quota exhaustion, and rejection states.
-- **Typography Pairing:**
-  - **Display / Editorial:** *Newsreader* (optical size font, warm academic gravitas for headings).
-  - **Interface / Body:** *Inter* (high legibility at 11px–14px data density).
-  - **Telemetry / Code / Diff:** *JetBrains Mono* (strict monospace alignment for scores, IDs, and SHA-256 hashes).
-- **The 12 Signature Blueprint Animations:**
-  1. `Scan Beam` — Laser scan raster effect on uploaded credentials.
-  2. `Trust Ladder Step-Up` — Dynamic visual progression from unverified to authority-attested.
-  3. `Pipeline Strip Progress Pulse` — 4-stage active status indicator with animated glow.
-  4. `Match Score Ring` — Radial conic gradient matching score ring ($0 \dots 100\%$).
-  5. `Evidence Tether` — SVG cubic bezier curve connecting field cards to canvas bounding boxes.
-  6. `Calibrated Confidence Meter` — Color-calibrated gauge with 0.80 review threshold tick.
-  7. `Correct & Commit Inline Editor` — Audited correction dialog with mandatory justification.
-  8. `Consistency Ledger Row Highlight` — Arithmetic discrepancy reconciliation ledger.
-  9. `Authority Seal Press` — Embossed stamp animation upon affirmative registry verification.
-  10. `Multi-Segment Quota Gauge` — Awarded, reserved, and remaining budget capacity visualization.
-  11. `Application Decision Workspace` — Full-bleed split-screen candidate dossier and decision desk.
-  12. `Journey Spine Step Pulse` — 10-stage vertical student journey narrative timeline.
+  - **Ink Charcoal (`#18181B` / `#0F0F11`):** High-contrast structural shell, dark editorial hero surfaces, navigation rail, and primary headings.
+  - **Lens Orange (`#E27335` / `#CC6328`):** Primary interactive actions, focus rings, optical evidence callouts, and bounding highlights.
+  - **Indigo (`#3D54C4` / `#2E3F9E`):** Human-in-the-loop verification markers and audited field corrections (`TrustRail: Checked`).
+  - **Seal Green (`#0F7A4F` / `#0A6340`):** Reserved strictly for authority-confirmed verification states, successful auth/onboarding confirmation banners, and scholarship award confirmations.
+  - **Amber (`#A15F00` / `#8A5300`):** Pending password setup, low extraction confidence (`< 0.80`), SLA warnings, and arithmetic discrepancies.
+  - **Crimson (`#C21F3A` / `#A3182E`):** Rejected documents, suspended accounts, quota exhaustion, and destructive actions.
+- **Typography Pairing:** **Newsreader** (editorial serif headings), **Inter** (dense high-legibility operational UI), and **JetBrains Mono** (SHA-256 checksums, invite/token codes, scores, and ledger telemetry).
+- **Signature Domain Experience:** Includes `TrustRail` provenance ladder, split-screen 3-pane review workspace with 150 DPI PDF previews and bounding boxes, `CalibratedConfidenceMeter` (0.80 human-review threshold), optical magnifying-glass hero simulation (`MarksheetReadingScene`), vertical 10-stage Student Journey Spine (`/timeline`), Command Palette (`⌘K` / `Ctrl+K`), and unified branded authentication shells (`AuthBrandShell`).
 
 ---
 
 ## 3. Technology Stack & Monorepo Architecture
 
-| Tier | Technologies |
+| Tier | Verified Stack & Dependencies |
 | :--- | :--- |
-| **Frontend Web** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Radix UI, Framer Motion, TanStack Query v5, Lucide React, Sonner |
-| **Backend REST API** | Node.js, Express.js / Fastify, TypeScript, Mongoose, Zod, BullMQ, IORedis, Winston, Helmet, CORS, Multer, `file-type`, bcryptjs, jsonwebtoken |
-| **Background Processing** | Node.js, BullMQ, Redis 7, Winston, Mongoose |
-| **OCR Microservice** | Python 3.11, FastAPI, Uvicorn, Tesseract OCR (`pytesseract`), PyMuPDF (`fitz`), Pillow |
-| **Database** | MongoDB 6.0+ (Local / Atlas) with GridFS |
-| **Caching & Queues** | Redis 7 (BullMQ async processing pipelines with exponential backoff retries) |
-| **Security & Storage** | ClamAV TCP streaming socket, isolated quarantine partitions, HMAC-signed private access URLs |
+| **Frontend Web (`apps/web`)** | Next.js 15 (`App Router`), React 18.3, TypeScript, Tailwind CSS, Radix UI (`dialog`, `dropdown-menu`, `select`, `tabs`, `tooltip`), Framer Motion, TanStack Query v5, React Hook Form, Zod, `cmdk`, Lucide React, Sonner |
+| **Backend REST API (`apps/api`)** | Node.js 20+, Express 4, TypeScript, Mongoose 8, Zod, BullMQ 5, IORedis 5, Winston, Helmet, `express-rate-limit`, CORS, Multer, `file-type`, AWS SDK S3, `bcryptjs`, `jsonwebtoken` |
+| **Background Worker (`apps/worker`)** | Node.js, BullMQ 5, Redis (IORedis), Mongoose 8, Winston, Zod |
+| **OCR Microservice (`apps/ocr-service`)** | Python 3.10+, FastAPI, Uvicorn, Pydantic, RapidOCR (`rapidocr-onnxruntime` + `onnxruntime`), PyMuPDF (`fitz`), `pypdfium2`, Tesseract OCR (`pytesseract`), `pypdf`, OpenCV, Pillow |
+| **Shared Packages (`packages/*`)** | `@certischolar/shared` (TypeScript contracts, Zod validation schemas, OCR wake-retry client & unified extraction/pipeline utilities), `@certischolar/config` |
+| **Database, Storage & Queue** | MongoDB / Atlas with GridFS durability + Local / S3 adapters + Redis BullMQ async job queues with inline pipeline fallback |
+| **Transactional Email Delivery** | Google Apps Script HTTPS Mail Relay (`EMAIL_RELAY_URL`) + Brevo Transactional Email REST API (`v3/smtp/email`) fallback with branded HTML/plain-text templates |
 
 ```text
-CertiScholar/
+certischolar/
+├── .github/workflows/       # Automated frontend CI/CD (Vercel Hobby deployment)
 ├── apps/
-│   ├── web/           # Next.js 15 App Router Frontend (:3000)
-│   ├── api/           # REST API Service (:4000)
-│   ├── worker/        # BullMQ Background Processing Worker
-│   └── ocr-service/   # Python FastAPI OCR Microservice (:8000)
+│   ├── web/                 # Next.js 15 frontend (:3000) — 28 App Router pages
+│   ├── api/                 # Express REST API gateway (:4000) — 13 domain route modules
+│   ├── worker/              # BullMQ async pipeline worker & health check server
+│   └── ocr-service/         # Python FastAPI RapidOCR + PyMuPDF microservice (:8000)
 ├── packages/
-│   ├── shared/        # Shared types, enums, Zod schemas, API contracts
-│   └── config/        # Shared tsconfig and ESLint configurations
-├── infra/
-│   └── redis/         # Redis configuration & Windows binaries
-├── sample_documents/  # Synthetic test PDF fixtures
-└── README.md
+│   ├── shared/              # Shared TypeScript contracts, schemas, RBAC helpers & OCR pipeline utils
+│   └── config/              # Shared TypeScript & ESLint configuration
+├── infra/redis/             # Local Windows Redis configuration & binaries
+├── sample_documents/        # Synthetic sample PDF fixtures for testing
+├── .env.example             # Complete environment template (API, Storage, OCR, Relay/Brevo)
+├── docker-compose.yml       # Multi-container orchestration setup
+├── package.json             # pnpm workspaces + Turborepo orchestration
+└── turbo.json
 ```
 
 ---
 
-## 4. Implemented Modules (M1 — M10)
+## 4. Core Functional Modules (M1–M10) & Governance Suite
 
-### M1: Secure Document Intake & Antivirus Quarantine
-- Deep magic-byte inspection via `file-type` to detect MIME spoofing.
-- Staged in isolated quarantine partitions with ClamAV TCP streaming scanning (`zINSTREAM`).
-- SHA-256 deduplication and time-limited HMAC-signed URLs (60-minute expiry).
+### Pipeline Modules (M1–M10)
+- **M1 — Document Intake & Quarantine:** Magic-byte spoofing check (`file-type`), isolated quarantine staging, ClamAV TCP streaming scanner (`zINSTREAM`) with explicit `ALLOW_MOCK_SCANNER` production guard, GridFS durable storage + HMAC-signed document access URLs.
+- **M2 — OCR & Spatial Rendering Engine:** FastAPI microservice on port `8000` with lazy-loaded RapidOCR ONNX runtime, thread/memory bounding for 512MB hosts, EXIF orientation normalization, dark-background inversion handling, Otsu thresholding/deskewing, PyMuPDF 150 DPI preview rendering, and cold-start wake-retry across API & worker.
+- **M3 & M4 — Document Classification & Structured Extraction:** Multi-signal classification (`academic_marksheet`, `income_certificate`, `identity_proof`, etc.) plus specialized field extractors (`marksheet`, `income`, `identity`, `admission`, `caste`, `domicile`) with spatial coordinate matching, universal state-board/worded-numeral support, calibrated confidence scoring (`< 0.80` flags human review), and zero-field self-healing.
+- **M5 — 3-Pane Human Review Desk:** FIFO triage queue, full-bleed 3-pane workspace (`/documents/:id/review`) with inline PDF iframe/canvas preview, **Human Precedence `1.0`** audited corrections, mandatory justification, and three-way decisions (`REVIEWED`, `REJECTED`, `RETURNED_FOR_CORRECTION`).
+- **M6 — Academic Calculation & Consistency Engine:** Independent marks ratio verification rounded to 2 decimals ($\Delta \le 0.05\%$ pass, $\le 0.50\%$ warning, $> 0.50\%$ discrepancy), multi-page university transcript parsing, and credit-weighted SGPA/CGPA reconciliation.
+- **M7 — Authorised Verification Adapters:** Pluggable adapters for DigiLocker NAD, CBSE Central Registry, and State Revenue e-District portals, with startup guardrail prohibiting simulated providers in production.
+- **M8 — Scholarship Rule Engine & Awards Desk:** Deterministic AST evaluator (`GTE`, `LTE`, `EQ`, `IN`, `NOT_IN`, `BOOLEAN_TRUE`, `BETWEEN`) enforcing precedence (`Human Correction 1.0 > Academic Math 0.98 > Field Extraction 0.80 > Raw OCR`) and Scholarship Officer committee triage (`/scholarships/triage`).
+- **M9 — Explainable Recommendations Engine:** Composite ranking across Tier Priority (40%), Rule Match (30%), Document Readiness (15%), Financial Need (10%), and Deadline Urgency (5%) with pass/fail factor breakdown and gap analysis (`/recommendations`).
+- **M10 — Journey Timeline, Audit Ledger & Admin Governance:** 10-stage vertical student journey (`/timeline`), immutable append-only Audit Trail Explorer (`/admin/audit`), Rule Builder & Applicant Test Harness (`/admin/rules`), System Health (`/admin/health`), Operational Reports (`/admin/reports`), and 6-surface Admin Configuration (`/admin/configuration`).
 
-### M2: OCR & Text Extraction Engine
-- High-performance FastAPI Python microservice running on port `8000`.
-- Automatic dark-mode inversion detection, Otsu adaptive thresholding, deskewing, and 300 DPI rasterization.
-- Extracts spatial token bounding boxes `(x, y, width, height)` and word-level confidence ratings.
-
-### M3: Document Classification & Quality Assessment
-- Multi-signal evidence scoring across document headers, layouts, and institutional seals.
-- Covers Academic Marksheets, Income Certificates, and Identity Proofs (Aadhaar / Voter ID).
-- Audited role-gated manual override for Verification Officers.
-
-### M4: Structured Field Extraction & Calibrated Confidence
-- Specialized extractors (`MarksheetExtractor`, `IncomeExtractor`, `IdentityExtractor`).
-- Normalizes ISO dates, INR currency amounts, and percentages.
-- Computes calibrated field confidence ($0.0 \dots 1.0$) and flags values below 0.80 for mandatory human review.
-
-### M5: Human Review Desk & 3-Pane Review Workspace
-- Full-bleed 3-pane verification workspace (`/documents/:id/review`) with synchronized pan/zoom canvas.
-- Signature Animation 5 Evidence Tether SVG connecting field cards to document bounding boxes.
-- Three-way decisions: Approve (`REVIEWED`), Reject (`REJECTED`), and Return for Correction (`RETURNED_FOR_CORRECTION`).
-
-### M6: Academic Calculation & Consistency Engine
-- Recomputes total marks, maximum marks, and overall percentage rounded strictly to 2 decimal places.
-- Evaluates discrepancy variance ($\Delta \le 0.05\%$ PASS, $\le 0.50\%$ WARNING, $> 0.50\%$ FAIL).
-- UGC credit-weighted SGPA/CGPA aggregation and cross-record progression checks.
-
-### M7: Authorised Document Verification Adapters
-- Pluggable connectors for DigiLocker NAD, CBSE Central Registry, and State Revenue Department Tahsildar portals.
-- Strict production guardrail: blocks startup if simulated adapters are detected in production environments.
-- Honest availability reporting: routes to audited manual attestation when external registries are offline.
-
-### M8: Scholarship Rule Engine & Eligibility Evaluation
-- Deterministic AST rule engine supporting `GTE`, `LTE`, `EQ`, `IN`, `NOT_IN`, `BOOLEAN_TRUE`, and `BETWEEN`.
-- Authoritative value precedence: Human Correction ($1.0$) > Academic Math ($0.98$) > Field Extraction ($0.80$) > Raw OCR.
-- Strict missing data handling: unprovided data is never assumed to be 0.
-- Scholarship Officer Awards Desk (`/scholarships/triage`) with capacity cards and batch award mode.
-
-### M9: Explainable Scholarship Recommendation Engine
-- Deterministic composite scoring: Tier Priority (40%), M8 Rule Match (30%), Document Readiness (15%), Financial Need (10%), Deadline Urgency (5%).
-- 8-category match taxonomy (`STRONG_MATCH`, `POTENTIAL_MATCH`, `REQUIRES_DOCUMENT_REVIEW`, `NOT_ELIGIBLE`, etc.).
-- Deep Factor Explainability modal detailing criteria pass/fail reasons and gap analysis.
-
-### M10: Application Timeline, Governance & Audit Trail
-- 10-stage vertical journey spine (`/timeline`) with role-based privacy masking.
-- Read-only append-only Audit Trail Explorer (`/admin/audit`) with expandable before/after diffs and redacted secrets.
-- Administrator Governance Dashboard (`/dashboard`, `/admin`) featuring 4 operating numbers, system pulse, throughput curve, and No-Code Rule Builder & Test Harness (`/admin/rules`).
-- Unified Configuration Suite (`/admin/configuration`, `/admin/health`) across 6 institutional surfaces.
+### Institutional Staff Governance, Onboarding & Security Email Architecture
+- **Direct Officer Provisioning (`/admin/staff` & Configuration -> `Users and access`):** Administrators can directly provision `Verification Officer`, `Scholarship Officer`, and `System Administrator` accounts with Web Crypto CSPRNG 20-character temporary passwords, automatic welcome emails, one-time copyable credential cards, and configurable `mustChangePassword` enforcement.
+- **Lifecycle & Session Governance:** Admins can search/filter the live staff directory (`Staff Directory` + KPI summary strip), update roles/departments, issue forced temporary credential resets, suspend/reactivate accounts with immediate refresh-token/session revocation, and self-lockout protection.
+- **Single-Use Institutional Invitations (`/register?invite=`):** Admins issue role-scoped invites (`Verification Officer`, `Scholarship Officer` — public `ADMIN` invite escalation blocked) with optional recipient name/email pre-fill, locked email verification on `/register`, atomic single-use redemption, and instant revocation.
+- **Forced First-Login Password Rotation (`/force-password-change`):** Edge middleware + auth provider intercept provisioned staff with `mustChangePassword=true` and enforce setting a permanent password before workspace entry.
+- **OWASP Password Reset & Transactional Email Service:**
+  - `/forgot-password`, `/verify-reset-token`, and `/reset-password` implement cryptographically random 15-minute SHA-256-hashed single-use tokens, uniform anti-enumeration responses, URL token scrubbing into session state, `Referrer-Policy: no-referrer` headers, strict password complexity validation, rate limiting, and full session invalidation upon reset.
+  - Reusable server-side mail abstraction supports Google Apps Script HTTPS Relay (`EMAIL_RELAY_URL` + `EMAIL_RELAY_SECRET`) and Brevo REST API (`https://api.brevo.com/v3/smtp/email`) with responsive Charcoal (`#18181B`), Warm Orange (`#E27335`), and White branded templates.
 
 ---
 
-## 5. Multi-Layer RBAC & Security Architecture
+## 5. Multi-Layer RBAC & Route Authorization Matrix
 
-CertiScholar implements a 4-tier defense-in-depth model that eliminates client-side URL bypasses:
+CertiScholar enforces **4-tier defense-in-depth**:
+1. **Next.js Edge Middleware (`middleware.ts`)** — JWT verification, forced password rotation redirect, and route role checks.
+2. **Dashboard Layout Shell (`dashboard-layout.tsx`)** — Immediate client suppression and redirect to `/403` on unauthorized navigation.
+3. **Component `<RoleGuard>`** — Fail-closed page wrappers across restricted workspaces.
+4. **Express Backend RBAC (`authenticate` + `authorize(...)`)** — Server-side verification on every `/api/v1/*` route.
 
-```text
-[Incoming Request]
-       │
-       ▼
-[Layer 1: Edge Middleware] ────────► Cryptographic JWT decoding & route permission check
-       │
-       ▼
-[Layer 2: Dashboard Layout] ───────► Suppresses child mounting & redirects to 403 on client bypass
-       │
-       ▼
-[Layer 3: Page RoleGuard] ─────────► Component-level fail-closed protection
-       │
-       ▼
-[Layer 4: Backend REST API] ───────► Strict Fastify authorize(UserRole...) middleware
-```
-
-### Route Authorization Matrix
-
-| Surface | Path | Student | Verification Officer | Scholarship Officer | Admin |
+| Surface / Route Group | Path(s) | Student | Verification Officer | Scholarship Officer | Admin |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Student Workspace** | `/dashboard`, `/documents`, `/documents/upload` | ✅ | ❌ | ❌ | ✅ |
-| **Recommendations & Journey** | `/recommendations`, `/timeline` | ✅ | ❌ | ❌ | ✅ |
+| **Public & Auth Recovery** | `/`, `/trust`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/403` | Public | Public | Public | Public |
+| **Mandatory Rotation** | `/force-password-change` | Authenticated | Authenticated | Authenticated | Authenticated |
+| **Dashboard & Profile** | `/dashboard`, `/profile` | ✅ | ✅ | ✅ | ✅ |
+| **Student Documents & Applications** | `/documents`, `/documents/upload`, `/documents/:id`, `/scholarships`, `/applications`, `/applications/:id`, `/recommendations`, `/timeline` | ✅ | Partial* | Partial* | ✅ |
 | **3-Pane Review Desk** | `/documents/:id/review` | ❌ | ✅ | ❌ | ✅ |
-| **Awards Desk & Triage** | `/scholarships/triage`, `/applications/:id` | ❌ | ❌ | ✅ | ✅ |
-| **Governance & Rules** | `/admin`, `/admin/rules`, `/admin/configuration` | ❌ | ❌ | ❌ | ✅ |
-| **Audit Trail Explorer** | `/admin/audit` | ❌ | ✅ | ❌ | ✅ |
+| **Awards Desk & Triage** | `/scholarships/triage` | ❌ | ❌ | ✅ | ✅ |
 | **Operational Reports** | `/admin/reports` | ❌ | ✅ | ✅ | ✅ |
+| **Audit Trail Explorer** | `/admin/audit` | ❌ | ✅ | ❌ | ✅ |
+| **Staff Governance & Admin Suite** | `/admin`, `/admin/staff`, `/admin/rules`, `/admin/scholarships`, `/admin/configuration`, `/admin/health` | ❌ | ❌ | ❌ | ✅ |
+
+*\*Verification Officers access document queues (`/documents`); Scholarship Officers view scholarship catalogs and application records.*
+
+### Backend API Endpoint Modules (`/api/v1`)
+Mounted in `apps/api/src/routes/index.ts`:
+- `/auth` (login, register, refresh, logout, profile, change-password, forgot-password, verify-reset-token, reset-password, invitations)
+- `/admin/staff` (staff directory, direct officer provisioning, status suspension/reactivation, role/department update, temp credential reset)
+- `/documents`, `/reviews`, `/academic`, `/verification`
+- `/scholarships`, `/applications`, `/recommendations`
+- `/timeline`, `/audit`, `/reports`, `/notifications`
 
 ---
 
-## 6. Getting Started & Running Locally
+## 6. Getting Started & Local Setup
 
 ### Prerequisites
 - **Node.js**: `>= 20.x`
-- **pnpm**: `>= 9.x`
+- **pnpm**: `10.x` (`packageManager: pnpm@10.15.1`)
 - **Python**: `>= 3.10` with `pip`
-- **Redis Server**: `127.0.0.1:6379`
-- **MongoDB**: `127.0.0.1:27017`
-- **Tesseract OCR**: Installed locally
+- **MongoDB**: Local (`127.0.0.1:27017`) or MongoDB Atlas URI
+- **Redis**: Local Redis server (`127.0.0.1:6379`) or `REDIS_URL`
 
 ### 1. Environment Configuration
-Create `.env` in repository root:
+Copy `.env.example` to `.env` (and configure `apps/api/.env` + `apps/web/.env.local` for workspace dev if needed):
+
 ```env
 NODE_ENV=development
 MONGO_URI=mongodb://127.0.0.1:27017/certischolar
@@ -199,77 +153,88 @@ REDIS_PORT=6379
 API_PORT=4000
 WEB_URL=http://localhost:3000
 API_URL=http://localhost:4000/api/v1
-JWT_ACCESS_SECRET=certischolar-development-access-secret-key-32chars
-JWT_REFRESH_SECRET=certischolar-development-refresh-secret-key-32chars
+JWT_ACCESS_SECRET=<generate-32plus-char-secret>
+JWT_REFRESH_SECRET=<generate-32plus-char-secret>
 STORAGE_PROVIDER=local
 STORAGE_LOCAL_PATH=./storage
 SCANNER_PROVIDER=mock
 OCR_SERVICE_URL=http://127.0.0.1:8000
+FRONTEND_URL=http://localhost:3000
+
+# Transactional Email (Google Apps Script HTTPS Relay or Brevo REST API)
+EMAIL_RELAY_URL=<apps-script-web-app-exec-url>
+EMAIL_RELAY_SECRET=<shared-relay-secret>
+BREVO_API_KEY=<optional-brevo-v3-api-key>
+BREVO_SENDER_NAME=CertiScholar
+BREVO_SENDER_EMAIL=your-verified-sender@example.com
 ```
 
-### 2. Install Dependencies & Build
+### 2. Install & Build
+
 ```bash
-# 1. Install Node.js monorepo dependencies
 pnpm install
-
-# 2. Install Python OCR microservice dependencies
 pip install -r apps/ocr-service/requirements.txt
-
-# 3. Build shared packages
 pnpm run build
+pnpm --filter @certischolar/api seed
 ```
 
-### 3. Launch Development Daemons
+### 3. Run All Services
+
 ```bash
-# Terminal 1: Redis Daemon
+# Terminal 1: Redis
 redis-server
 
 # Terminal 2: Python OCR Microservice (Port 8000)
 python -m uvicorn app.main:app --app-dir apps/ocr-service --host 127.0.0.1 --port 8000
 
-# Terminal 3: REST API Server (Port 4000)
-pnpm --filter @certischolar/api dev
-
-# Terminal 4: BullMQ Background Worker
-pnpm --filter @certischolar/worker dev
-
-# Terminal 5: Next.js Web Frontend (Port 3000)
-pnpm --filter @certischolar/web dev
+# Terminal 3: API + Worker + Web Dev
+pnpm run dev:all
 ```
 
----
+### 4. Seeded Development Personas (`apps/api/src/scripts/seed.ts`)
 
-## 7. Verified Test Accounts & URLs
-
-| Role | Email | Password | Primary Accessible URLs |
-| :--- | :--- | :--- | :--- |
-| **Student** | `student@certischolar.com` | `Password123!` | `/dashboard`, `/documents`, `/documents/upload`, `/recommendations`, `/timeline` |
-| **Verification Officer** | `officer@certischolar.com` | `Password123!` | `/dashboard`, `/documents` (Triage), `/documents/:id/review`, `/admin/reports` |
-| **Scholarship Officer** | `scholarship@certischolar.com` | `Password123!` | `/dashboard`, `/scholarships`, `/scholarships/triage`, `/applications/:id` |
-| **Administrator** | `admin@certischolar.com` | `Admin@123` | `/dashboard`, `/admin/audit`, `/admin/rules`, `/admin/configuration`, `/admin/health` |
+| Role | Email | Default Seed Password |
+| :--- | :--- | :--- |
+| **Student** | `student@certischolar.com` | `Student@123` |
+| **Verification Officer** | `officer@certischolar.com` | `Officer@123` |
+| **Scholarship Officer** | `scholarship@certischolar.com` | `Scholarship@123` |
+| **Administrator** | `admin@certischolar.com` | `Admin@123` |
 
 ---
 
-## 8. Automated Test Suite (194 / 194 Tests Passing)
+## 7. Automated Test Verification Suite (256 / 256 Tests Passing)
 
-Execute the full monorepo test suite across all services:
+Every test suite across the Node/TypeScript monorepo (`pnpm test`) and the Python FastAPI OCR microservice (`pytest`) passes at **100%** with zero skipped or failing assertions:
 
 ```bash
-# Run tests across all workspace packages via Turbo
+# Run full JavaScript/TypeScript monorepo test suite (Vitest via Turborepo)
 pnpm test
 
-# Run TypeScript typechecks
+# Run Python OCR microservice test suite (Pytest)
+python -m pytest apps/ocr-service/tests -v
+
+# Run frontend TypeScript typecheck
 pnpm --filter @certischolar/web typecheck
 ```
 
-### Monorepo Test Summary
+### Verified Automated Test Breakdown
 
-| Package | Test Files | Tests | Status |
-| :--- | :--- | :--- | :--- |
-| `@certischolar/web` | `rbac.test.ts`, `presentation.test.ts`, `format.test.ts` | **48 passed** | ✅ 100% Pass |
-| `@certischolar/api` | `m1` through `m10`, `notifications` (11 test files) | **90 passed** | ✅ 100% Pass |
-| `@certischolar/worker` | BullMQ processors, scanners, classifiers, normalizers (10 files) | **56 passed** | ✅ 100% Pass |
-| **Total Automated Suite** | **24 Test Suites** | **194 Tests** | **✅ 100% Pass Rate** |
+| Workspace / Service | Runner | Suites / Files | Verified Test Cases | Status |
+| :--- | :--- | :---: | :---: | :---: |
+| `@certischolar/api` | Vitest 2.1 | **14 files** (`m1`–`m10`, `notifications`, `scanner-config`, `email-password-reset`, `staff-onboarding`) | **130 passed** | ✅ 100% Pass |
+| `@certischolar/worker` | Vitest 2.1 | **10 files** (scanners, local storage, classifier, normalizers, field extractor, BullMQ processors) | **64 passed** | ✅ 100% Pass |
+| `@certischolar/web` | Vitest 2.1 | **3 files** (`rbac.test.ts`: 16, `presentation.test.ts`: 21, `format.test.ts`: 12) | **49 passed** | ✅ 100% Pass |
+| **`pnpm test` (Vitest Subtotal)** | **Turborepo** | **27 files** | **243 tests passed** | **✅ 100% Pass** |
+| `apps/ocr-service` | Pytest 9.2 | **3 files** (`test_health.py`: 1, `test_ocr_api.py`: 10, `test_preprocessor.py`: 2) | **13 passed** | ✅ 100% Pass |
+| **Platform Total** | **All Services** | **30 Test Suites** | **256 / 256 Tests** | **✅ 100% Pass** |
+
+---
+
+## 8. Contributors
+
+- **Vaibhav Tyagi** (`thevaibhavtyagi`) — Platform Architecture, Core Pipeline Modules, Staff Governance, OWASP Auth/Reset & Email Infrastructure, UI/UX Engineering
+- **Parmeet Kaur** (`parmeetkxur`) — Document Pipeline Resilience, Extractors & Scanners, Inline Fallbacks, Theme & UX Refinements, OCR Memory/Thread Tuning
+- **Meetr** — Storage Adapter Durability, Render/Vercel Deployment Tooling, Worker Health Endpoints, Package Resolution & CI Automation
 
 ---
 
