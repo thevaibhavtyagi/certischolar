@@ -71,34 +71,60 @@ export function CommandPalette({
               <span>
                 {role === 'verification_officer'
                   ? 'All Ingested Documents'
+                  : role === 'scholarship_officer'
+                  ? 'Candidate Records'
+                  : role === 'admin'
+                  ? 'Global Documents Repository'
                   : 'My Documents Repository'}
               </span>
             </div>
             <CommandShortcut>G D</CommandShortcut>
           </CommandItem>
 
-          <CommandItem
-            onSelect={() => navigateTo('/documents/upload')}
-            className="flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2.5">
-              <UploadCloud className="h-4 w-4 text-lens-600 dark:text-lens-400" />
-              <span>Upload New Document</span>
-            </div>
-            <CommandShortcut>U</CommandShortcut>
-          </CommandItem>
-
-          {role === 'verification_officer' && (
+          {(role === 'student' || role === 'admin') && (
             <CommandItem
-              onSelect={() => navigateTo('/documents?filter=review')}
+              onSelect={() => navigateTo('/documents/upload')}
               className="flex items-center justify-between"
             >
               <div className="flex items-center gap-2.5">
-                <ShieldAlert className="h-4 w-4 text-amber-500" />
-                <span>Open Exception Review Queue</span>
+                <UploadCloud className="h-4 w-4 text-lens-600 dark:text-lens-400" />
+                <span>Upload New Document</span>
               </div>
-              <CommandShortcut>R</CommandShortcut>
+              <CommandShortcut>U</CommandShortcut>
             </CommandItem>
+          )}
+
+          {role === 'verification_officer' && (
+            <>
+              <CommandItem
+                onSelect={() => navigateTo('/documents?filter=review')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2.5">
+                  <ShieldAlert className="h-4 w-4 text-amber-500" />
+                  <span>Open Exception Review Queue</span>
+                </div>
+                <CommandShortcut>R</CommandShortcut>
+              </CommandItem>
+              <CommandItem
+                onSelect={() => navigateTo('/audit')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2.5">
+                  <History className="h-4 w-4 text-slate-500" />
+                  <span>Immutable Audit Trail Explorer</span>
+                </div>
+              </CommandItem>
+              <CommandItem
+                onSelect={() => navigateTo('/reports')}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2.5">
+                  <BarChart3 className="h-4 w-4 text-slate-500" />
+                  <span>Operational Reports &amp; Aggregates</span>
+                </div>
+              </CommandItem>
+            </>
           )}
         </CommandGroup>
 
@@ -112,9 +138,25 @@ export function CommandPalette({
           >
             <div className="flex items-center gap-2.5">
               <Award className="h-4 w-4 text-indigo-500" />
-              <span>Scholarships Catalogue</span>
+              <span>
+                {role === 'scholarship_officer' || role === 'admin'
+                  ? 'Scholarship Schemes & Rules'
+                  : 'Scholarships Catalogue'}
+              </span>
             </div>
           </CommandItem>
+
+          {role === 'scholarship_officer' && (
+            <CommandItem
+              onSelect={() => navigateTo('/reports')}
+              className="flex items-center justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                <BarChart3 className="h-4 w-4 text-slate-500" />
+                <span>Operational Reports &amp; Aggregates</span>
+              </div>
+            </CommandItem>
+          )}
 
           {role === 'student' && (
             <>

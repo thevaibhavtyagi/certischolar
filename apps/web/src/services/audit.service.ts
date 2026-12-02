@@ -44,24 +44,9 @@ export const auditService = {
     const qs = query.toString();
     const endpoint = `/audit/export${qs ? `?${qs}` : ''}`;
 
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}${endpoint}`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-      },
-    });
-
-    if (!res.ok) {
-      throw new Error(`Failed to export audit log: ${res.statusText}`);
-    }
-
-    const blob = await res.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = params.format === 'json' ? 'certischolar_audit_trail.json' : 'certischolar_audit_trail.csv';
-    document.body.appendChild(a);
-    a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+    await apiClient.downloadBlob(
+      endpoint,
+      params.format === 'json' ? 'certischolar_audit_trail.json' : 'certischolar_audit_trail.csv'
+    );
   },
 };

@@ -63,6 +63,8 @@ describe('RBAC & Route Protection Suite', () => {
       expect(isRouteAllowedForRole('/admin/configuration', role)).toBe(false);
       expect(isRouteAllowedForRole('/admin/health', role)).toBe(false);
       expect(isRouteAllowedForRole('/admin/reports', role)).toBe(false);
+      expect(isRouteAllowedForRole('/audit', role)).toBe(false);
+      expect(isRouteAllowedForRole('/reports', role)).toBe(false);
     });
 
     it('DENIES access to verification review workspace for student', () => {
@@ -103,6 +105,8 @@ describe('RBAC & Route Protection Suite', () => {
 
     it('ALLOWS access to verification review workspace, audit, reports, and verification surfaces', () => {
       expect(isRouteAllowedForRole('/documents/doc_123/review', role)).toBe(true);
+      expect(isRouteAllowedForRole('/audit', role)).toBe(true);
+      expect(isRouteAllowedForRole('/reports', role)).toBe(true);
       expect(isRouteAllowedForRole('/admin/audit', role)).toBe(true);
       expect(isRouteAllowedForRole('/admin/reports', role)).toBe(true);
       expect(isRouteAllowedForRole('/dashboard', role)).toBe(true);
@@ -123,7 +127,9 @@ describe('RBAC & Route Protection Suite', () => {
 
     it('ALLOWS access to awards desk, triage, operational reports, and application decision workspace', () => {
       expect(isRouteAllowedForRole('/scholarships/triage', role)).toBe(true);
+      expect(isRouteAllowedForRole('/reports', role)).toBe(true);
       expect(isRouteAllowedForRole('/admin/reports', role)).toBe(true);
+      expect(isRouteAllowedForRole('/audit', role)).toBe(false);
       expect(isRouteAllowedForRole('/applications/app_123', role)).toBe(true);
       expect(isRouteAllowedForRole('/dashboard', role)).toBe(true);
       expect(isRouteAllowedForRole('/scholarships', role)).toBe(true);
@@ -150,6 +156,8 @@ describe('RBAC & Route Protection Suite', () => {
 
   describe('getRequiredRoleForRoute', () => {
     it('returns appropriate labels for restricted surfaces', () => {
+      expect(getRequiredRoleForRoute('/audit')).toBe('Verification Officer or Administrator');
+      expect(getRequiredRoleForRoute('/reports')).toBe('Staff Officer or Administrator');
       expect(getRequiredRoleForRoute('/admin/rules')).toBe('System Administrator');
       expect(getRequiredRoleForRoute('/admin/configuration')).toBe('System Administrator');
       expect(getRequiredRoleForRoute('/admin/audit')).toBe('Verification Officer or Administrator');

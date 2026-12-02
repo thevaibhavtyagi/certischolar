@@ -301,12 +301,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       },
       {
         title: 'Audit explorer',
-        href: '/admin/audit',
+        href: '/audit',
         icon: History,
       },
       {
         title: 'Operational reports',
-        href: '/admin/reports',
+        href: '/reports',
         icon: BarChart3,
       },
     ];
@@ -349,7 +349,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       },
       {
         title: 'Operational reports',
-        href: '/admin/reports',
+        href: '/reports',
         icon: BarChart3,
       },
     ];

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { authService, type LoginPayload, type RegisterPayload } from '../services/auth.service';
 import { apiClient } from '../lib/api';
 import type { User, AuthResponse } from '../types';
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSessionExpired, setIsSessionExpired] = useState<boolean>(false);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Listen for session expiry events dispatched by API client
   useEffect(() => {
@@ -70,20 +72,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (e.key === 'certischolar_access_token' || e.key === 'accessToken' || e.key === null) {
         const storedToken = apiClient.getAccessToken();
         if (!storedToken) {
+          queryClient.clear();
           setUser(null);
           setToken(null);
         } else if (storedToken !== token) {
+          queryClient.clear();
           initAuth();
         }
       }
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [token, initAuth]);
+  }, [token, initAuth, queryClient]);
 
   const login = async (data: LoginPayload): Promise<AuthResponse> => {
     setIsLoading(true);
     try {
+      queryClient.clear();
       const res = await authService.login(data);
       setUser(res.user);
       setToken(res.accessToken);
@@ -96,6 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (data: RegisterPayload): Promise<AuthResponse> => {
     setIsLoading(true);
     try {
+      queryClient.clear();
       const res = await authService.register(data);
       setUser(res.user);
       setToken(res.accessToken);
@@ -112,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Continue cleanup regardless of network response
     } finally {
+      queryClient.clear();
       setUser(null);
       setToken(null);
       setIsLoading(false);

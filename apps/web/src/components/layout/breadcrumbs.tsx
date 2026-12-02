@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { isRouteAllowedForRole } from '../../lib/rbac';
 
 interface BreadcrumbsProps {
   role?: string;
@@ -35,7 +36,7 @@ const ROUTE_LABELS: Record<string, string> = {
   rules: 'Scholarship Rules',
   health: 'System Health',
   audit: 'Audit Trail',
-  reports: 'Reports',
+  reports: 'Operational Reports',
   'domain-test': 'Domain UI Audit',
 };
 
@@ -88,23 +89,30 @@ export function Breadcrumbs({ role = 'student', className }: BreadcrumbsProps) {
         {ROLE_DISPLAY_NAMES[role] || 'Workspace'}
       </Link>
 
-      {items.map((item) => (
-        <React.Fragment key={item.href}>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 shrink-0" />
-          {item.isLast ? (
-            <span className="font-semibold text-ink-900 dark:text-slate-100 capitalize truncate max-w-[140px] xl:max-w-[200px]">
-              {item.label}
-            </span>
-          ) : (
-            <Link
-              href={item.href}
-              className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors capitalize truncate max-w-[110px] xl:max-w-[150px]"
-            >
-              {item.label}
-            </Link>
-          )}
-        </React.Fragment>
-      ))}
+      {items.map((item) => {
+        const canLink = !item.isLast && isRouteAllowedForRole(item.href, role);
+        return (
+          <React.Fragment key={item.href}>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 shrink-0" />
+            {item.isLast ? (
+              <span className="font-semibold text-ink-900 dark:text-slate-100 capitalize truncate max-w-[140px] xl:max-w-[200px]">
+                {item.label}
+              </span>
+            ) : canLink ? (
+              <Link
+                href={item.href}
+                className="font-medium text-slate-500 dark:text-slate-400 hover:text-ink-900 dark:hover:text-white transition-colors capitalize truncate max-w-[110px] xl:max-w-[150px]"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <span className="font-medium text-slate-400 dark:text-slate-500 capitalize truncate max-w-[110px] xl:max-w-[150px]">
+                {item.label}
+              </span>
+            )}
+          </React.Fragment>
+        );
+      })}
     </nav>
   );
 }

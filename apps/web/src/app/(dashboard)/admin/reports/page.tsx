@@ -6,7 +6,7 @@ import { RoleGuard } from '../../../../components/auth/role-guard';
 
 export default function AdminReportsPage() {
   return (
-    <RoleGuard allowedRoles={['admin', 'verification_officer']}>
+    <RoleGuard allowedRoles={['admin', 'verification_officer', 'scholarship_officer']}>
       <div className="space-y-6 max-w-7xl mx-auto">
         <OperationalReportingDashboard />
       </div>

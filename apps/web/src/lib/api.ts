@@ -233,6 +233,79 @@ class ApiClient {
     return this.request<T>(endpoint, { ...options, method: 'DELETE' });
   }
 
+  async downloadBlob(
+    endpoint: string,
+    fallbackFilename: string,
+    isRetry = false
+  ): Promise<void> {
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const headers: Record<string, string> = {};
+    const token = this.getAccessToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_URL}${cleanEndpoint}`, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    });
+
+    if (response.status === 401 && !isRetry) {
+      const refresh = this.getRefreshToken();
+      if (refresh && !this.isRefreshing) {
+        this.isRefreshing = true;
+        try {
+          const refreshRes = await fetch(`${API_URL}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken: refresh }),
+            credentials: 'include',
+          });
+          const refreshData = await refreshRes.json().catch(() => null);
+          if (refreshRes.ok && refreshData?.data?.accessToken) {
+            this.setAccessToken(refreshData.data.accessToken);
+            if (refreshData.data.refreshToken) {
+              this.setRefreshToken(refreshData.data.refreshToken);
+            }
+            this.isRefreshing = false;
+            return this.downloadBlob(endpoint, fallbackFilename, true);
+          }
+        } catch {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cs:session-expired'));
+          }
+        } finally {
+          this.isRefreshing = false;
+        }
+      }
+    }
+
+    if (!response.ok) {
+      const errBody = await response.json().catch(() => null);
+      const message =
+        errBody?.error?.message ||
+        errBody?.message ||
+        `Download failed with status ${response.status}`;
+      const code = errBody?.error?.code || errBody?.code || 'DOWNLOAD_FAILED';
+      throw new ApiError(response.status, message, code, errBody?.error?.details);
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition');
+    const filenameMatch = disposition?.match(/filename="?([^";]+)"?/i);
+    const filename = filenameMatch?.[1] || fallbackFilename;
+
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  }
+
   upload<T>(
     endpoint: string,
     formData: FormData,

@@ -110,20 +110,31 @@ export function isRouteAllowedForRole(pathname: string, role?: string | null): b
     return true;
   }
 
-  // 4. Administrator Governance Domain (/admin/*)
+  // 4. Shared Institutional Oversight Routes (/audit, /reports)
+  // Role-clean URLs for Verification Officers and Scholarship Officers (Admins also permitted)
+  if (norm === '/audit' || norm.startsWith('/audit/')) {
+    return userRole === UserRole.VERIFICATION_OFFICER;
+  }
+  if (norm === '/reports' || norm.startsWith('/reports/')) {
+    return (
+      userRole === UserRole.VERIFICATION_OFFICER ||
+      userRole === UserRole.SCHOLARSHIP_OFFICER
+    );
+  }
+
+  // 5. Administrator Governance Domain (/admin/*)
   // Students are 100% forbidden from any /admin route
   if (norm.startsWith('/admin')) {
     if (userRole === UserRole.STUDENT) {
       return false;
     }
-    // Operational reports are accessible to verification & scholarship officers
+    // Backwards-compatible aliases while Admin exclusively governs /admin/*
     if (norm === '/admin/reports' || norm.startsWith('/admin/reports/')) {
       return (
         userRole === UserRole.VERIFICATION_OFFICER ||
         userRole === UserRole.SCHOLARSHIP_OFFICER
       );
     }
-    // Read-only audit trail accessible to verification officers per institutional oversight
     if (norm === '/admin/audit' || norm.startsWith('/admin/audit/')) {
       return userRole === UserRole.VERIFICATION_OFFICER;
     }
@@ -186,10 +197,10 @@ export function isRouteAllowedForRole(pathname: string, role?: string | null): b
 export function getRequiredRoleForRoute(pathname: string): string {
   const norm = normalizePath(pathname);
 
-  if (norm === '/admin/reports' || norm.startsWith('/admin/reports/')) {
+  if (norm === '/reports' || norm.startsWith('/reports/') || norm === '/admin/reports' || norm.startsWith('/admin/reports/')) {
     return 'Staff Officer or Administrator';
   }
-  if (norm === '/admin/audit' || norm.startsWith('/admin/audit/')) {
+  if (norm === '/audit' || norm.startsWith('/audit/') || norm === '/admin/audit' || norm.startsWith('/admin/audit/')) {
     return 'Verification Officer or Administrator';
   }
   if (norm.startsWith('/admin')) {
