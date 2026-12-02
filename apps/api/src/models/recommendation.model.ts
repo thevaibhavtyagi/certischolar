@@ -163,7 +163,7 @@ const RecommendationBatchSchema = new Schema<IRecommendationBatchDocument>(
     lastRefreshedAt: { type: Date, default: Date.now },
     triggerEvent: {
       type: String,
-      enum: ['ON_DEMAND', 'M5_REVIEW', 'M6_RECALC', 'M7_VERIFY', 'M8_APPLICATION', 'RULES_UPDATE'],
+      enum: ['ON_DEMAND', 'UPSTREAM_CHANGE', 'M5_REVIEW', 'M6_RECALC', 'M7_VERIFY', 'M8_APPLICATION', 'RULES_UPDATE'],
       default: 'ON_DEMAND',
     },
     profileSnapshot: {

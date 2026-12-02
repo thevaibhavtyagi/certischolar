@@ -24,10 +24,16 @@ export class TimelineService {
   ): Promise<TimelineFeedResponse> {
     const studentObjId = new Types.ObjectId(studentId.toString());
 
-    // 1. Fetch all student's documents to get their IDs
+    // 1. Fetch all student's documents to get both _id and publicId identifiers
     const documents = await DocumentModel.find({ owner: studentObjId }).lean();
-    const documentIds = documents.map((d) => d._id.toString());
-    const docMap = new Map(documents.map((d) => [d._id.toString(), d]));
+    const documentIds = documents.flatMap((d) =>
+      d.publicId ? [d._id.toString(), d.publicId] : [d._id.toString()]
+    );
+    const docMap = new Map<string, any>();
+    for (const d of documents) {
+      docMap.set(d._id.toString(), d);
+      if (d.publicId) docMap.set(d.publicId, d);
+    }
 
     // 2. Fetch all student's scholarship applications
     const applications = await ScholarshipApplicationModel.find({ studentId: studentObjId })
@@ -132,9 +138,9 @@ export class TimelineService {
     // 6. Chronological sort (newest first)
     scopedEvents.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-    // 7. Calculate overall stages summary
+    // 7. Calculate overall stages summary (use MongoDB _ids cleanly for VerificationResultModel)
     const verifications = await VerificationResultModel.find({
-      documentId: { $in: documentIds.map((id) => new Types.ObjectId(id)) },
+      documentId: { $in: documents.map((d) => d._id) },
     }).lean();
 
     const selectedApp = query.applicationId ? appMap.get(query.applicationId) : undefined;

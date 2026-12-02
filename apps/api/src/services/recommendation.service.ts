@@ -7,6 +7,12 @@ import {
   type ScholarshipComparisonMatrix,
 } from '@certischolar/shared';
 import { RecommendationBatchModel } from '../models/recommendation.model.js';
+import { DocumentModel } from '../models/document.model.js';
+import { AcademicCalculationModel } from '../models/academic-calculation.model.js';
+import { ScholarshipApplicationModel } from '../models/scholarship-application.model.js';
+import { ScholarshipModel } from '../models/scholarship.model.js';
+import { VerificationResultModel } from '../models/verification-result.model.js';
+import { ReviewRecordModel } from '../models/review-record.model.js';
 import { RecommendationEngineService } from './recommendation-engine.service.js';
 import { auditService } from './audit.service.js';
 import { logger } from '../config/logger.js';
@@ -38,13 +44,19 @@ export class RecommendationService {
       .sort({ generatedAt: -1 })
       .lean();
 
-    // If no batch exists or older than 30 minutes, generate fresh
-    const isStale =
+    // Regenerate immediately if batch is missing, > 30m old, or any upstream document/evaluation/scholarship changed since generation
+    const isAgeStale =
       !batch ||
       new Date().getTime() - new Date(batch.generatedAt).getTime() > 30 * 60 * 1000;
+    const isUpstreamStale = batch
+      ? await this.hasUpstreamUpdatesSince(studentObjId, new Date(batch.generatedAt))
+      : false;
 
-    if (!batch || isStale) {
-      batch = await this.refreshRecommendations(studentObjId, 'ON_DEMAND');
+    if (!batch || isAgeStale || isUpstreamStale) {
+      batch = await this.refreshRecommendations(
+        studentObjId,
+        isUpstreamStale ? 'UPSTREAM_CHANGE' : 'ON_DEMAND'
+      );
     }
 
     if (!batch) {
@@ -101,6 +113,56 @@ export class RecommendationService {
       batch: batchItem,
       filteredRecommendations: filtered,
     };
+  }
+
+  /**
+   * Detects whether student documents, academic calculations, reviews, authority checks,
+   * submitted applications, or active scholarship definitions changed after batch generation.
+   */
+  private async hasUpstreamUpdatesSince(
+    studentId: Types.ObjectId,
+    generatedAt: Date
+  ): Promise<boolean> {
+    try {
+      const [latestDoc, latestApp, latestCalc, latestScholarship] = await Promise.all([
+        DocumentModel.findOne({ owner: studentId }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
+        ScholarshipApplicationModel.findOne({ studentId }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
+        AcademicCalculationModel.findOne({ studentId }).sort({ createdAt: -1 }).select('createdAt').lean(),
+        ScholarshipModel.findOne({}).sort({ updatedAt: -1 }).select('updatedAt').lean(),
+      ]);
+
+      const genMs = generatedAt.getTime();
+      const timestamps = [
+        (latestDoc as any)?.updatedAt,
+        (latestApp as any)?.updatedAt,
+        (latestCalc as any)?.createdAt,
+        (latestScholarship as any)?.updatedAt,
+      ];
+
+      if (timestamps.some((t) => t && new Date(t).getTime() > genMs)) {
+        return true;
+      }
+
+      // Check review/verification changes scoped to the student's documents
+      const studentDocIds = await DocumentModel.find({ owner: studentId }).select('_id').lean();
+      if (studentDocIds.length > 0) {
+        const ids = studentDocIds.map((d) => d._id);
+        const [latestReview, latestVerification] = await Promise.all([
+          ReviewRecordModel.findOne({ documentId: { $in: ids } }).sort({ reviewedAt: -1 }).select('reviewedAt').lean(),
+          VerificationResultModel.findOne({ documentId: { $in: ids } }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
+        ]);
+        if (
+          ((latestReview as any)?.reviewedAt && new Date((latestReview as any).reviewedAt).getTime() > genMs) ||
+          ((latestVerification as any)?.updatedAt && new Date((latestVerification as any).updatedAt).getTime() > genMs)
+        ) {
+          return true;
+        }
+      }
+
+      return false;
+    } catch {
+      return false;
+    }
   }
 
   /**

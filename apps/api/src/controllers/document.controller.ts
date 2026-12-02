@@ -225,8 +225,17 @@ export const getRawFile = asyncHandler(async (req: Request, res: Response): Prom
         return;
       }
     } catch {
-      // Fallback to sending original buffer
+      // OCR preview unavailable
     }
+
+    res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+      success: false,
+      error: {
+        code: 'PREVIEW_UNAVAILABLE',
+        message: 'PDF raster preview rendering is temporarily unavailable.',
+      },
+    });
+    return;
   }
 
   res.setHeader('Content-Type', mimeType);

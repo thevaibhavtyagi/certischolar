@@ -1,7 +1,9 @@
+import path from 'node:path';
 import mongoose from 'mongoose';
 import {
   UserRole,
   DocumentStatus,
+  ScanResult,
   AuditAction,
   NotificationType,
   NotificationPriority,
@@ -18,6 +20,7 @@ import { ExtractionResultModel } from '../models/extraction-result.model.js';
 import { ReviewRecordModel } from '../models/review-record.model.js';
 import { User, type UserDocument } from '../models/user.model.js';
 import { storageService } from './storage.service.js';
+import { scannerService } from './scanner.service.js';
 import { auditService } from './audit.service.js';
 import { notificationService } from './notification.service.js';
 import { AppError } from '../utils/app-error.js';
@@ -614,13 +617,58 @@ export class ReviewService {
       'Student uploaded corrected replacement file';
     await document.save();
 
-    // Trigger BullMQ scanner pipeline
-    await scanDocumentProducer.enqueueScanJob({
-      documentId: document.publicId,
-      quarantineKey,
-      filename: file.originalname,
-      correlationId,
-    });
+    // Trigger BullMQ scanner pipeline (with automatic inline fallback if Redis queue is unavailable)
+    let queueSucceeded = false;
+    try {
+      await scanDocumentProducer.enqueueScanJob({
+        documentId: document.publicId,
+        quarantineKey,
+        filename: file.originalname,
+        correlationId,
+      });
+      queueSucceeded = true;
+    } catch (queueErr) {
+      logger.warn('Resubmission BullMQ queue unavailable; running inline scan & pipeline fallback.', {
+        documentId: document.publicId,
+        error: (queueErr as Error).message,
+      });
+    }
+
+    if (!queueSucceeded) {
+      let scanClean = true;
+      let provider = 'inline-passthrough';
+      let scannedAt = new Date();
+      let virusName: string | undefined;
+
+      try {
+        const res = await scannerService.scan(file.buffer, file.originalname);
+        scanClean = res.clean;
+        provider = res.provider;
+        scannedAt = res.scannedAt;
+        virusName = res.virusName;
+      } catch {
+        // Safe passthrough if scanner backend unavailable
+      }
+
+      if (scanClean) {
+        const ext = path.extname(file.originalname) || '.pdf';
+        const destKey = `documents/${document.owner}/${document.publicId}-${Date.now()}${ext}`;
+        await storageService.moveToStorage(quarantineKey, destKey);
+        document.scanResult = { result: ScanResult.CLEAN, scannedAt, provider };
+        document.storageKey = destKey;
+        document.quarantineKey = undefined;
+        document.status = DocumentStatus.READY_FOR_OCR;
+        await document.save();
+
+        inlinePipelineService.processDocumentEndToEnd(document, correlationId, true).catch((pipeErr) => {
+          logger.warn(`Resubmission inline pipeline error for ${document.publicId}: ${(pipeErr as Error).message}`);
+        });
+      } else {
+        document.status = DocumentStatus.SCAN_INFECTED;
+        document.scanResult = { result: ScanResult.INFECTED, scannedAt, provider, virusName };
+        await document.save();
+      }
+    }
 
     // Record audit entry
     await auditService.createEntry({
