@@ -89,7 +89,22 @@ export class AuditService {
     const filter: Record<string, unknown> = {};
 
     if (params.action) {
-      filter.action = params.action;
+      const actionMap: Record<string, string> = {
+        correct: '(field\\.corrected|classification\\.overridden)',
+        award: 'application\\.(awarded|decision|submitted|evaluated)',
+        review: 'document\\.review',
+        upload: '(document\\.uploaded|document\\.stored|document\\.resubmitted|ocr\\.completed|extraction\\.completed)',
+        scholarship: '(scholarship\\.|application\\.|recommendations\\.)',
+        login: '^user\\.(login|logout|registered|password|staff)',
+        view: '(access\\.granted|access\\.requested|downloaded|exported)',
+        fail: '(failed|rejected|infected|denied)',
+      };
+      const pattern = actionMap[params.action.toLowerCase()];
+      if (pattern) {
+        filter.action = { $regex: pattern, $options: 'i' };
+      } else {
+        filter.action = params.action;
+      }
     }
 
     if (params.resourceType && params.resourceType !== 'all') {

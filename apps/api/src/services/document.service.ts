@@ -568,6 +568,10 @@ export class DocumentService {
     correlationId?: string
   ): Promise<{ message: string }> {
     const document = await this.findAndAuthorize(documentId, user);
+    const isOwner = document.owner.toString() === user._id.toString();
+    if (!isOwner && user.role !== UserRole.ADMIN) {
+      throw AppError.forbidden('Only the document owner or a system administrator can delete a document');
+    }
 
     document.status = DocumentStatus.DELETED;
     (document as unknown as { _currentActor: string })._currentActor = String(user._id);

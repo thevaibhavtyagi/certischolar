@@ -31,7 +31,11 @@ export const getScholarshipById = asyncHandler(async (req: Request, res: Respons
 export const createScholarship = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw AppError.unauthorized('Authentication required');
 
-  const scholarship = await scholarshipService.createScholarship(req.body, req.user.id);
+  const scholarship = await scholarshipService.createScholarship(
+    req.body,
+    req.user.id,
+    req.user.role
+  );
   res.status(StatusCodes.CREATED).json({
     success: true,
     data: scholarship,
@@ -43,7 +47,12 @@ export const updateScholarship = asyncHandler(async (req: Request, res: Response
   const id = getParam(req.params.id);
   if (!id) throw AppError.badRequest('Scholarship ID is required');
 
-  const scholarship = await scholarshipService.updateScholarship(id, req.body, req.user.id);
+  const scholarship = await scholarshipService.updateScholarship(
+    id,
+    req.body,
+    req.user.id,
+    req.user.role
+  );
   res.status(StatusCodes.OK).json({
     success: true,
     data: scholarship,
@@ -55,7 +64,11 @@ export const toggleScholarshipActive = asyncHandler(async (req: Request, res: Re
   const id = getParam(req.params.id);
   if (!id) throw AppError.badRequest('Scholarship ID is required');
 
-  const scholarship = await scholarshipService.toggleActive(id, req.user.id);
+  const scholarship = await scholarshipService.toggleActive(
+    id,
+    req.user.id,
+    req.user.role
+  );
   res.status(StatusCodes.OK).json({
     success: true,
     data: scholarship,

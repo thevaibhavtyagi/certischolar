@@ -16,7 +16,13 @@ const router = Router();
 
 // Restrict all operational reports to Officers and Administrators
 router.use(authenticate);
-router.use(authorize(UserRole.ADMIN, UserRole.VERIFICATION_OFFICER));
+router.use(
+  authorize(
+    UserRole.ADMIN,
+    UserRole.VERIFICATION_OFFICER,
+    UserRole.SCHOLARSHIP_OFFICER
+  )
+);
 
 // High-level executive KPI metrics
 router.get('/overview', getOverviewMetrics);

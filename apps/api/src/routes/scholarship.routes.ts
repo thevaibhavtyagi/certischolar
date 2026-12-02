@@ -33,11 +33,11 @@ router.post(
   evaluateHypothetical
 );
 
-// Administrator rule and scholarship management
+// Scholarship Officer and Administrator rule and scholarship management
 router.post(
   '/',
   authenticate,
-  authorize(UserRole.ADMIN),
+  authorize(UserRole.SCHOLARSHIP_OFFICER, UserRole.ADMIN),
   validateCreateScholarship,
   createScholarship
 );
@@ -45,7 +45,7 @@ router.post(
 router.put(
   '/:id',
   authenticate,
-  authorize(UserRole.ADMIN),
+  authorize(UserRole.SCHOLARSHIP_OFFICER, UserRole.ADMIN),
   validateUpdateScholarship,
   updateScholarship
 );
@@ -53,7 +53,7 @@ router.put(
 router.patch(
   '/:id/toggle-active',
   authenticate,
-  authorize(UserRole.ADMIN),
+  authorize(UserRole.SCHOLARSHIP_OFFICER, UserRole.ADMIN),
   toggleScholarshipActive
 );
 

@@ -2,6 +2,8 @@ import { Types } from 'mongoose';
 import {
   AuditAction,
   UserRole,
+  NotificationType,
+  NotificationPriority,
   type ApplicationDecisionInput,
   type QueryApplicationsInput,
   type EvaluationResultItem,
@@ -15,6 +17,7 @@ import { EvaluationResultModel } from '../models/evaluation-result.model.js';
 import { User } from '../models/user.model.js';
 import { scholarshipRuleEngineService } from './scholarship-rule-engine.service.js';
 import { auditService } from './audit.service.js';
+import { notificationService } from './notification.service.js';
 import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 
@@ -261,7 +264,10 @@ export class ApplicationService {
     }
 
     if (query.status && query.status !== 'all') {
-      filter.status = query.status;
+      filter.status =
+        query.status === 'PENDING_TRIAGE'
+          ? { $in: ['SUBMITTED', 'UNDER_REVIEW'] }
+          : query.status;
     }
 
     if (query.scholarshipId) {
@@ -431,6 +437,37 @@ export class ApplicationService {
     }
 
     await application.save();
+
+    if ((input.status === 'AWARDED' || input.status === 'REJECTED') && application.studentId) {
+      const isAwarded = input.status === 'AWARDED';
+      const amtText = application.awardedAmount
+        ? ` (₹${Number(application.awardedAmount).toLocaleString('en-IN')})`
+        : '';
+      await notificationService
+        .createNotification({
+          recipientId: application.studentId,
+          actorId: officerUserId,
+          type: NotificationType.AWARD_DECISION,
+          title: isAwarded ? 'Scholarship Awarded!' : 'Application Decision Recorded',
+          message: isAwarded
+            ? `Congratulations! Application #${application.applicationNumber} for "${application.scholarshipName}" has been awarded${amtText}.`
+            : `Application #${application.applicationNumber} for "${application.scholarshipName}" was marked ${input.status}.${input.rejectionReason ? ` Reason: ${input.rejectionReason}` : ''}`,
+          link: `/timeline?applicationId=${application._id.toString()}`,
+          priority: isAwarded ? NotificationPriority.HIGH : NotificationPriority.MEDIUM,
+          metadata: {
+            applicationId: application._id.toString(),
+            applicationNumber: application.applicationNumber,
+            status: application.status,
+            awardedAmount: application.awardedAmount,
+          },
+        })
+        .catch((notifErr) => {
+          logger.warn('Failed to send scholarship award decision notification:', {
+            error: (notifErr as Error).message,
+          });
+        });
+    }
+
     if (typeof (application as any).populate === 'function') {
       await application.populate('scholarshipId');
       await application.populate('evaluationResultId');

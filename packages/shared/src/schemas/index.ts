@@ -340,13 +340,29 @@ export const queryScholarshipsSchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
   category: z.string().optional(),
   search: z.string().optional(),
-  activeOnly: z.coerce.boolean().optional().default(true),
+  activeOnly: z
+    .preprocess((val) => {
+      if (val === 'false' || val === false) return false;
+      if (val === 'true' || val === true) return true;
+      return undefined;
+    }, z.boolean().optional().default(true)),
 });
 
 export const queryApplicationsSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
-  status: z.enum(['all', 'SUBMITTED', 'UNDER_REVIEW', 'ELIGIBLE', 'INELIGIBLE', 'AWARDED', 'REJECTED']).default('all'),
+  status: z
+    .enum([
+      'all',
+      'PENDING_TRIAGE',
+      'SUBMITTED',
+      'UNDER_REVIEW',
+      'ELIGIBLE',
+      'INELIGIBLE',
+      'AWARDED',
+      'REJECTED',
+    ])
+    .default('all'),
   scholarshipId: z.string().optional(),
   search: z.string().optional(),
 });

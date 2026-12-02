@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import {
   AuditAction,
+  UserRole,
 } from '@certischolar/shared';
+import { createApp } from '../app.js';
+import { env } from '../config/env.js';
 import { AuditService } from '../services/audit.service.js';
 import { TimelineService } from '../services/timeline.service.js';
 import { ReportingService } from '../services/reporting.service.js';
@@ -379,6 +384,54 @@ describe('Module M10: Application Timeline, Audit Trail & Reporting', () => {
       expect(scoped.stagesSummary.currentApplicationStatus).toBe('REJECTED');
     });
 
+    it('includes NanoID document publicId audit events without throwing ObjectId BSONError in VerificationResultModel query', async () => {
+      vi.spyOn(DocumentModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([
+          {
+            _id: mockDocId,
+            publicId: 'gDwuwVXCUBB_aBOtwPgK0',
+            owner: mockStudentId,
+            originalFilename: 'marksheet.pdf',
+            documentType: 'marksheet',
+            status: 'reviewed',
+            createdAt: new Date('2026-01-10T10:00:00Z'),
+          },
+        ]),
+      } as any);
+
+      vi.spyOn(ScholarshipApplicationModel, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnThis(),
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+
+      vi.spyOn(AuditEntry, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnThis(),
+        sort: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        lean: vi.fn().mockResolvedValue([
+          {
+            _id: new Types.ObjectId('507f1f77bcf86cd799439095'),
+            action: AuditAction.DOCUMENT_OCR_COMPLETED,
+            actor: null,
+            actorRole: 'system',
+            resourceType: 'document',
+            resourceId: 'gDwuwVXCUBB_aBOtwPgK0',
+            metadata: {},
+            createdAt: new Date('2026-01-10T10:01:00Z'),
+          },
+        ]),
+      } as any);
+
+      const verFindSpy = vi.spyOn(VerificationResultModel, 'find').mockReturnValue({
+        lean: vi.fn().mockResolvedValue([]),
+      } as any);
+
+      const timeline = await timelineService.getStudentTimeline(mockStudentId, {}, 'student');
+
+      expect(timeline.events.some((e) => e.action === AuditAction.DOCUMENT_OCR_COMPLETED)).toBe(true);
+      expect(verFindSpy).toHaveBeenCalledWith({ documentId: { $in: [mockDocId] } });
+    });
+
     it('retrieves timeline for a specific scholarship application', async () => {
       vi.spyOn(ScholarshipApplicationModel, 'findById').mockReturnValue({
         populate: vi.fn().mockReturnThis(),
@@ -586,6 +639,89 @@ describe('Module M10: Application Timeline, Audit Trail & Reporting', () => {
       expect(roster.content).toContain('Aarav Sharma');
       expect(roster.content).toContain('National ""Merit"" Scholarship');
       expect(roster.content).toContain('Approved with full honors');
+    });
+  });
+
+  describe('4. Phase A Reporting Endpoint RBAC Guardrails (Supertest)', () => {
+    const app = createApp();
+    const adminUserId = new Types.ObjectId('507f1f77bcf86cd799439091');
+    const verifUserId = new Types.ObjectId('507f1f77bcf86cd799439092');
+    const scholarUserId = new Types.ObjectId('507f1f77bcf86cd799439093');
+    const stuUserId = new Types.ObjectId('507f1f77bcf86cd799439094');
+
+    const signToken = (id: Types.ObjectId, role: UserRole, email: string) =>
+      jwt.sign({ userId: String(id), role, email }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
+
+    const stubUsersAndReports = () => {
+      vi.spyOn(User, 'findById').mockImplementation(((id: string) => {
+        if (id === String(adminUserId)) {
+          return Promise.resolve({ _id: adminUserId, role: UserRole.ADMIN, isActive: true }) as any;
+        }
+        if (id === String(verifUserId)) {
+          return Promise.resolve({ _id: verifUserId, role: UserRole.VERIFICATION_OFFICER, isActive: true }) as any;
+        }
+        if (id === String(scholarUserId)) {
+          return Promise.resolve({ _id: scholarUserId, role: UserRole.SCHOLARSHIP_OFFICER, isActive: true }) as any;
+        }
+        if (id === String(stuUserId)) {
+          return Promise.resolve({ _id: stuUserId, role: UserRole.STUDENT, isActive: true }) as any;
+        }
+        return Promise.resolve(null) as any;
+      }) as any);
+
+      vi.spyOn(ReportingService.prototype, 'getOverviewMetrics').mockResolvedValue({
+        totalStudents: 2,
+        totalApplications: 0,
+        totalAwardedApplications: 0,
+        totalRejectedApplications: 0,
+        totalUnderReviewApplications: 0,
+        totalDocumentsUploaded: 5,
+        totalDocumentsReviewed: 3,
+        totalFundingAllocated: 1000000,
+        totalFundingAwarded: 0,
+        generatedAt: new Date().toISOString(),
+      });
+      vi.spyOn(ReportingService.prototype, 'exportAwardeeRosterCsv').mockResolvedValue({
+        content: 'Application Number,Student Name\r\n',
+        filename: 'roster.csv',
+      });
+    };
+
+    it('permits SCHOLARSHIP_OFFICER, VERIFICATION_OFFICER, and ADMIN across /api/v1/reports/*', async () => {
+      stubUsersAndReports();
+
+      for (const [id, role, email] of [
+        [scholarUserId, UserRole.SCHOLARSHIP_OFFICER, 'scholarship@certischolar.com'],
+        [verifUserId, UserRole.VERIFICATION_OFFICER, 'officer@certischolar.com'],
+        [adminUserId, UserRole.ADMIN, 'admin@certischolar.com'],
+      ] as const) {
+        const res = await request(app)
+          .get('/api/v1/reports/overview')
+          .set('Authorization', `Bearer ${signToken(id, role, email)}`);
+        expect(res.status).toBe(200);
+        expect(res.body?.success).toBe(true);
+      }
+
+      const csvRes = await request(app)
+        .get('/api/v1/reports/export-roster')
+        .set('Authorization', `Bearer ${signToken(scholarUserId, UserRole.SCHOLARSHIP_OFFICER, 'scholarship@certischolar.com')}`);
+      expect(csvRes.status).toBe(200);
+      expect(csvRes.headers['content-type']).toContain('text/csv');
+    });
+
+    it('forbids STUDENT from /api/v1/reports/* endpoints with 403', async () => {
+      stubUsersAndReports();
+
+      const token = signToken(stuUserId, UserRole.STUDENT, 'student@certischolar.com');
+      const overviewRes = await request(app)
+        .get('/api/v1/reports/overview')
+        .set('Authorization', `Bearer ${token}`);
+      expect(overviewRes.status).toBe(403);
+
+      const exportRes = await request(app)
+        .get('/api/v1/reports/export-roster')
+        .set('Authorization', `Bearer ${token}`);
+      expect(exportRes.status).toBe(403);
     });
   });
 });

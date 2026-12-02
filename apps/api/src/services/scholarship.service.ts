@@ -16,6 +16,24 @@ import { AppError } from '../utils/app-error.js';
 import { logger } from '../config/logger.js';
 
 export class ScholarshipService {
+  private serializeScholarship(scholarship: IScholarshipDocument): IScholarshipDocument {
+    const obj = scholarship.toObject ? scholarship.toObject() : (scholarship as any);
+    obj.id = (scholarship._id || scholarship.id).toString();
+    return obj as IScholarshipDocument;
+  }
+
+  private async findScholarshipDocument(idOrCode: string): Promise<IScholarshipDocument> {
+    const isObjectId = Types.ObjectId.isValid(idOrCode);
+    const query = isObjectId ? { _id: idOrCode } : { code: idOrCode.toUpperCase() };
+
+    const scholarship = await ScholarshipModel.findOne(query);
+    if (!scholarship) {
+      throw AppError.notFound(`Scholarship not found for identifier: ${idOrCode}`);
+    }
+
+    return scholarship;
+  }
+
   /**
    * List all scholarships with optional category, search, and active status filters.
    */
@@ -29,8 +47,11 @@ export class ScholarshipService {
 
     const filter: Record<string, unknown> = {};
 
-    // By default, students and public viewers only see active scholarships
-    if (query.activeOnly !== false && userRole !== UserRole.ADMIN) {
+    const canViewInactive =
+      userRole === UserRole.ADMIN || userRole === UserRole.SCHOLARSHIP_OFFICER;
+
+    // Students and unprivileged viewers only see active scholarships
+    if (query.activeOnly !== false || !canViewInactive) {
       filter.isActive = true;
     }
 
@@ -51,11 +72,7 @@ export class ScholarshipService {
       ScholarshipModel.countDocuments(filter),
     ]);
 
-    const mappedScholarships = scholarships.map((s) => {
-      const obj = s.toObject ? s.toObject() : (s as any);
-      obj.id = (s._id || s.id).toString();
-      return obj;
-    });
+    const mappedScholarships = scholarships.map((s) => this.serializeScholarship(s));
 
     return {
       scholarships: mappedScholarships as any,
@@ -69,25 +86,17 @@ export class ScholarshipService {
    * Get single scholarship by ID or Code.
    */
   async getScholarshipById(idOrCode: string): Promise<IScholarshipDocument> {
-    const isObjectId = Types.ObjectId.isValid(idOrCode);
-    const query = isObjectId ? { _id: idOrCode } : { code: idOrCode.toUpperCase() };
-
-    const scholarship = await ScholarshipModel.findOne(query);
-    if (!scholarship) {
-      throw AppError.notFound(`Scholarship not found for identifier: ${idOrCode}`);
-    }
-
-    const obj = scholarship.toObject ? scholarship.toObject() : (scholarship as any);
-    obj.id = (scholarship._id || scholarship.id).toString();
-    return obj as any;
+    const scholarship = await this.findScholarshipDocument(idOrCode);
+    return this.serializeScholarship(scholarship);
   }
 
   /**
-   * Create a new scholarship definition (Admin only).
+   * Create a new scholarship definition (Scholarship Officer or Admin).
    */
   async createScholarship(
     input: CreateScholarshipInput,
-    adminUserId: string
+    actorUserId: string,
+    actorRole: UserRole = UserRole.ADMIN
   ): Promise<IScholarshipDocument> {
     const existing = await ScholarshipModel.findOne({ code: input.code.toUpperCase() });
     if (existing) {
@@ -97,13 +106,14 @@ export class ScholarshipService {
     const scholarship = await ScholarshipModel.create({
       ...input,
       code: input.code.toUpperCase(),
-      createdBy: new Types.ObjectId(adminUserId),
+      createdBy: new Types.ObjectId(actorUserId),
       rulesVersion: 1,
     });
 
     await auditService.createEntry({
       action: AuditAction.SCHOLARSHIP_CREATED,
-      actor: new Types.ObjectId(adminUserId),
+      actor: new Types.ObjectId(actorUserId),
+      actorRole,
       resourceType: 'system',
       resourceId: scholarship._id.toString(),
       metadata: {
@@ -114,20 +124,21 @@ export class ScholarshipService {
       },
     });
 
-    logger.info(`Scholarship created: ${scholarship.code} by admin ${adminUserId}`);
-    return scholarship;
+    logger.info(`Scholarship created: ${scholarship.code} by ${actorRole} ${actorUserId}`);
+    return this.serializeScholarship(scholarship);
   }
 
   /**
-   * Update an existing scholarship definition (Admin only).
+   * Update an existing scholarship definition (Scholarship Officer or Admin).
    * Automatically increments rulesVersion when criteria change to preserve audit trail.
    */
   async updateScholarship(
     id: string,
     input: UpdateScholarshipInput,
-    adminUserId: string
+    actorUserId: string,
+    actorRole: UserRole = UserRole.ADMIN
   ): Promise<IScholarshipDocument> {
-    const scholarship = await this.getScholarshipById(id);
+    const scholarship = await this.findScholarshipDocument(id);
 
     if (input.code && input.code.toUpperCase() !== scholarship.code) {
       const existing = await ScholarshipModel.findOne({
@@ -167,7 +178,8 @@ export class ScholarshipService {
 
     await auditService.createEntry({
       action: AuditAction.SCHOLARSHIP_UPDATED,
-      actor: new Types.ObjectId(adminUserId),
+      actor: new Types.ObjectId(actorUserId),
+      actorRole,
       resourceType: 'system',
       resourceId: scholarship._id.toString(),
       metadata: {
@@ -178,20 +190,25 @@ export class ScholarshipService {
     });
 
     logger.info(`Scholarship updated: ${scholarship.code} (v${scholarship.rulesVersion})`);
-    return scholarship;
+    return this.serializeScholarship(scholarship);
   }
 
   /**
-   * Toggle scholarship active status.
+   * Toggle scholarship active status (Scholarship Officer or Admin).
    */
-  async toggleActive(id: string, adminUserId: string): Promise<IScholarshipDocument> {
-    const scholarship = await this.getScholarshipById(id);
+  async toggleActive(
+    id: string,
+    actorUserId: string,
+    actorRole: UserRole = UserRole.ADMIN
+  ): Promise<IScholarshipDocument> {
+    const scholarship = await this.findScholarshipDocument(id);
     scholarship.isActive = !scholarship.isActive;
     await scholarship.save();
 
     await auditService.createEntry({
       action: AuditAction.SCHOLARSHIP_UPDATED,
-      actor: new Types.ObjectId(adminUserId),
+      actor: new Types.ObjectId(actorUserId),
+      actorRole,
       resourceType: 'system',
       resourceId: scholarship._id.toString(),
       metadata: {
@@ -200,7 +217,7 @@ export class ScholarshipService {
       },
     });
 
-    return scholarship;
+    return this.serializeScholarship(scholarship);
   }
 
   /**

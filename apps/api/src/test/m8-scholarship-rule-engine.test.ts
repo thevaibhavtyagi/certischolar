@@ -1,16 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import {
   DocumentCategory,
   DocumentStatus,
   UserRole,
+  queryApplicationsSchema,
+  queryScholarshipsSchema,
   type ScholarshipCriterion,
   type HypotheticalEvaluationInput,
 } from '@certischolar/shared';
+import { createApp } from '../app.js';
+import { env } from '../config/env.js';
 import {
   scholarshipRuleEngineService,
   type ResolvedStudentProfile,
 } from '../services/scholarship-rule-engine.service.js';
 import { applicationService } from '../services/application.service.js';
+import { scholarshipService } from '../services/scholarship.service.js';
+import { documentService } from '../services/document.service.js';
 import { ScholarshipModel } from '../models/scholarship.model.js';
 import { ScholarshipApplicationModel } from '../models/scholarship-application.model.js';
 import { DocumentModel } from '../models/document.model.js';
@@ -575,6 +583,185 @@ describe('Module M8: Scholarship Rule Engine & Eligibility Evaluation', () => {
         { $inc: { currentAwardedCount: 1 } }
       );
       expect(auditService.createEntry).toHaveBeenCalled();
+    });
+  });
+
+  // =========================================================================
+  // 5. Phase A: Officer Auth, Query Parsing, Scheme Save & Safe Document Deletion
+  // =========================================================================
+  describe('Phase A Scholarship Officer Auth, Query & Persistence Fixes', () => {
+    it('parses activeOnly="false" query parameter cleanly without coercing to true', () => {
+      const inactiveQuery = queryScholarshipsSchema.parse({ activeOnly: 'false' });
+      const activeQuery = queryScholarshipsSchema.parse({ activeOnly: 'true' });
+      const defaultQuery = queryScholarshipsSchema.parse({});
+
+      expect(inactiveQuery.activeOnly).toBe(false);
+      expect(activeQuery.activeOnly).toBe(true);
+      expect(defaultQuery.activeOnly).toBe(true);
+    });
+
+    it('accepts PENDING_TRIAGE application status filter and queries SUBMITTED + UNDER_REVIEW', async () => {
+      const parsed = queryApplicationsSchema.parse({ status: 'PENDING_TRIAGE' });
+      expect(parsed.status).toBe('PENDING_TRIAGE');
+
+      const findSpy = vi.spyOn(ScholarshipApplicationModel, 'find').mockReturnValue({
+        populate: vi.fn().mockReturnValue({
+          populate: vi.fn().mockReturnValue({
+            sort: vi.fn().mockReturnValue({
+              skip: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue([]),
+              }),
+            }),
+          }),
+        }),
+      } as any);
+      vi.spyOn(ScholarshipApplicationModel, 'countDocuments').mockResolvedValue(0);
+
+      await applicationService.listApplications(
+        { status: 'PENDING_TRIAGE', page: 1, limit: 20 },
+        officerId,
+        UserRole.SCHOLARSHIP_OFFICER
+      );
+
+      expect(findSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: { $in: ['SUBMITTED', 'UNDER_REVIEW'] },
+        })
+      );
+    });
+
+    it('persists scheme toggles & rule edits directly on Mongoose document instead of plain object', async () => {
+      const saveFn = vi.fn().mockResolvedValue(true);
+      const mutableDoc: any = {
+        ...mockScholarship,
+        isActive: true,
+        rulesVersion: 1,
+        save: saveFn,
+        toObject() {
+          return {
+            _id: this._id,
+            code: this.code,
+            name: this.name,
+            isActive: this.isActive,
+            rulesVersion: this.rulesVersion,
+            criteria: this.criteria,
+          };
+        },
+      };
+
+      vi.spyOn(ScholarshipModel, 'findOne').mockResolvedValue(mutableDoc);
+
+      const toggled = await scholarshipService.toggleActive(
+        scholarshipId,
+        officerId,
+        UserRole.SCHOLARSHIP_OFFICER
+      );
+      expect(saveFn).toHaveBeenCalledTimes(1);
+      expect(toggled.isActive).toBe(false);
+      expect((toggled as any).id).toBe(scholarshipId);
+
+      const updated = await scholarshipService.updateScholarship(
+        scholarshipId,
+        {
+          criteria: [
+            ...mockScholarship.criteria,
+            {
+              criterionId: 'crit_pass',
+              category: 'academic',
+              name: 'Passed All Subjects',
+              fieldPath: 'academic.hasPassedAllSubjects',
+              operator: 'BOOLEAN_TRUE',
+              targetValue: true,
+              isMandatory: true,
+            },
+          ],
+        },
+        officerId,
+        UserRole.SCHOLARSHIP_OFFICER
+      );
+      expect(saveFn).toHaveBeenCalledTimes(2);
+      expect(updated.rulesVersion).toBe(2);
+    });
+
+    it('allows SCHOLARSHIP_OFFICER and ADMIN on scheme toggle HTTP route, forbids STUDENT & VERIFICATION_OFFICER', async () => {
+      const app = createApp();
+      const signToken = (id: string, role: UserRole, email: string) =>
+        jwt.sign({ userId: id, role, email }, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
+
+      vi.spyOn(User, 'findById').mockImplementation(((id: string) => {
+        if (id === officerId) {
+          return Promise.resolve({
+            _id: new Types.ObjectId(officerId),
+            role: UserRole.SCHOLARSHIP_OFFICER,
+            isActive: true,
+          }) as any;
+        }
+        if (id === studentId) {
+          return Promise.resolve({
+            _id: new Types.ObjectId(studentId),
+            role: UserRole.STUDENT,
+            isActive: true,
+          }) as any;
+        }
+        if (id === otherStudentId) {
+          return Promise.resolve({
+            _id: new Types.ObjectId(otherStudentId),
+            role: UserRole.VERIFICATION_OFFICER,
+            isActive: true,
+          }) as any;
+        }
+        return Promise.resolve(null) as any;
+      }) as any);
+
+      vi.spyOn(scholarshipService, 'toggleActive').mockResolvedValue({
+        ...mockScholarship,
+        id: scholarshipId,
+        isActive: false,
+      });
+
+      const scholarRes = await request(app)
+        .patch(`/api/v1/scholarships/${scholarshipId}/toggle-active`)
+        .set('Authorization', `Bearer ${signToken(officerId, UserRole.SCHOLARSHIP_OFFICER, 'sch@certischolar.com')}`);
+      expect(scholarRes.status).toBe(200);
+
+      const studentRes = await request(app)
+        .patch(`/api/v1/scholarships/${scholarshipId}/toggle-active`)
+        .set('Authorization', `Bearer ${signToken(studentId, UserRole.STUDENT, 'stu@certischolar.com')}`);
+      expect(studentRes.status).toBe(403);
+
+      const verifRes = await request(app)
+        .patch(`/api/v1/scholarships/${scholarshipId}/toggle-active`)
+        .set('Authorization', `Bearer ${signToken(otherStudentId, UserRole.VERIFICATION_OFFICER, 'ver@certischolar.com')}`);
+      expect(verifRes.status).toBe(403);
+    });
+
+    it('forbids non-owner officers from deleting candidate documents while allowing owner or admin', async () => {
+      const docOwnerId = new Types.ObjectId(studentId);
+      const saveSpy = vi.fn().mockResolvedValue(true);
+      const mockDoc: any = {
+        _id: new Types.ObjectId(),
+        publicId: 'doc_pub_12345',
+        owner: docOwnerId,
+        status: DocumentStatus.REVIEWED,
+        save: saveSpy,
+      };
+
+      vi.spyOn(DocumentModel, 'findOne').mockResolvedValue(mockDoc);
+      vi.spyOn(DocumentModel, 'updateMany').mockResolvedValue({ modifiedCount: 0 } as any);
+
+      await expect(
+        documentService.deleteDocument('doc_pub_12345', {
+          _id: new Types.ObjectId(officerId),
+          role: UserRole.SCHOLARSHIP_OFFICER,
+        } as any)
+      ).rejects.toThrow(/only the document owner or a system administrator/i);
+
+      const ownerDeleteRes = await documentService.deleteDocument('doc_pub_12345', {
+        _id: docOwnerId,
+        role: UserRole.STUDENT,
+      } as any);
+      expect(ownerDeleteRes.message).toContain('deleted');
+      expect(saveSpy).toHaveBeenCalledTimes(1);
     });
   });
 });
