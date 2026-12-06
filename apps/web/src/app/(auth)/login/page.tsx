@@ -8,6 +8,9 @@ import { toast } from 'sonner';
 import { useAuth } from '../../../hooks/use-auth';
 import { isRouteAllowedForRole } from '../../../lib/rbac';
 
+// Hidden on public frontend by default; set NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL=true for future presentations.
+const SHOW_QUICK_FILL_CREDENTIALS = process.env.NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL === 'true';
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -25,6 +28,10 @@ function LoginForm() {
   useEffect(() => {
     if (searchParams.get('expired') === 'true') {
       setErrorType('expired');
+    }
+
+    if (!SHOW_QUICK_FILL_CREDENTIALS) {
+      return;
     }
 
     const qRole = searchParams.get('role');
@@ -293,48 +300,50 @@ function LoginForm() {
         </button>
       </form>
 
-      {/* Fast 1-Click Role Fill Pills (Preserved for seamless evaluation) */}
-      <div className="mt-6 pt-5 border-t border-slate-200">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
-            Quick-Fill Test Credentials
-          </span>
+      {/* Fast 1-Click Role Fill Pills (Preserved for future presentations; hidden when flag is off) */}
+      {SHOW_QUICK_FILL_CREDENTIALS && (
+        <div className="mt-6 pt-5 border-t border-slate-200">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+              Quick-Fill Test Credentials
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
+            <button
+              type="button"
+              onClick={() => handleQuickFill('student')}
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-lens-300 bg-white hover:bg-lens-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+            >
+              <span className="font-medium">Student</span>
+              <span className="font-mono text-[10px] text-slate-400">aarav</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickFill('officer')}
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+            >
+              <span className="font-medium">Reviewer</span>
+              <span className="font-mono text-[10px] text-slate-400">officer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickFill('scholarship')}
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-seal-300 bg-white hover:bg-seal-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
+            >
+              <span className="font-medium">Awards Off.</span>
+              <span className="font-mono text-[10px] text-slate-400">awards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickFill('admin')}
+              className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-left transition-colors flex items-center justify-between"
+            >
+              <span className="font-medium">Admin</span>
+              <span className="font-mono text-[10px] text-slate-400">root</span>
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[12px]">
-          <button
-            type="button"
-            onClick={() => handleQuickFill('student')}
-            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-lens-300 bg-white hover:bg-lens-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
-          >
-            <span className="font-medium">Student</span>
-            <span className="font-mono text-[10px] text-slate-400">aarav</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickFill('officer')}
-            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
-          >
-            <span className="font-medium">Reviewer</span>
-            <span className="font-mono text-[10px] text-slate-400">officer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickFill('scholarship')}
-            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-seal-300 bg-white hover:bg-seal-50/60 text-slate-700 text-left transition-colors flex items-center justify-between"
-          >
-            <span className="font-medium">Awards Off.</span>
-            <span className="font-mono text-[10px] text-slate-400">awards</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickFill('admin')}
-            className="px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 text-left transition-colors flex items-center justify-between"
-          >
-            <span className="font-medium">Admin</span>
-            <span className="font-mono text-[10px] text-slate-400">root</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Footnote & Routing Guardrails (Blueprint Page 60 & 61) */}
       <div className="mt-6 pt-5 border-t border-slate-200 text-[13px] text-slate-500">
