@@ -42,7 +42,7 @@ function parseWordNumber(text: string): number | null {
 }
 
 const KNOWN_BOARDS_AND_UNIVERSITIES: Array<{ pattern: RegExp; spaceless?: string; name: string }> = [
-  { pattern: /lovely\s*professional\s*university|ovely\s*rofessional\s*niversity|\blpu\b/i, spaceless: 'lovelyprofessionaluniversity', name: 'LOVELY PROFESSIONAL UNIVERSITY' },
+  { pattern: /l?\s*ovely\s*p?\s*rofessional\s*u?\s*niversity|\blpu\b/i, spaceless: 'ovelyprofessionaluniversity', name: 'LOVELY PROFESSIONAL UNIVERSITY' },
   { pattern: /central\s*board\s*of\s*secondary\s*education|\bcbse\b/i, spaceless: 'centralboardofsecondaryeducation', name: 'CENTRAL BOARD OF SECONDARY EDUCATION' },
   { pattern: /board\s*of\s*secondary\s*education[\s,]*madhya\s*pradesh|\bmpbse\b/i, spaceless: 'boardofsecondaryeducationmadhyapradesh', name: 'BOARD OF SECONDARY EDUCATION, MADHYA PRADESH' },
   { pattern: /council\s*for\s*the\s*indian\s*school\s*certificate|\bcisce\b|\bicse\b|\bisc\b/i, spaceless: 'councilfortheindianschoolcertificate', name: 'COUNCIL FOR THE INDIAN SCHOOL CERTIFICATE EXAMINATIONS' },
@@ -134,6 +134,9 @@ export class MarksheetExtractor implements ICategoryExtractor {
         fieldName: 'institution_name',
         rawValue: instRes.value,
         contextHint: instRes.hint,
+        preferredPage: instRes.pageNumber,
+        preferredBbox: instRes.bbox,
+        sourceEvidenceOverride: instRes.evidence,
       });
     }
 
@@ -362,10 +365,91 @@ export class MarksheetExtractor implements ICategoryExtractor {
   private extractInstitutionName(
     fullText: string,
     spatialRows: SpatialRow[]
-  ): { value: string; hint: string } | null {
-    const cleanNoSpaces = fullText.replace(/[\s\-\,\.\(\)]+/g, '').toLowerCase();
+  ): {
+    value: string;
+    hint: string;
+    pageNumber?: number;
+    bbox?: OcrBoundingBox;
+    evidence?: string;
+  } | null {
+    // Collapse OCR-split uppercase boxed initials (e.g. "P ROFESSIONAL" -> "PROFESSIONAL",
+    // "U NIVERSITY" -> "UNIVERSITY") without affecting normal prose or words like "OF".
+    const collapseSplitInitials = (raw: string): string =>
+      raw
+        .replace(/\b([A-Z])\s+([A-Z]{2,})\b/g, '$1$2')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const toSpaceless = (raw: string): string =>
+      raw.replace(/[\s\-\,\.\(\)]+/g, '').toLowerCase();
+
+    const cleanNoSpaces = toSpaceless(fullText);
+    const topRows = spatialRows.slice(0, 15);
+
+    const findKnownEntryRegion = (entry: {
+      pattern: RegExp;
+      spaceless?: string;
+      name: string;
+    }): { pageNumber: number; bbox?: OcrBoundingBox; evidence: string } | null => {
+      // Single-row check first: leave bbox undefined so findSpatialMatch keeps tight word-level boxes
+      for (const row of topRows) {
+        const collapsed = collapseSplitInitials(row.text);
+        if (
+          entry.pattern.test(row.text) ||
+          entry.pattern.test(collapsed) ||
+          (entry.spaceless && toSpaceless(row.text).includes(entry.spaceless))
+        ) {
+          return { pageNumber: row.pageNumber, evidence: row.text };
+        }
+      }
+
+      // Contiguous multi-row window check (shortest span first) for stacked headers/logos
+      for (let winLen = 2; winLen <= 4; winLen++) {
+        for (let start = 0; start <= topRows.length - winLen; start++) {
+          const slice = topRows.slice(start, start + winLen);
+          const firstRow = slice[0]!;
+          let contiguous = true;
+          for (let k = 1; k < slice.length; k++) {
+            const prev = slice[k - 1]!;
+            const curr = slice[k]!;
+            if (curr.pageNumber !== firstRow.pageNumber || curr.y - prev.y > 0.1) {
+              contiguous = false;
+              break;
+            }
+          }
+          if (!contiguous) continue;
+
+          const joinedRaw = slice.map((r) => r.text).join(' ').replace(/\s+/g, ' ').trim();
+          const joinedCollapsed = collapseSplitInitials(joinedRaw);
+          if (
+            entry.pattern.test(joinedRaw) ||
+            entry.pattern.test(joinedCollapsed) ||
+            (entry.spaceless && toSpaceless(joinedRaw).includes(entry.spaceless))
+          ) {
+            const boxes = slice.flatMap((r) => r.items.map((item) => item.bbox));
+            return {
+              pageNumber: firstRow.pageNumber,
+              bbox: enclosingBbox(boxes),
+              evidence: joinedRaw,
+            };
+          }
+        }
+      }
+
+      return null;
+    };
 
     for (const entry of KNOWN_BOARDS_AND_UNIVERSITIES) {
+      const region = findKnownEntryRegion(entry);
+      if (region) {
+        return {
+          value: entry.name,
+          hint: region.evidence,
+          pageNumber: region.pageNumber,
+          bbox: region.bbox,
+          evidence: region.bbox ? region.evidence : undefined,
+        };
+      }
       if (
         entry.pattern.test(fullText) ||
         (entry.spaceless && cleanNoSpaces.includes(entry.spaceless))
@@ -385,13 +469,59 @@ export class MarksheetExtractor implements ICategoryExtractor {
         .trim();
     };
 
+    const headerInstPattern =
+      /(?:university\s*of\s*[A-Za-z\s\&\.]{3,}|[A-Za-z\s\&\.]{3,}\s*(?:state\s*)?board(?:\s*of\s*[A-Za-z\s]+)?|[A-Za-z\s\&\.]{3,}\s*(?:university|deemed\s*university|institute\s*of\s*technology))/i;
+
+    const headerStopPattern =
+      /^(?:provisional|academic\s*transcript|statement\s*of\s*marks|marks\s*statement|marksheet|grade\s*card|score\s*card|student(?:'s)?\s*name|candidate(?:'s)?\s*name|roll\s*no|reg(?:n|istration)?\.?\s*no|enrol(?:l)?ment|father(?:'s)?\s*name|mother(?:'s)?\s*name|programme|course|department|semester|term|date\s*of|s\.?no)\b/i;
+
     // Look in top header rows first for University / Board / Institute line
     for (const row of spatialRows.slice(0, 12)) {
-      const m = row.text.match(
-        /(?:university\s*of\s*[A-Za-z\s\&\.]{3,}|[A-Za-z\s\&\.]{3,}\s*(?:state\s*)?board(?:\s*of\s*[A-Za-z\s]+)?|[A-Za-z\s\&\.]{3,}\s*(?:university|deemed\s*university|institute\s*of\s*technology))/i
-      );
-      if (m?.[0] && !/examination|certificate|marksheet/i.test(m[0])) {
+      const candidateText = collapseSplitInitials(row.text);
+      const m = candidateText.match(headerInstPattern);
+      if (m?.[0] && !/examination|certificate|marksheet|transcript/i.test(m[0])) {
         return { value: tidySpacing(m[0]), hint: row.text };
+      }
+    }
+
+    // Stacked multi-line generic header fallback (e.g., boxed/wrapped University or Institute header)
+    const headerRows: SpatialRow[] = [];
+    for (const row of spatialRows.slice(0, 8)) {
+      if (headerRows.length > 0 && row.pageNumber !== headerRows[0]!.pageNumber) break;
+      if (row.y > 0.35) break;
+      if (
+        headerStopPattern.test(row.text.trim()) ||
+        /academic\s*transcript|marks\s*statement|statement\s*of\s*marks|marksheet/i.test(row.text)
+      ) {
+        break;
+      }
+      if (headerRows.length > 0 && row.y - headerRows[headerRows.length - 1]!.y > 0.1) break;
+      headerRows.push(row);
+    }
+
+    if (headerRows.length >= 2) {
+      const joinedRaw = headerRows.map((r) => r.text).join(' ').replace(/\s+/g, ' ').trim();
+      const joinedCollapsed = collapseSplitInitials(joinedRaw);
+      const m = joinedCollapsed.match(headerInstPattern);
+      if (m?.[0] && !/examination|certificate|marksheet|transcript|provisional/i.test(m[0])) {
+        const matchTokens = m[0]
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((t) => t.length >= 3);
+        const matchingRows = headerRows.filter((r) => {
+          const rc = collapseSplitInitials(r.text).toLowerCase();
+          return matchTokens.some((tok) => rc.includes(tok));
+        });
+        const bboxRows = matchingRows.length > 0 ? matchingRows : headerRows;
+        const evidence = bboxRows.map((r) => r.text).join(' ').replace(/\s+/g, ' ').trim();
+        const boxes = bboxRows.flatMap((r) => r.items.map((item) => item.bbox));
+        return {
+          value: tidySpacing(m[0]),
+          hint: evidence,
+          pageNumber: bboxRows[0]!.pageNumber,
+          bbox: enclosingBbox(boxes),
+          evidence,
+        };
       }
     }
 
@@ -621,21 +751,25 @@ export class MarksheetExtractor implements ICategoryExtractor {
     // University transcript normalization if no raw marks were printed
     if (obtainedMarks === null || maximumMarks === null) {
       if (extractedPct !== null) {
-        obtainedMarks = Math.round(extractedPct);
+        obtainedMarks = Math.round(extractedPct * 100) / 100;
         maximumMarks = 100;
         marksHint = pctHint || `${extractedPct}%`;
       } else if (extractedGpa !== null) {
         extractedPct = Math.round(extractedGpa * 10 * 100) / 100;
-        obtainedMarks = Math.round(extractedGpa * 10);
+        obtainedMarks = extractedPct;
         maximumMarks = 100;
         marksHint = gpaHint || `${extractedGpa} GPA`;
       }
     }
 
     if (obtainedMarks !== null && maximumMarks !== null) {
+      const formattedObtained =
+        maximumMarks === 100 && !Number.isInteger(obtainedMarks)
+          ? obtainedMarks.toFixed(2)
+          : String(obtainedMarks);
       out.push({
         fieldName: 'total_marks_obtained',
-        rawValue: String(obtainedMarks),
+        rawValue: formattedObtained,
         contextHint: marksHint,
         preferredPage: marksBbox ? marksPage : undefined,
         preferredBbox: marksBbox,

@@ -676,4 +676,188 @@ describe('Module M4: FieldExtractorService', () => {
     });
     expect(outcome.fields.find((f) => f.fieldName === 'roll_number')?.value).toBe('25601122');
   });
+
+  it('should detect LPU stacked header with dropped/split boxed initials and attach enclosing bbox', () => {
+    const pages = [
+      {
+        page_number: 1,
+        width: 865,
+        height: 557,
+        text: '',
+        lines: [
+          {
+            text: 'OVELY',
+            confidence: 0.9962,
+            bbox: { x: 0.5202, y: 0.0646, width: 0.1029, height: 0.0449 },
+            words: [],
+          },
+          {
+            text: 'P ROFESSIONAL',
+            confidence: 0.9826,
+            bbox: { x: 0.4902, y: 0.1257, width: 0.1977, height: 0.0395 },
+            words: [],
+          },
+          {
+            text: 'U NIVERSITY',
+            confidence: 0.9626,
+            bbox: { x: 0.489, y: 0.1813, width: 0.1988, height: 0.0413 },
+            words: [],
+          },
+          {
+            text: 'Provisional AcademicTranscript',
+            confidence: 0.9894,
+            bbox: { x: 0.311, y: 0.2442, width: 0.4092, height: 0.0449 },
+            words: [],
+          },
+          {
+            text: 'Student Name :VaibhavTyagi',
+            confidence: 0.9562,
+            bbox: { x: 0.0509, y: 0.3142, width: 0.2543, height: 0.0341 },
+            words: [],
+          },
+          {
+            text: 'Registration No. ：12400485',
+            confidence: 0.9842,
+            bbox: { x: 0.0509, y: 0.3662, width: 0.2173, height: 0.0323 },
+            words: [],
+          },
+          {
+            text: 'Date of initial registration:August,2024',
+            confidence: 0.9101,
+            bbox: { x: 0.5191, y: 0.4686, width: 0.2832, height: 0.0359 },
+            words: [],
+          },
+          {
+            text: 'Equivalent percentage:96.20%',
+            confidence: 0.9733,
+            bbox: { x: 0.6983, y: 0.5745, width: 0.2532, height: 0.0359 },
+            words: [],
+          },
+        ],
+      },
+    ];
+
+    const outcome = fieldExtractorService.extract({
+      fullText: pages[0]!.lines.map((l) => l.text).join('\n'),
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+      pages,
+    });
+
+    const inst = outcome.fields.find((f) => f.fieldName === 'institution_name');
+    const totalObt = outcome.fields.find((f) => f.fieldName === 'total_marks_obtained');
+    const maxMarks = outcome.fields.find((f) => f.fieldName === 'maximum_marks');
+    const pct = outcome.fields.find((f) => f.fieldName === 'percentage');
+    expect(outcome.missingRequiredCount).toBe(0);
+    expect(outcome.validationWarnings).toHaveLength(0);
+    expect(inst?.value).toBe('LOVELY PROFESSIONAL UNIVERSITY');
+    expect(inst?.validationStatus).toBe('valid');
+    expect(inst?.isLowConfidence).toBe(false);
+    expect(inst?.bbox).toEqual({
+      x: 0.489,
+      y: 0.0646,
+      width: 0.1989,
+      height: 0.158,
+    });
+    expect(totalObt?.value).toBe(96.2);
+    expect(totalObt?.rawValue).toBe('96.20');
+    expect(maxMarks?.value).toBe(100);
+    expect(pct?.value).toBe(96.2);
+  });
+
+  it('should preserve decimal precision when normalizing GPA-only university transcripts', () => {
+    const outcome = fieldExtractorService.extract({
+      fullText: `
+        AMITY UNIVERSITY
+        Student Name: AARAV NAIR
+        Registration No: A2025001
+        Examination: MAY 2025
+        CGPA: 8.74
+      `,
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+    });
+
+    expect(outcome.missingRequiredCount).toBe(0);
+    expect(outcome.fields.find((f) => f.fieldName === 'total_marks_obtained')?.value).toBe(87.4);
+    expect(outcome.fields.find((f) => f.fieldName === 'maximum_marks')?.value).toBe(100);
+    expect(outcome.fields.find((f) => f.fieldName === 'percentage')?.value).toBe(87.4);
+  });
+
+  it('should detect generic stacked multi-line university headers with split uppercase initials', () => {
+    const pages = [
+      {
+        page_number: 1,
+        width: 800,
+        height: 1000,
+        text: '',
+        lines: [
+          {
+            text: 'S UNSHINE',
+            confidence: 0.97,
+            bbox: { x: 0.35, y: 0.06, width: 0.25, height: 0.035 },
+            words: [],
+          },
+          {
+            text: 'I NSTITUTE OF',
+            confidence: 0.96,
+            bbox: { x: 0.34, y: 0.11, width: 0.28, height: 0.035 },
+            words: [],
+          },
+          {
+            text: 'T ECHNOLOGY',
+            confidence: 0.98,
+            bbox: { x: 0.34, y: 0.16, width: 0.28, height: 0.035 },
+            words: [],
+          },
+          {
+            text: 'Provisional Academic Transcript',
+            confidence: 0.99,
+            bbox: { x: 0.28, y: 0.23, width: 0.44, height: 0.035 },
+            words: [],
+          },
+          {
+            text: 'Student Name: ANANYA RAO',
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.32, width: 0.4, height: 0.03 },
+            words: [],
+          },
+          {
+            text: 'Registration No: 20240019',
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.37, width: 0.35, height: 0.03 },
+            words: [],
+          },
+          {
+            text: 'Examination Year: 2025',
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.42, width: 0.35, height: 0.03 },
+            words: [],
+          },
+          {
+            text: 'Equivalent Percentage: 88.50%',
+            confidence: 0.98,
+            bbox: { x: 0.1, y: 0.47, width: 0.38, height: 0.03 },
+            words: [],
+          },
+        ],
+      },
+    ];
+
+    const outcome = fieldExtractorService.extract({
+      fullText: pages[0]!.lines.map((l) => l.text).join('\n'),
+      category: DocumentCategory.ACADEMIC_MARKSHEET,
+      pages,
+    });
+
+    const inst = outcome.fields.find((f) => f.fieldName === 'institution_name');
+    expect(outcome.missingRequiredCount).toBe(0);
+    expect(inst?.value).toBe('SUNSHINE INSTITUTE OF TECHNOLOGY');
+    expect(inst?.validationStatus).toBe('valid');
+    expect(inst?.isLowConfidence).toBe(false);
+    expect(inst?.bbox).toEqual({
+      x: 0.34,
+      y: 0.06,
+      width: 0.28,
+      height: 0.135,
+    });
+  });
 });
