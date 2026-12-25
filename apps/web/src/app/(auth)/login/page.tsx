@@ -8,8 +8,8 @@ import { toast } from 'sonner';
 import { useAuth } from '../../../hooks/use-auth';
 import { isRouteAllowedForRole } from '../../../lib/rbac';
 
-// Hidden on public frontend by default; set NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL=true for future presentations.
-const SHOW_QUICK_FILL_CREDENTIALS = process.env.NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL === 'true';
+// Visible by default for presentations; set NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL=false to hide again later.
+const SHOW_QUICK_FILL_CREDENTIALS = process.env.NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL !== 'false';
 
 function LoginForm() {
   const router = useRouter();
@@ -300,7 +300,7 @@ function LoginForm() {
         </button>
       </form>
 
-      {/* Fast 1-Click Role Fill Pills (Preserved for future presentations; hidden when flag is off) */}
+      {/* Fast 1-Click Role Fill Pills (Enabled for presentation; set NEXT_PUBLIC_ENABLE_DEMO_QUICKFILL=false to hide) */}
       {SHOW_QUICK_FILL_CREDENTIALS && (
         <div className="mt-6 pt-5 border-t border-slate-200">
           <div className="flex items-center justify-between mb-2">
