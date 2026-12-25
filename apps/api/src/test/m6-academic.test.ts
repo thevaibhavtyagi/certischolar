@@ -492,4 +492,100 @@ CS305 Web Technologies Credits: 3 Grade Point: 10`,
     expect(savedData.calculatedValues.sgpa).toBe(9.1);
     expect(savedData.calculatedValues.declaredPercentage).toBeUndefined();
   });
+
+  it('should preserve decimal precision for equivalent percentage transcripts without false rounding warnings', async () => {
+    const lpuExtraction = {
+      _id: '507f1f77bcf86cd799439100',
+      documentId: validDocId,
+      detectedCategory: DocumentCategory.ACADEMIC_MARKSHEET,
+      fields: [
+        { fieldName: 'candidate_name', value: 'VAIBHAVTYAGI', confidence: 0.99 },
+        { fieldName: 'institution_name', value: 'LOVELY PROFESSIONAL UNIVERSITY', confidence: 0.99 },
+        { fieldName: 'examination_year', value: 2024, confidence: 0.96 },
+        { fieldName: 'total_marks_obtained', value: 96.2, rawValue: '96.20', confidence: 0.99 },
+        { fieldName: 'maximum_marks', value: 100, rawValue: '100', confidence: 0.99 },
+        { fieldName: 'percentage', value: 96.2, rawValue: '96.20', confidence: 0.99 },
+        { fieldName: 'division_or_grade', value: 'FIRST DIVISION WITH DISTINCTION', confidence: 0.9 },
+      ],
+      corrections: [],
+    };
+    const lpuOcr = {
+      _id: '507f1f77bcf86cd799439101',
+      documentId: validDocId,
+      full_text: 'LOVELY PROFESSIONAL UNIVERSITY\nTGPA: 9.62\nEquivalent percentage: 96.20%',
+      pages: [],
+    };
+
+    vi.spyOn(DocumentModel, 'findById').mockResolvedValue(mockDocument as any);
+    vi.spyOn(ExtractionResultModel, 'findOne').mockResolvedValue(lpuExtraction as any);
+    vi.spyOn(OcrResultModel, 'findOne').mockResolvedValue(lpuOcr as any);
+    vi.spyOn(AcademicCalculationModel, 'findOne').mockResolvedValue(null);
+
+    let savedData: any = null;
+    vi.spyOn(AcademicCalculationModel, 'create').mockImplementation((data: any) => {
+      savedData = data;
+      return { ...data, _id: '507f1f77bcf86cd799439102', calculatedAt: new Date() } as any;
+    });
+
+    await academicCalculationService.calculateForDocument(
+      validDocId,
+      mockOfficerId,
+      UserRole.VERIFICATION_OFFICER
+    );
+
+    expect(savedData.calculatedValues.totalMarksObtained).toBe(96.2);
+    expect(savedData.calculatedValues.maximumMarks).toBe(100);
+    expect(savedData.calculatedValues.calculatedPercentage).toBe(96.2);
+    expect(savedData.calculatedValues.declaredPercentage).toBe(96.2);
+    expect(savedData.calculatedValues.percentageDiscrepancy).toBe(0);
+    const pctCheck = savedData.consistencyChecks.find(
+      (c: any) => c.ruleId === 'MATH_PERCENTAGE_CONSISTENCY'
+    );
+    expect(pctCheck?.status).toBe('PASS');
+    expect(savedData.overallStatus).toBe('passed');
+    expect(savedData.requiresReview).toBe(false);
+  });
+
+  it('should not round fallback totalMarksObtained when marks fields are absent on declared percentage transcripts', async () => {
+    const pctOnlyExtraction = {
+      _id: '507f1f77bcf86cd799439103',
+      documentId: validDocId,
+      detectedCategory: DocumentCategory.ACADEMIC_MARKSHEET,
+      fields: [
+        { fieldName: 'candidate_name', value: 'VAIBHAV TYAGI', confidence: 0.99 },
+        { fieldName: 'institution_name', value: 'LOVELY PROFESSIONAL UNIVERSITY', confidence: 0.99 },
+        { fieldName: 'percentage', value: 96.2, rawValue: '96.20', confidence: 0.99 },
+      ],
+      corrections: [],
+    };
+    const pctOnlyOcr = {
+      _id: '507f1f77bcf86cd799439104',
+      documentId: validDocId,
+      full_text: 'LOVELY PROFESSIONAL UNIVERSITY\nEquivalent percentage: 96.20%',
+      pages: [],
+    };
+
+    vi.spyOn(DocumentModel, 'findById').mockResolvedValue(mockDocument as any);
+    vi.spyOn(ExtractionResultModel, 'findOne').mockResolvedValue(pctOnlyExtraction as any);
+    vi.spyOn(OcrResultModel, 'findOne').mockResolvedValue(pctOnlyOcr as any);
+    vi.spyOn(AcademicCalculationModel, 'findOne').mockResolvedValue(null);
+
+    let savedData: any = null;
+    vi.spyOn(AcademicCalculationModel, 'create').mockImplementation((data: any) => {
+      savedData = data;
+      return { ...data, _id: '507f1f77bcf86cd799439105', calculatedAt: new Date() } as any;
+    });
+
+    await academicCalculationService.calculateForDocument(
+      validDocId,
+      mockOfficerId,
+      UserRole.VERIFICATION_OFFICER
+    );
+
+    expect(savedData.calculatedValues.totalMarksObtained).toBe(96.2);
+    expect(savedData.calculatedValues.maximumMarks).toBe(100);
+    expect(savedData.calculatedValues.calculatedPercentage).toBe(96.2);
+    expect(savedData.calculatedValues.percentageDiscrepancy).toBe(0);
+    expect(savedData.overallStatus).toBe('passed');
+  });
 });

@@ -632,12 +632,12 @@ export class AcademicCalculationService {
     // In university transcripts where percentage wasn't computed from raw marks:
     if (values.calculatedPercentage === undefined) {
       if (values.declaredPercentage !== undefined) {
-        values.calculatedPercentage = values.declaredPercentage;
-        if (totalObtained === undefined) totalObtained = Math.round(values.declaredPercentage);
+        values.calculatedPercentage = Math.round(values.declaredPercentage * 100) / 100;
+        if (totalObtained === undefined) totalObtained = values.calculatedPercentage;
         if (maxMarks === undefined) maxMarks = 100;
       } else if (values.sgpa !== undefined) {
         values.calculatedPercentage = Math.round(values.sgpa * 10 * 100) / 100;
-        if (totalObtained === undefined) totalObtained = Math.round(values.sgpa * 10);
+        if (totalObtained === undefined) totalObtained = values.calculatedPercentage;
         if (maxMarks === undefined) maxMarks = 100;
       }
     }
